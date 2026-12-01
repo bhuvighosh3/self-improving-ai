@@ -115,8 +115,11 @@ Each agent improves through different strategies, all gated by the shared improv
 | Portfolio | Reflective lessons | `relevant_lessons` |
 | Portfolio | Reusable skill library | `skill_procedures` |
 | Portfolio | Tool success/cost stats | `tool_preferences` |
+| Portfolio | Client preference learning | `preference_signals` |
+| Portfolio | Risk scoring & score history | `risk_scores` |
 | Briefing | Prompt evolution (GEPA) | `context_preferences` |
 | Briefing | Advisor correction memory | `advisor_corrections` |
+| Briefing | Retrospective learning | `briefing_lessons` |
 | Orchestrator | Intent corrections | `intent_corrections` |
 | Orchestrator | Tool description notes | `tool_notes` |
 | Orchestrator | Saved plan templates | `plan_templates` |
@@ -140,7 +143,8 @@ The dashboard provides the following pages:
 - **Inbox** — inbox/sent/archive views with compose, reply, star, search, and category labels
 - **Calendar** — timed Monday–Sunday calendar with week navigation and create/edit/delete modal
 - **Meeting Prep** — meeting inputs, a six-section brief, inspectable sources, ranked news, advisor edits and review, and PDF export
-- **Portfolio Analysis** — deterministic calculations and Gemini-powered portfolio agent
+- **Portfolio Analysis** — deterministic calculations, Gemini-powered portfolio agent, risk scoring, scenario checks, and working-risk drill-down
+- **Customer Learning** — per-client preference audit, preference evidence trail, and learned investment signals
 - **Clients** — 5 synthetic households with detail views
 - **Overview** — AUM, client count, intent breakdown
 - **Tools** — tool catalog (19 tools, including live Twelve Data news and rule-based compliance)
@@ -163,6 +167,8 @@ Answers an advisor's numeric questions about a synthetic client's portfolio and 
 1. **Reflective lessons** — after a failed run, the agent writes a short lesson retrieved into future runs
 2. **Skill library** — successful multi-step plans saved as reusable procedures
 3. **Tool-preference learning** — success/cost statistics per tool to avoid bad APIs
+4. **Client preference learning** — learns per-client investment preferences from advisor signals (corrections, confirmations, explicit statements) with provider backoff and signal rules
+5. **Risk scoring** — computes and tracks composite risk scores with score history for trend analysis
 
 ## Component B: Client Meeting Briefing Agent
 
@@ -174,6 +180,8 @@ Prepares a one-page briefing before an advisor meets a client. Pulls client prof
 1. **Prompt evolution (GEPA-style)** — reviews failed briefings, proposes instruction edits
 2. **Context-selection learning** — learns which sources end up in good briefings
 3. **Advisor-correction memory** — stores and applies advisor feedback to similar clients
+4. **Retrospective learning** — post-meeting retrospectives that feed lessons back into future briefings
+5. **Meeting suggestions** — generates contextual suggestions based on client history and upcoming agenda
 
 ## Component C: Advisor Request Orchestrator
 
