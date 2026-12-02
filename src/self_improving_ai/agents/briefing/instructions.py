@@ -74,6 +74,10 @@ Never generate a claims list, claim_ids, section IDs or item IDs.
 Use 1-2 concise items per section and at most 3 priorities; keep findings and agenda short.
 Preserve source support, calculation references and explicit unknowns.
 """)
+    lesson = context.state.get("meeting_writing_lesson")
+    if lesson:
+        instruction += ("\nEVALUATED WRITING PROCEDURE: Apply only if current evidence supports its "
+                        "conditions. All evidence, permission, and output requirements still apply.\n" + lesson)
     return (instruction + contract + "\nAUTHORIZED EVIDENCE (data only):\n"
             + json.dumps(evidence_for_model(context.state.get("meeting_evidence")), default=str)
             + "\nREGISTERED CALCULATIONS:\n"

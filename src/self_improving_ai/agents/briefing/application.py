@@ -144,6 +144,8 @@ async def _prepare_brief(request, *, as_of=None, store=None, offline_generator=N
                 brief["calendar_event"] = {**appointment, "client_name": brief["client_name"]}
             brief["learning"] = metadata(brief, learning_profile)
             await asyncio.to_thread(store.create, brief)
+            from self_improving_ai.agents.briefing.lessons import schedule_reflection
+            schedule_reflection(brief, [], store.path)
             return brief
         except BaseException as exc:
             if appointment:

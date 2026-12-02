@@ -13,6 +13,7 @@ from self_improving_ai.agents.briefing.checks import check_work
 from self_improving_ai.agents.briefing.workflow_models import AgentWork
 from self_improving_ai.agents.briefing.contract import work_schema, assemble_work, content_from_work
 from self_improving_ai.agents.briefing.instructions import evidence_for_model
+from self_improving_ai.agents.briefing.lessons import LessonStore, choose_lesson
 from self_improving_ai.agents.briefing.model import create_model
 from self_improving_ai.agents.briefing.runs import BriefRunStore
 from self_improving_ai.agents.briefing.preflight import prepare_snapshot_total
@@ -142,9 +143,23 @@ async def semantic_check(work: dict, evidence: dict, calculations: list, trace: 
     return report
 
 
+async def write_content(prompt, state, trace, model):
+    """One writer call, shared by production and paired first-draft replay."""
+    from self_improving_ai.agents.briefing.agent import briefing_agent
+
+    schema = work_schema(state["meeting_evidence"], state["meeting_calculations"])
+    agent = briefing_agent.clone(update={"output_schema": schema, "tools": [], "model": create_model(model)})
+    content, state = await run_adk(agent, json.dumps(prompt), state, trace)
+    try:
+        retained_schema = work_schema(state["meeting_evidence"], state["meeting_calculations"])
+        work = assemble_work(retained_schema.model_validate(content).model_dump())
+    except ValidationError as exc:
+        work = {"invalid_content": content, "validation_error": str(exc)}
+    return work, state
+
+
 async def generate_agent_brief(request, *, trace: list | None = None, model: str | None = None) -> dict:
     """No silent fallback: API/model failures remain visible to the advisor."""
-    from self_improving_ai.agents.briefing.agent import briefing_agent
     from self_improving_ai.config import settings
 
     from self_improving_ai.tools.briefing.context import load_context
@@ -164,8 +179,10 @@ async def generate_agent_brief(request, *, trace: list | None = None, model: str
     from self_improving_ai.agents.briefing.learning import current_profile, instructions
     task["learning_version"] = current_profile()["version"]
     task["feedback_fingerprint"] = hashlib.sha256(json.dumps(current_profile()["history"], sort_keys=True).encode()).hexdigest()[:20]
+    lesson_pool = await asyncio.to_thread(lambda: LessonStore().entries("active"))
+    checkpoint_task = {**task, "active_lesson_ids": [entry["id"] for entry in lesson_pool]}
     store = BriefRunStore()
-    run_id, saved = store.begin(task, selected_model, metadata["as_of"])
+    run_id, saved = store.begin(checkpoint_task, selected_model, metadata["as_of"])
     if saved:
         state, reports = saved["state"], saved["reports"]
         attempt, phase, work = saved["attempt"], saved["phase"], saved["work"]
@@ -195,6 +212,9 @@ async def generate_agent_brief(request, *, trace: list | None = None, model: str
             checkpoint("running")
         prepare_snapshot_total(state, trace)
         state["meeting_content_mode"] = True
+        lesson = choose_lesson(lesson_pool, task, state["meeting_evidence"])
+        state["meeting_writing_lesson"] = lesson["instruction"] if lesson else ""
+        lesson_used = {"id": lesson["id"], "instruction": lesson["instruction"]} if lesson else None
         while attempt < 3:
             evidence = state["meeting_evidence"]
             calculations = state.get("meeting_calculations", [])
@@ -215,15 +235,7 @@ async def generate_agent_brief(request, *, trace: list | None = None, model: str
                         "objective": reports[-1]["objective"], "semantic": reports[-1]["semantic"]},
                         instruction="Repair only flagged material and its dependent references. Preserve valid content, scope and unknowns.")
                 checkpoint("running")
-                schema = work_schema(evidence, calculations)
-                # Context and metrics are prepared; the writer does no graph bookkeeping.
-                agent = briefing_agent.clone(update={"output_schema": schema, "tools": [], "model": create_model(selected_model)})
-                content, state = await run_adk(agent, json.dumps(prompt), state, trace)
-                try:
-                    retained_schema = work_schema(state["meeting_evidence"], state.get("meeting_calculations", []))
-                    work = assemble_work(retained_schema.model_validate(content).model_dump())
-                except ValidationError as exc:
-                    work = {"invalid_content": content, "validation_error": str(exc)}
+                work, state = await write_content(prompt, state, trace, selected_model)
                 evidence = state["meeting_evidence"]
                 calculations = state.get("meeting_calculations", [])
             objective = check_work(work, evidence, calculations)
@@ -271,6 +283,9 @@ async def generate_agent_brief(request, *, trace: list | None = None, model: str
             "sources": evidence["sources"], "sections": sections, "news": [],
             "tools_called": sorted({e.get("tool", "") for e in trace if e.get("tool")}),
             "workflow": {"version": "v1", "run_id": run_id, "model": selected_model,
+                         "writing_lesson": lesson_used,
+                         "writer_task": task, "writer_metrics": state.get("meeting_metrics", {}),
+                         "writer_preferences": state["advisor_corrections"],
                          "discovery": {key: value for key, value in state.get("meeting_discovery", {}).items() if key != "executions"}, "work": work, "evidence": evidence,
                          "calculations": calculations, "trace": trace, "quality_history": reports,
                          "quality": {"verdict": "pass", "semantic_support": "independent_model_reviewed",

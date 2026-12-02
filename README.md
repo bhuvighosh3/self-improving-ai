@@ -108,7 +108,7 @@ The orchestrator uses `AgentTool` to call sub-agents and plain functions for dir
 
 ## Self-Improvement Mechanisms
 
-Each agent improves through different strategies, all gated by the shared improvement harness (candidate testing, regression checks, safety checks, versioning):
+The agents use the following learning strategies. Meeting Prep evaluates shared writing lessons with paired first-draft replay.
 
 | Agent | Strategy | Session State Variable |
 |-------|----------|----------------------|
@@ -117,9 +117,9 @@ Each agent improves through different strategies, all gated by the shared improv
 | Portfolio | Tool success/cost stats | `tool_preferences` |
 | Portfolio | Client preference learning | `preference_signals` |
 | Portfolio | Risk scoring & score history | `risk_scores` |
-| Briefing | Prompt evolution (GEPA) | `context_preferences` |
+| Briefing | Retrieved writing lesson from checked revisions | `meeting_writing_lesson` |
 | Briefing | Advisor correction memory | `advisor_corrections` |
-| Briefing | Retrospective learning | `briefing_lessons` |
+| Briefing | Retrospective agenda-gap preference | `advisor_corrections` |
 | Orchestrator | Intent corrections | `intent_corrections` |
 | Orchestrator | Tool description notes | `tool_notes` |
 | Orchestrator | Saved plan templates | `plan_templates` |
@@ -177,11 +177,12 @@ Prepares a one-page briefing before an advisor meets a client. Pulls client prof
 **Data:** 5 client households in Firestore. Market news from live Twelve Data API.
 
 **How it improves:**
-1. **Prompt evolution (GEPA-style)** — reviews failed briefings, proposes instruction edits
-2. **Context-selection learning** — learns which sources end up in good briefings
-3. **Advisor-correction memory** — stores and applies advisor feedback to similar clients
-4. **Retrospective learning** — post-meeting retrospectives that feed lessons back into future briefings
-5. **Meeting suggestions** — generates contextual suggestions based on client history and upcoming agenda
+1. **Reflective writing lessons** — repaired AI drafts and checked advisor edits produce candidate procedures. Paired first-draft replay compares the active pool against the pool plus the candidate on other clients. A reviewed, promoted lesson is retrieved when its topic and source kinds match the new meeting.
+2. **Client preferences** — feedback and eligible edits personalize subsequent preparations for the same client.
+3. **Retrospective learning** — a later preparation that revisits an earlier, overlooked action can prioritize open actions for that client.
+4. **Meeting suggestions** — feedback and observed scheduling patterns inform follow-up proposals.
+
+See [Meeting Prep reflective learning](docs/meeting-brief/reflective-learning.md) for the experiment, controls, CLI and verification results.
 
 ## Component C: Advisor Request Orchestrator
 

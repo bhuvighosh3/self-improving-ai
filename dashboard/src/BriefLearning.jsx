@@ -19,6 +19,7 @@ export function LearningSummary({ state, brief, onChange, onError }) {
     <div className="brief-learning-intro"><strong>{applied.length ? "Personalized for this meeting" : "Your feedback shapes the next brief"}</strong>
       <p>{applied.length ? applied.map(item => item.label).join(" · ") + ". Applied from previous meetings and feedback for this client."
         : "Edits and feedback are remembered for this client. One-time facts stay with their original meeting."}</p></div>
+    {brief.workflow?.writing_lesson && <p><strong>Writing lesson used for this draft:</strong> {brief.workflow.writing_lesson.instruction}</p>}
     {retrospective && <p><strong>Learned from a later meeting:</strong> {retrospective.payload.summary}</p>}
     <details className="brief-learning-details"><summary>Feedback & edit history</summary>
       <p>Meeting {brief.meeting_date} · Revision {state?.revision || 1} · Prepared with memory v{brief.learning?.memory_version || 0} · Current memory v{state?.memory_version || 0}</p>

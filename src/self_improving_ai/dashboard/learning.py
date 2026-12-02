@@ -127,9 +127,14 @@ async def save_edits(brief_id: str, body: EditRequest):
         except (RuntimeError, TimeoutError, ValueError, APIError):
             quality = {"verdict": "unavailable", "findings": [],
                        "semantic_support": "not_checked", "message": "Changes saved; automatic review was unavailable. Save again to retry. Nothing was learned from these edits."}
-        await asyncio.to_thread(LearningStore().save_edits, original, sections,
+        learning = LearningStore()
+        await asyncio.to_thread(learning.save_edits, original, sections,
                                 body.expected_revision, quality, body.remember)
-        return await asyncio.to_thread(state, brief_id)
+        result = await asyncio.to_thread(state, brief_id)
+        if body.remember and quality["verdict"] == "pass" and result["brief"]["mode"] == "agent":
+            from self_improving_ai.agents.briefing.lessons import schedule_reflection
+            schedule_reflection(result["brief"], result["history"], learning.path)
+        return result
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
     except (ValueError, KeyError) as exc:
