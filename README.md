@@ -128,7 +128,8 @@ Each agent improves through different strategies, all gated by the shared improv
 
 - **Agent framework**: Google ADK v1.32.0 (`LlmAgent`, `AgentTool`, `Runner`)
 - **LLM**: Gemini 3.8 Flash via Vertex AI (fallback: Gemini 3.5 Flash Lite)
-- **Database**: Cloud Firestore (clients, CRM, calendar, email, holdings)
+- **Database**: Cloud Firestore (13 client households, CRM, calendar, email, holdings — all data served from Firestore, no static JSON)
+- **Eval judge**: Claude Sonnet 4 via Anthropic API (independent LLM-as-judge for qualitative assessment)
 - **Backend**: FastAPI + Uvicorn
 - **Frontend**: React + Vite
 - **Deployment**: GCP Cloud Run (continuous deployment from `main`)
@@ -145,7 +146,8 @@ The dashboard provides the following pages:
 - **Meeting Prep** — meeting inputs, a six-section brief, inspectable sources, ranked news, advisor edits and review, and PDF export
 - **Portfolio Analysis** — deterministic calculations, Gemini-powered portfolio agent, risk scoring, scenario checks, and working-risk drill-down
 - **Customer Learning** — per-client preference audit, preference evidence trail, and learned investment signals
-- **Clients** — 5 synthetic households with detail views
+- **Evaluation** — batch eval runner with live progress, KPI tiles (pass rate, plan pass, median time), per-case detail with LLM judge feedback and human feedback forms, batch comparison, scenario CRUD manager, and improvement loop trigger
+- **Clients** — 13 synthetic households with detail views (all from Firestore)
 - **Overview** — AUM, client count, intent breakdown
 - **Tools** — tool catalog (19 tools, including live Twelve Data news and rule-based compliance)
 
@@ -174,7 +176,7 @@ Answers an advisor's numeric questions about a synthetic client's portfolio and 
 
 Prepares a one-page briefing before an advisor meets a client. Pulls client profile, CRM notes, holdings, performance, and relevant market news, then writes the briefing with talking points, action items, and compliance flags.
 
-**Data:** 5 client households in Firestore. Market news from live Twelve Data API.
+**Data:** 13 client households in Firestore. Market news from live Twelve Data API.
 
 **How it improves:**
 1. **Prompt evolution (GEPA-style)** — reviews failed briefings, proposes instruction edits
@@ -232,3 +234,15 @@ python -m self_improving_ai.evaluation.copilot.improve --set hard --repeats 2 --
 ```
 
 Hand fixes cut tool calls per question from 4.6 to 1.6 (p = 0.001) and raised holdout pass from 86% to 97%. Both learner cycles were rejected by the gate as not significant. A rerun after fixing the completion checker (it read only the first 2,000 characters of an answer, so long answers looked cut off and were retried) removed all retries. On the hard set, hand fixes raised the pass rate from 80% to 100% (p = 0.03 over 20 questions; holdout alone 85% to 100%, p = 0.19) and cut calls per question from 10.3 to 3.2 (p < 0.001). The learner had no dev failures to learn from there, so a significant gain from the learner itself is still unproven. Details are in [docs/evaluation/copilot_golden_improvement_2026-11-18.md](docs/evaluation/copilot_golden_improvement_2026-11-18.md).
+
+### Evaluation Dashboard
+
+The dashboard's **Evaluation** page provides a full eval workflow from the browser:
+
+- **Run batches** — click "Run New Batch" to run all 60 golden cases through the live orchestrator; a progress bar shows cases completed in real time (single-batch guard prevents concurrent runs)
+- **Review results** — KPI tiles (cases, pass rate, plan pass rate, median time, errors), per-stage scores, category breakdown, and expandable per-case detail with score breakdown and answer preview
+- **LLM judge** — run Claude Sonnet 4 as an independent judge on completed batches; it assesses reasoning quality, tool selection, completeness, and provides improvement suggestions
+- **Human feedback** — submit per-case ratings (correct/acceptable/wrong) with notes; feedback is git-versioned in `human_feedback.json` and can be committed from the UI
+- **Compare batches** — side-by-side comparison of two runs with regressions and improvements highlighted
+- **Scenario manager** — create, edit, and delete golden cases directly from the UI with dropdown options for all tools, categories, fact types, splits, and difficulties
+- **Improvement loop** — trigger feedback-enriched improvement runs; the proposer uses both LLM judge suggestions and human feedback when generating lessons
