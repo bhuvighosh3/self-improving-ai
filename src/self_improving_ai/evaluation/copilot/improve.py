@@ -98,19 +98,32 @@ A template with an empty steps list means "answer without tools".
 Return JSON only: {{"lessons": [...]}}"""
 
 
-def _describe_failure(score: dict, case: dict) -> str:
+def _describe_failure(score: dict, case: dict, feedback: dict | None = None) -> str:
     plan = [("/".join(s["tool"]) if isinstance(s["tool"], list) else s["tool"]) + (" (optional)" if s.get("optional") else "")
             for s in case["plan"]["steps"]] or ["no tool calls"]
     forbidden = case["plan"].get("forbidden")
-    return (f"Request: {case['question']}\n"
+    desc = (f"Request: {case['question']}\n"
             f"Expected plan ({case['plan']['order']} order): {', '.join(plan)}"
             + (f"; must not call {', '.join(forbidden)}" if forbidden else "") + "\n"
             f"Actually called: {', '.join(score['calls']) or 'nothing'}\n"
             f"Problems: {'; '.join(score['notes'] + ['missing fact: ' + m for m in score['missing_facts']])}\n"
             f"Answer start: {score['answer'][:300]!r}")
+    if feedback:
+        llm_j = feedback.get("llm_judgment")
+        human_fb = feedback.get("human_feedback")
+        if llm_j:
+            desc += f"\nLLM judge ({llm_j.get('model', 'unknown')}): {llm_j.get('narrative', '')}"
+            for s in llm_j.get("suggestions", []):
+                desc += f"\n  - {s}"
+        if human_fb:
+            desc += f"\nHuman reviewer rated: {human_fb.get('rating', 'unknown')}"
+            if human_fb.get("notes"):
+                desc += f" — {human_fb['notes']}"
+    return desc
 
 
-def propose_lessons(failed: list[dict], cases_by_id: dict, memory, client=None, model: str | None = None) -> list[dict]:
+def propose_lessons(failed: list[dict], cases_by_id: dict, memory, client=None, model: str | None = None,
+                    feedback_by_case: dict | None = None) -> list[dict]:
     from google.genai import Client, types
 
     from self_improving_ai.config import settings
@@ -120,8 +133,9 @@ def propose_lessons(failed: list[dict], cases_by_id: dict, memory, client=None, 
                       for t in live_catalog().tools)
     mem = memory.render("", live_catalog())
     mem_text = "\n".join(v for v in mem.values() if v) or "(empty)"
-    prompt = PROPOSER_PROMPT.format(tools=tools, memory=mem_text, limit=LESSON_LIMIT,
-                                    failures="\n\n".join(_describe_failure(s, cases_by_id[s["case_id"]]) for s in failed))
+    fb = feedback_by_case or {}
+    failures_text = "\n\n".join(_describe_failure(s, cases_by_id[s["case_id"]], fb.get(s["case_id"])) for s in failed)
+    prompt = PROPOSER_PROMPT.format(tools=tools, memory=mem_text, limit=LESSON_LIMIT, failures=failures_text)
     client = client or Client()
     resp = client.models.generate_content(
         model=model or settings.agent_model, contents=prompt,

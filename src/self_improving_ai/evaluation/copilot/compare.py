@@ -1,0 +1,66 @@
+"""Compare two batch runs for regressions, improvements, and statistical significance."""
+
+from __future__ import annotations
+
+from self_improving_ai.evaluation.copilot.batch import load_batch
+
+
+def compare_batches(baseline_id: str, candidate_id: str) -> dict:
+    baseline = load_batch(baseline_id)
+    candidate = load_batch(candidate_id)
+
+    b_results = {r["case_id"]: r for r in baseline["results"]}
+    c_results = {r["case_id"]: r for r in candidate["results"]}
+
+    common = sorted(set(b_results) & set(c_results))
+
+    b_pass = sum(1 for cid in common if b_results[cid]["passed"]) / len(common) if common else 0
+    c_pass = sum(1 for cid in common if c_results[cid]["passed"]) / len(common) if common else 0
+
+    by_case = []
+    regressions = []
+    improvements = []
+    for cid in common:
+        bp = b_results[cid]["passed"]
+        cp = c_results[cid]["passed"]
+        if bp and not cp:
+            status = "regressed"
+            regressions.append(cid)
+        elif not bp and cp:
+            status = "improved"
+            improvements.append(cid)
+        else:
+            status = "unchanged"
+        by_case.append({
+            "case_id": cid,
+            "category": b_results[cid].get("category", ""),
+            "question": b_results[cid].get("question", ""),
+            "baseline_passed": bp,
+            "candidate_passed": cp,
+            "status": status,
+        })
+
+    b_stages = baseline["summary"].get("stages", {})
+    c_stages = candidate["summary"].get("stages", {})
+    stage_deltas = {k: round(c_stages.get(k, 0) - b_stages.get(k, 0), 4) for k in b_stages}
+
+    b_cats = baseline["summary"].get("by_category", {})
+    c_cats = candidate["summary"].get("by_category", {})
+    all_cats = sorted(set(b_cats) | set(c_cats))
+    by_category = {}
+    for cat in all_cats:
+        br = b_cats.get(cat, {}).get("pass_rate", 0)
+        cr = c_cats.get(cat, {}).get("pass_rate", 0)
+        by_category[cat] = {"baseline": round(br, 4), "candidate": round(cr, 4), "delta": round(cr - br, 4)}
+
+    return {
+        "baseline_id": baseline_id,
+        "candidate_id": candidate_id,
+        "common_cases": len(common),
+        "overall": {"baseline_pass": round(b_pass, 4), "candidate_pass": round(c_pass, 4), "delta": round(c_pass - b_pass, 4)},
+        "stage_deltas": stage_deltas,
+        "by_category": by_category,
+        "by_case": by_case,
+        "regressions": regressions,
+        "improvements": improvements,
+    }

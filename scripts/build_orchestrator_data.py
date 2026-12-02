@@ -1024,11 +1024,7 @@ def main() -> None:
     (OUT / "catalog_v2.json").write_text(
         json.dumps({"version": "v2", **meta, "changes": CATALOG_V2_CHANGES, "tools": build_catalog_v2()}, indent=2) + "\n"
     )
-    clients = [
-        {"client_id": cid, "name": name, "primary_contact": contact, "aliases": aliases}
-        for cid, name, contact, aliases in CLIENTS
-    ]
-    (OUT / "clients.json").write_text(json.dumps(clients, indent=2) + "\n")
+    # clients.json removed — clients are now served exclusively from Firestore
     intents = {
         name: {"description": spec["description"], "held_out": spec.get("held_out", False)}
         for name, spec in INTENTS.items()

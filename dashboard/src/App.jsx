@@ -7,6 +7,7 @@ import CalendarPage from "./CalendarPage";
 import EmailPage from "./EmailPage";
 import MeetingPrepWorkspace from "./MeetingPrepWorkspace";
 import MeetingReadyDialog from "./MeetingReadyDialog";
+import EvalDashboard from "./EvalDashboard";
 import { CalendarSymbol } from "./calendarFormat";
 import { eventJob } from "./calendarWorkflow";
 
@@ -36,7 +37,7 @@ const ic={
   mail:'<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>',
 };
 
-const PAGE_TITLE={calendar:"Calendar",email:"Inbox",portfolio:"Portfolio Analysis",copilot:"Copilot",meeting:"Meeting Prep",dashboard:"Overview",clients:"Clients",requests:"Requests",tools:"Tools",news:"News",agents:"Agents"};
+const PAGE_TITLE={calendar:"Calendar",email:"Inbox",portfolio:"Portfolio Analysis",copilot:"Copilot",meeting:"Meeting Prep",dashboard:"Overview",clients:"Clients",requests:"Requests",tools:"Tools",news:"News",agents:"Agents",eval:"Evaluation"};
 
 /* ════ Copilot ════ */
 function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief}){
@@ -488,6 +489,7 @@ export default function App(){
     {id:"copilot",ic:ic.copilot,label:"Copilot"},
     {id:"meeting",ic:ic.inbox,label:"Meeting Prep"},
     {id:"portfolio",ic:ic.wrench,label:"Portfolio Analysis"},
+    {id:"eval",ic:ic.bot,label:"Evaluation"},
   ];
 
   return(
@@ -532,6 +534,7 @@ export default function App(){
           {page==="news"&&<News news={news}/>}
           {page==="agents"&&<Agents stats={stats}/>}
           {page==="portfolio"&&<PortfolioPanel clients={clients}/>}
+          {page==="eval"&&<EvalDashboard/>}
         </div>
       </div>
       {activeEvent&&<MeetingReadyDialog key={activePreparation.id} event={activeEvent} onView={openCalendarMeeting} onDismiss={dismissPreparation}/>}

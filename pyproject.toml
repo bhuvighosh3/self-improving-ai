@@ -36,6 +36,7 @@ dev = [
 eval = [
     "scipy>=1.14.0",
     "google-adk[eval]",
+    "anthropic>=0.40.0",
 ]
 
 [tool.hatch.build.targets.wheel]

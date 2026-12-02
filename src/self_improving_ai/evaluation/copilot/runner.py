@@ -67,23 +67,29 @@ async def run_one(runner, case: dict, timeout_s: float) -> dict:
 
 
 async def run_golden(cases: list[dict], out_dir: Path, *, concurrency: int = 2, timeout_s: float = 300,
-                     runner=None, events_for=calendar_lookup, today: date | None = None) -> dict:
+                     runner=None, events_for=calendar_lookup, today: date | None = None,
+                     on_progress=None) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     runner = runner or build_runner()
     today = today or date.today()
     gate = asyncio.Semaphore(concurrency)
     traces: dict[str, dict] = {}
+    completed_count = 0
 
     raw = open(out_dir / "raw_runs.jsonl", "w", encoding="utf-8")
 
     async def go(case):
+        nonlocal completed_count
         async with gate:
             traces[case["id"]] = await run_one(runner, case, timeout_s)
             r = traces[case["id"]]
-            # Saved as soon as each question finishes, so a later failure cannot lose the run.
             raw.write(json.dumps({"id": case["id"], "run": r}, default=str) + "\n")
             raw.flush()
+            completed_count += 1
+            passed = not r["error"]
             print(f"  {case['id']} {r['seconds']:>6}s {'ERROR ' + r['error'] if r['error'] else 'done'}", flush=True)
+            if on_progress:
+                on_progress(completed_count, len(cases), case["id"], passed)
 
     try:
         await asyncio.gather(*(go(c) for c in cases))

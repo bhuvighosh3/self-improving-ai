@@ -48,18 +48,32 @@ _BLOCKED_PHRASES = ["not to worry", "no action needed", "will recover", "guarant
 
 
 def _load_client_terms() -> list[str]:
-    path = _DATA_DIR / "clients.json"
-    if not path.exists():
+    try:
+        from self_improving_ai.client_store import load_households
+        clients = load_households()
+    except Exception:
         return []
     terms: set[str] = set()
-    for c in json.loads(path.read_text()):
-        terms.update([c["name"], c["primary_contact"], *c["aliases"]])
-        for part in c["primary_contact"].split() + c["name"].split():
-            if part[0].isupper() and part.lower() not in {"family", "household", "trust",
-                                                           "retirement", "account", "the"}:
+    _skip = {"family", "household", "trust", "retirement", "account", "the"}
+    for h in clients:
+        p = h.get("profile", {})
+        name = p.get("name", h.get("name", ""))
+        contact = p.get("primary_contact", p.get("name", ""))
+        aliases = p.get("aliases", [])
+        if name:
+            terms.add(name)
+        if contact:
+            terms.add(contact)
+        terms.update(aliases)
+        for part in (contact or "").split() + (name or "").split():
+            if part and part[0].isupper() and part.lower() not in _skip:
                 terms.add(part)
-    terms.update(["J. Chen", "Chens", "Garcias", "Okafors", "Smiths", "Nguyens", "Rossis",
-                  "Johnsons", "Haddads", "Kowalskis"])
+                surname = part
+        if contact:
+            surname = contact.split()[-1]
+            if surname[0].isupper() and surname.lower() not in _skip:
+                terms.add(f"the {surname}s")
+                terms.add(f"{surname}s")
     return sorted(terms, key=len, reverse=True)
 
 

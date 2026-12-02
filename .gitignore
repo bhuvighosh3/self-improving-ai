@@ -42,3 +42,7 @@ releases/
 # Orchestrator learned memory and experiment outputs (local)
 src/self_improving_ai/store/
 results/
+
+# Evaluation batch outputs (generated at runtime)
+src/self_improving_ai/data/evaluation/batches/
+test-results/
