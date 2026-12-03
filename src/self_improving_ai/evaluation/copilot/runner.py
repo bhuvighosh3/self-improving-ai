@@ -68,7 +68,7 @@ async def run_one(runner, case: dict, timeout_s: float) -> dict:
 
 async def run_golden(cases: list[dict], out_dir: Path, *, concurrency: int = 2, timeout_s: float = 300,
                      runner=None, events_for=calendar_lookup, today: date | None = None,
-                     on_progress=None) -> dict:
+                     on_progress=None, cancel_event=None) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     runner = runner or build_runner()
     today = today or date.today()
@@ -80,7 +80,11 @@ async def run_golden(cases: list[dict], out_dir: Path, *, concurrency: int = 2, 
 
     async def go(case):
         nonlocal completed_count
+        if cancel_event and cancel_event.is_set():
+            return
         async with gate:
+            if cancel_event and cancel_event.is_set():
+                return
             traces[case["id"]] = await run_one(runner, case, timeout_s)
             r = traces[case["id"]]
             raw.write(json.dumps({"id": case["id"], "run": r}, default=str) + "\n")

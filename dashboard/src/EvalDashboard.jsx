@@ -543,11 +543,20 @@ export default function EvalDashboard() {
   async function runJudge() {
     if (!selectedBatchId) return;
     setRunningAction("judge");
+    setProgress(null);
     await fetch(`/api/evaluation/batches/${selectedBatchId}/judge`, { method: "POST" });
-    // Poll until judgments appear on results
     const bid = selectedBatchId;
     const judgePoll = setInterval(async () => {
       try {
+        // Poll judge progress
+        const pr = await fetch("/api/evaluation/judge/status");
+        if (pr.ok) {
+          const jp = await pr.json();
+          if (jp.status === "running") {
+            setProgress({ completed: jp.completed, total: jp.total, last_case: jp.last_case });
+          }
+        }
+        // Check if all judgments are done
         const r = await fetch(`/api/evaluation/batches/${bid}`);
         if (!r.ok) return;
         const d = await r.json();
@@ -557,11 +566,22 @@ export default function EvalDashboard() {
         if (allJudged) {
           clearInterval(judgePoll);
           setRunningAction(null);
+          setProgress(null);
         }
       } catch { /* ignore */ }
-    }, 5000);
-    // Safety timeout: stop polling after 10 minutes
-    setTimeout(() => { clearInterval(judgePoll); setRunningAction(null); }, 600000);
+    }, 3000);
+    setTimeout(() => { clearInterval(judgePoll); setRunningAction(null); setProgress(null); }, 600000);
+  }
+
+  async function stopBatch() {
+    try {
+      await fetch("/api/evaluation/batches/stop", { method: "POST" });
+    } catch { /* ignore */ }
+    if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+    setRunningAction(null);
+    setProgress(null);
+    const lr = await fetch("/api/evaluation/batches");
+    if (lr.ok) setBatches(await lr.json());
   }
 
   async function submitCaseFeedback(caseId, feedback) {
@@ -596,6 +616,9 @@ export default function EvalDashboard() {
           <button onClick={runBatch} disabled={!!runningAction}>
             {runningAction === "batch" ? "Running..." : "Run New Batch"}
           </button>
+          {runningAction === "batch" && (
+            <button onClick={stopBatch} className="eval-stop-btn">Stop</button>
+          )}
           <button onClick={runJudge} disabled={!!runningAction || !selectedBatchId}>
             {runningAction === "judge" ? "Judging..." : "Run Judge"}
           </button>
@@ -609,15 +632,16 @@ export default function EvalDashboard() {
             <span>
               {runningAction === "batch" && !progress?.total && "Starting evaluation batch..."}
               {runningAction === "batch" && progress?.total > 0 && `Running evaluation: ${progress.completed} / ${progress.total} cases complete`}
-              {runningAction === "judge" && "Running LLM judge on all cases..."}
+              {runningAction === "judge" && !progress?.total && "Starting LLM judge..."}
+              {runningAction === "judge" && progress?.total > 0 && `Running LLM judge: ${progress.completed} / ${progress.total} cases judged`}
             </span>
-            {runningAction === "batch" && progress?.total > 0 && (
+            {(runningAction === "batch" || runningAction === "judge") && progress?.total > 0 && (
               <div className="eval-progress">
                 <div className="eval-progress-bar">
                   <div className="eval-progress-fill" style={{width: `${(progress.completed / progress.total) * 100}%`}} />
                 </div>
                 <span className="eval-progress-detail">
-                  {progress.last_case && <>Last: <strong>{progress.last_case}</strong> {progress.last_passed ? "✓" : "✗"}</>}
+                  {progress.last_case && <>Last: <strong>{progress.last_case}</strong> {runningAction === "batch" && (progress.last_passed ? " ✓" : " ✗")}</>}
                 </span>
               </div>
             )}

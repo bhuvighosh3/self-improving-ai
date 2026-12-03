@@ -132,14 +132,18 @@ async def judge_batch(
     *,
     model: str | None = None,
     concurrency: int = 5,
+    on_progress=None,
 ) -> dict[str, LLMJudgment]:
     import anthropic
 
     client = anthropic.AsyncAnthropic()
     sem = asyncio.Semaphore(concurrency)
     judgments: dict[str, LLMJudgment] = {}
+    completed = 0
+    total = sum(1 for r in results if r["case_id"] in cases_by_id)
 
     async def go(result: dict):
+        nonlocal completed
         case_id = result["case_id"]
         case = cases_by_id.get(case_id)
         if not case:
@@ -149,6 +153,9 @@ async def judge_batch(
                 judgments[case_id] = await judge_case(case, result, client=client, model=model)
             except Exception:
                 log.exception("Judge failed for %s", case_id)
+            completed += 1
+            if on_progress:
+                on_progress(completed, total, case_id)
 
     await asyncio.gather(*(go(r) for r in results))
     return judgments

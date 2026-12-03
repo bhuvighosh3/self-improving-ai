@@ -56,6 +56,7 @@ async def run_batch(
     timeout_s: float = 300,
     include_slow: bool = False,
     parent_batch_id: str | None = None,
+    cancel_event: asyncio.Event | None = None,
 ) -> BatchRun:
     batch_id = f"batch_{time.strftime('%Y%m%d_%H%M%S')}"
     out_dir = BATCHES_DIR / batch_id
@@ -93,7 +94,7 @@ async def run_batch(
 
     try:
         summary = await run_golden(cases, out_dir, concurrency=concurrency, timeout_s=timeout_s,
-                                   on_progress=_on_progress)
+                                   on_progress=_on_progress, cancel_event=cancel_event)
 
         traces_path = out_dir / "traces.jsonl"
         case_results = []
