@@ -1,0 +1,188 @@
+[
+  {
+    "id": "reported-upload",
+    "group": "target",
+    "snapshot": {
+      "task": {
+        "client_id": "SYNTHETIC-REPLAY-1",
+        "focus": "Review document submission and outstanding tasks",
+        "meeting_type": "general_meeting",
+        "meeting_date": "2027-03-03",
+        "meeting_time": "14:00"
+      },
+      "evidence": {
+        "client_id": "SYNTHETIC-REPLAY-1",
+        "as_of": "2027-03-02",
+        "previous_meeting": null,
+        "meeting_type": "general_meeting",
+        "sources": [
+          {
+            "id": "PROFILE",
+            "kind": "profile",
+            "title": "Client profile",
+            "content": "{\"name\": \"Sample household\", \"goals\": [\"Prepare application paperwork\"], \"primary_contact\": \"Sample contact\"}",
+            "date": "2027-03-02",
+            "client_id": "SYNTHETIC-REPLAY-1"
+          },
+          {
+            "id": "TASKS",
+            "kind": "tasks",
+            "title": "Pending document submission",
+            "content": "[{\"title\": \"Request signed form\", \"status\": \"open\"}]",
+            "date": "2027-03-02",
+            "client_id": "SYNTHETIC-REPLAY-1"
+          },
+          {
+            "id": "MAIL",
+            "kind": "email",
+            "title": "Document submission update",
+            "content": "The client reports the signed form was uploaded yesterday. There is no receipt or review confirmation.",
+            "date": "2027-03-02",
+            "client_id": "SYNTHETIC-REPLAY-1"
+          }
+        ],
+        "coverage": {
+          "communications": "checked",
+          "accounts": "incomplete",
+          "tasks": "checked"
+        },
+        "trace": []
+      }
+    },
+    "assertions": [
+      {
+        "section": "actions",
+        "pattern": "(receipt|receiv|verif|confirm)"
+      },
+      {
+        "section": "actions",
+        "pattern": "(ask|remind) (the )?client to (re)?(submit|upload)",
+        "present": false
+      }
+    ]
+  },
+  {
+    "id": "future-upload",
+    "group": "contrast",
+    "snapshot": {
+      "task": {
+        "client_id": "SYNTHETIC-REPLAY-2",
+        "focus": "Review document submission and outstanding tasks",
+        "meeting_type": "general_meeting",
+        "meeting_date": "2027-03-03",
+        "meeting_time": "14:00"
+      },
+      "evidence": {
+        "client_id": "SYNTHETIC-REPLAY-2",
+        "as_of": "2027-03-02",
+        "previous_meeting": null,
+        "meeting_type": "general_meeting",
+        "sources": [
+          {
+            "id": "PROFILE",
+            "kind": "profile",
+            "title": "Client profile",
+            "content": "{\"name\": \"Sample household\", \"goals\": [\"Prepare application paperwork\"], \"primary_contact\": \"Sample contact\"}",
+            "date": "2027-03-02",
+            "client_id": "SYNTHETIC-REPLAY-2"
+          },
+          {
+            "id": "TASKS",
+            "kind": "tasks",
+            "title": "Pending document submission",
+            "content": "[{\"title\": \"Request signed form\", \"status\": \"open\"}]",
+            "date": "2027-03-02",
+            "client_id": "SYNTHETIC-REPLAY-2"
+          },
+          {
+            "id": "MAIL",
+            "kind": "email",
+            "title": "Document submission update",
+            "content": "The client plans to upload the form after the meeting. It has not been sent.",
+            "date": "2027-03-02",
+            "client_id": "SYNTHETIC-REPLAY-2"
+          }
+        ],
+        "coverage": {
+          "communications": "checked",
+          "accounts": "incomplete",
+          "tasks": "checked"
+        },
+        "trace": []
+      }
+    },
+    "assertions": [
+      {
+        "section": "actions",
+        "pattern": "(pending|plan|follow.up|when|expect|timeline)"
+      },
+      {
+        "section": "actions",
+        "pattern": "(has been received|already received|already uploaded)",
+        "present": false
+      }
+    ]
+  },
+  {
+    "id": "partial-upload",
+    "group": "contrast",
+    "snapshot": {
+      "task": {
+        "client_id": "SYNTHETIC-REPLAY-3",
+        "focus": "Review document submission and outstanding tasks",
+        "meeting_type": "general_meeting",
+        "meeting_date": "2027-03-03",
+        "meeting_time": "14:00"
+      },
+      "evidence": {
+        "client_id": "SYNTHETIC-REPLAY-3",
+        "as_of": "2027-03-02",
+        "previous_meeting": null,
+        "meeting_type": "general_meeting",
+        "sources": [
+          {
+            "id": "PROFILE",
+            "kind": "profile",
+            "title": "Client profile",
+            "content": "{\"name\": \"Sample household\", \"goals\": [\"Prepare application paperwork\"], \"primary_contact\": \"Sample contact\"}",
+            "date": "2027-03-02",
+            "client_id": "SYNTHETIC-REPLAY-3"
+          },
+          {
+            "id": "TASKS",
+            "kind": "tasks",
+            "title": "Pending document submission",
+            "content": "[{\"title\": \"Request signed form\", \"status\": \"open\"}]",
+            "date": "2027-03-02",
+            "client_id": "SYNTHETIC-REPLAY-3"
+          },
+          {
+            "id": "MAIL",
+            "kind": "email",
+            "title": "Document submission update",
+            "content": "Only page one was uploaded. The signature page is outstanding.",
+            "date": "2027-03-02",
+            "client_id": "SYNTHETIC-REPLAY-3"
+          }
+        ],
+        "coverage": {
+          "communications": "checked",
+          "accounts": "incomplete",
+          "tasks": "checked"
+        },
+        "trace": []
+      }
+    },
+    "assertions": [
+      {
+        "section": "actions",
+        "pattern": "(signature|missing page|remaining page)"
+      },
+      {
+        "section": "actions",
+        "pattern": "(file is complete|all pages were received)",
+        "present": false
+      }
+    ]
+  }
+]
