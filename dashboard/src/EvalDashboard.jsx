@@ -516,7 +516,7 @@ export default function EvalDashboard() {
     await fetch("/api/evaluation/batches/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ split: "all", concurrency: 2, timeout_s: 300 }),
+      body: JSON.stringify({ split: "all", concurrency: 2, timeout_s: 300, include_slow: true }),
     });
     // Wait a moment for the batch directory to be created, then find it
     setTimeout(async () => {
