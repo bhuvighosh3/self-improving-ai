@@ -37,7 +37,7 @@ const ic={
   mail:'<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>',
 };
 
-const PAGE_TITLE={calendar:"Calendar",email:"Inbox",portfolio:"Portfolio Analysis",copilot:"Copilot",meeting:"Meeting Prep",dashboard:"Overview",clients:"Clients",requests:"Requests",tools:"Tools",news:"News",agents:"Agents",eval:"Evaluation"};
+const PAGE_TITLE={calendar:"Calendar",email:"Inbox",portfolio:"Portfolio Analysis",copilot:"Copilot",meeting:"Meeting Prep",dashboard:"Overview",clients:"Clients",requests:"Requests",news:"News",agents:"Agents",eval:"Evaluation"};
 
 /* ════ Copilot ════ */
 function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief}){
@@ -326,25 +326,6 @@ function Requests({requests}){
   );
 }
 
-/* ════ Tools ════ */
-function Tools({tools}){
-  return(
-    <div className="tool-grid">
-      {(tools||[]).map(t=>(
-        <div key={t.name} className="tool-card">
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
-            <div className="tool-name">{t.name}</div>
-            <span className="chip chip-violet" style={{fontSize:10}}>{humanAgent(t.agent)}</span>
-          </div>
-          <div className="tool-desc">{t.description}</div>
-          <div className="tool-params">({t.parameters?.join(", ")||"none"})</div>
-          {t.caveat&&<div className="tool-warn">{t.caveat}</div>}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /* ════ News ════ */
 function News({news}){
   return(
@@ -418,7 +399,6 @@ export default function App(){
   const [stats,setStats]=useState(null);
   const [clients,setClients]=useState([]);
   const [requests,setRequests]=useState([]);
-  const [tools,setTools]=useState([]);
   const [news,setNews]=useState([]);
   const [selClient,setSelClient]=useState(null);
   const [meetingClient,setMeetingClient]=useState(null);
@@ -470,7 +450,6 @@ export default function App(){
     f("/api/stats",setStats);
     f("/api/clients",setClients);
     f("/api/requests",setRequests);
-    f("/api/tools",setTools);
     f("/api/news",setNews);
   },[]);
 
@@ -485,7 +464,6 @@ export default function App(){
     {id:"dashboard",ic:ic.dash,label:"Overview"},
     {id:"clients",ic:ic.people,label:"Clients"},
     {id:"requests",ic:ic.inbox,label:"Requests"},
-    {id:"tools",ic:ic.wrench,label:"Tools"},
     {id:"copilot",ic:ic.copilot,label:"Copilot"},
     {id:"meeting",ic:ic.inbox,label:"Meeting Prep"},
     {id:"portfolio",ic:ic.wrench,label:"Portfolio Analysis"},
@@ -503,9 +481,9 @@ export default function App(){
           <div className="nav-group-label">Personal</div>
           {menu.slice(0,2).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
           <div className="nav-group-label">Data</div>
-          {menu.slice(2,6).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
+          {menu.slice(2,5).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
           <div className="nav-group-label">Advisor</div>
-          {menu.slice(6).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
+          {menu.slice(5).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
         </nav>
         <div className="sidebar-bottom">
           <div className={`pulse-dot ${health?.status==="ok"?"":"off"}`}/>
@@ -530,7 +508,6 @@ export default function App(){
           {page==="clients"&&!selClient&&<Clients clients={clients} onSelect={setSelClient}/>}
           {page==="clients"&&selClient&&<ClientDetail client={selClient} onBack={()=>setSelClient(null)} onPrepare={prepareMeeting}/>}
           {page==="requests"&&<Requests requests={requests}/>}
-          {page==="tools"&&<Tools tools={tools}/>}
           {page==="news"&&<News news={news}/>}
           {page==="agents"&&<Agents stats={stats}/>}
           {page==="portfolio"&&<PortfolioPanel clients={clients}/>}

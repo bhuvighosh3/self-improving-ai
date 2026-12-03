@@ -17,7 +17,7 @@ function ScenarioManager() {
   const [saving, setSaving] = useState(false);
 
   function emptyForm() {
-    return { id: "", category: "", question: "", split: "dev", difficulty: "normal",
+    return { id: "", category: "", question: "", split: "dev", difficulty: "medium",
              plan_steps: [{ tool: "", args: "" }], plan_order: "any", max_calls: 3,
              facts: [{ type: "", why: "", client_id: "" }], verification: "", forbidden_tools: [] };
   }
@@ -37,7 +37,7 @@ function ScenarioManager() {
   function startEdit(c) {
     setForm({
       id: c.id, category: c.category, question: c.question,
-      split: c.split || "dev", difficulty: c.difficulty || "normal",
+      split: c.split || "dev", difficulty: c.difficulty || "medium",
       plan_steps: (c.plan?.steps || []).map(s => ({ tool: Array.isArray(s.tool) ? s.tool.join(", ") : s.tool, args: s.args ? JSON.stringify(s.args) : "" })),
       plan_order: c.plan?.order || "any", max_calls: c.plan?.max_calls || 3,
       facts: (c.facts || []).map(f => ({ type: f.type, why: f.why || "", client_id: f.client_id || "" })),
@@ -203,7 +203,7 @@ function ScenarioManager() {
                 <td className="eval-case-id">{s.id}</td>
                 <td><span className="chip warn">{s.category}</span></td>
                 <td>{s.split}</td>
-                <td>{s.difficulty || "normal"}</td>
+                <td>{s.difficulty || "medium"}</td>
                 <td className="eval-question">{s.question}</td>
                 <td className="eval-tools">{(s.plan?.steps||[]).map(st => Array.isArray(st.tool) ? st.tool.join("+") : st.tool).join(" → ")}</td>
                 <td>

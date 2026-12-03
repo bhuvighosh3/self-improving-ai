@@ -341,11 +341,6 @@ async def list_requests():
     return _load("requests/advisor_requests.json")
 
 
-@app.get("/api/tools")
-async def list_tools():
-    return _load("tool_catalog.json")
-
-
 @app.get("/api/news")
 async def list_news():
     from self_improving_ai.tools.briefing.news import search_market_news

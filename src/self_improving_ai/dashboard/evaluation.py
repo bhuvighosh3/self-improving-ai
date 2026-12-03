@@ -71,7 +71,7 @@ AVAILABLE_CATEGORIES = [
 ]
 AVAILABLE_FACT_TYPES = ["next_event", "text", "number", "all", "events_window", "next_client_total"]
 AVAILABLE_SPLITS = ["dev", "holdout"]
-AVAILABLE_DIFFICULTIES = ["normal", "hard"]
+AVAILABLE_DIFFICULTIES = ["easy", "medium", "hard"]
 PLAN_ORDERS = ["any", "strict"]
 
 
@@ -405,7 +405,7 @@ class ScenarioRequest(BaseModel):
     category: str
     question: str
     split: str = "dev"
-    difficulty: str = "normal"
+    difficulty: str = "medium"
     plan_steps: list[PlanStep]
     plan_order: str = "any"
     max_calls: int = 3
@@ -461,7 +461,7 @@ def _scenario_to_case(body: ScenarioRequest) -> dict:
         "verification": body.verification,
         "split": body.split,
     }
-    if body.difficulty != "normal":
+    if body.difficulty != "medium":
         case["difficulty"] = body.difficulty
     if body.forbidden_tools:
         case["plan"]["forbidden"] = body.forbidden_tools
