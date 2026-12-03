@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from self_improving_ai.evaluation.copilot.batch import (
@@ -170,34 +169,29 @@ class BatchRunRequest(BaseModel):
     include_slow: bool = False
 
 
-_running_batch: dict | None = None
+_running_tasks: set = set()
 
 @router.post("/batches/run")
 async def trigger_batch_run(body: BatchRunRequest):
-    global _running_batch
-    if _running_batch:
+    if _running_tasks:
         raise HTTPException(409, "A batch is already running. Wait for it to finish.")
 
-    _running_batch = {"status": "starting"}
-
-    async def _stream():
-        global _running_batch
+    async def _run():
         from self_improving_ai.evaluation.copilot.batch import run_batch
         try:
-            yield json.dumps({"status": "started"}) + "\n"
             await run_batch(
                 split=body.split, label=body.label,
                 concurrency=body.concurrency, timeout_s=body.timeout_s,
                 include_slow=body.include_slow,
             )
-            yield json.dumps({"status": "complete"}) + "\n"
         except Exception:
             log.exception("Batch run failed")
-            yield json.dumps({"status": "failed"}) + "\n"
-        finally:
-            _running_batch = None
 
-    return StreamingResponse(_stream(), media_type="application/x-ndjson")
+    task = asyncio.create_task(_run())
+    _running_tasks.add(task)
+    task.add_done_callback(_running_tasks.discard)
+
+    return {"status": "started", "message": "Batch run started in background."}
 
 
 @router.get("/batches/{batch_id}/status")
