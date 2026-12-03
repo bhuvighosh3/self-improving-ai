@@ -10,7 +10,7 @@ WORKDIR /app
 
 COPY pyproject.toml .
 COPY src/ src/
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir ".[eval]"
 
 COPY --from=frontend /app/dashboard/dist dashboard/dist
 
