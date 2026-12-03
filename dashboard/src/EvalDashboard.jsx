@@ -534,10 +534,24 @@ export default function EvalDashboard() {
     if (!selectedBatchId) return;
     setRunningAction("judge");
     await fetch(`/api/evaluation/batches/${selectedBatchId}/judge`, { method: "POST" });
-    setTimeout(() => {
-      fetch(`/api/evaluation/batches/${selectedBatchId}`).then(r => r.json()).then(setBatchData);
-      setRunningAction(null);
+    // Poll until judgments appear on results
+    const bid = selectedBatchId;
+    const judgePoll = setInterval(async () => {
+      try {
+        const r = await fetch(`/api/evaluation/batches/${bid}`);
+        if (!r.ok) return;
+        const d = await r.json();
+        const hasJudgments = (d.results || []).some(r => r.llm_judgment);
+        const allJudged = hasJudgments && (d.results || []).every(r => r.llm_judgment);
+        if (hasJudgments) setBatchData(d);
+        if (allJudged) {
+          clearInterval(judgePoll);
+          setRunningAction(null);
+        }
+      } catch { /* ignore */ }
     }, 5000);
+    // Safety timeout: stop polling after 10 minutes
+    setTimeout(() => { clearInterval(judgePoll); setRunningAction(null); }, 600000);
   }
 
   async function submitCaseFeedback(caseId, feedback) {

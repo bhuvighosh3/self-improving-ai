@@ -274,11 +274,13 @@ async def submit_feedback(batch_id: str, case_id: str, body: HumanFeedbackReques
         "submitted_at": datetime.now().isoformat(timespec="seconds"),
     }
     store = _get_eval_store()
-    if store:
-        try:
-            store.save_feedback(batch_id, case_id, feedback)
-        except Exception:
-            log.warning("Failed to persist feedback to Firestore", exc_info=True)
+    if not store:
+        raise HTTPException(503, "Feedback store unavailable")
+    try:
+        store.save_feedback(batch_id, case_id, feedback)
+    except Exception:
+        log.exception("Failed to persist feedback to Firestore")
+        raise HTTPException(500, "Failed to save feedback")
     return {"status": "saved"}
 
 
