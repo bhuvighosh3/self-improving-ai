@@ -202,7 +202,17 @@ async def trigger_batch_run(body: BatchRunRequest):
 
 @router.get("/batches/{batch_id}/status")
 async def get_batch_status(batch_id: str):
-    return _batch_status(batch_id)
+    status = _batch_status(batch_id)
+    if status.get("status") == "not_found":
+        store = _get_eval_store()
+        if store:
+            try:
+                batch = store.get_batch(batch_id)
+                if batch:
+                    return {"batch_id": batch_id, "status": batch.get("status", "complete")}
+            except Exception:
+                pass
+    return status
 
 
 # --- LLM Judge ---

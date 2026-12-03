@@ -476,7 +476,7 @@ export default function EvalDashboard() {
         last_case: status.last_case || "",
         last_passed: status.last_passed,
       });
-      if (status.status === "complete" || status.status === "failed") {
+      if (status.status !== "running") {
         clearInterval(pollRef.current);
         pollRef.current = null;
         setRunningAction(null);
