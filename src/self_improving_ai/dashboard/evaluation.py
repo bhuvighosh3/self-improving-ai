@@ -80,15 +80,25 @@ PLAN_ORDERS = ["any", "strict"]
 
 @router.get("/batches")
 async def list_batches():
+    # Merge Firestore (persistent) and local (current run) batches
+    fs_batches = {}
     store = _get_eval_store()
     if store:
         try:
-            batches = store.list_batches()
-            if batches:
-                return batches
+            for b in store.list_batches():
+                fs_batches[b["batch_id"]] = b
         except Exception:
-            log.warning("Firestore batch list failed, falling back to local", exc_info=True)
-    return _list_batches_local()
+            log.warning("Firestore batch list failed", exc_info=True)
+
+    for b in _list_batches_local():
+        bid = b.get("batch_id", "")
+        if bid not in fs_batches:
+            fs_batches[bid] = b
+        elif b.get("status") == "running":
+            fs_batches[bid].update(status="running")
+
+    batches = sorted(fs_batches.values(), key=lambda b: b.get("created_at", ""), reverse=True)
+    return batches
 
 
 @router.get("/batches/{batch_id}")
@@ -96,10 +106,11 @@ async def get_batch(batch_id: str):
     store = _get_eval_store()
     data = None
 
+    # Try Firestore first
     if store:
         try:
             summary = store.get_batch(batch_id)
-            if summary:
+            if summary and summary.get("status") == "complete":
                 results = store.get_results(batch_id)
                 judgments = store.get_judgments(batch_id)
                 feedback = store.get_feedback(batch_id)
@@ -113,18 +124,38 @@ async def get_batch(batch_id: str):
         except Exception:
             log.warning("Firestore batch load failed, falling back to local", exc_info=True)
 
+    # Fall back to local files (current deploy's runs)
     if not data:
         try:
             data = _load_batch_local(batch_id)
         except FileNotFoundError:
+            if store:
+                summary = store.get_batch(batch_id)
+                if summary:
+                    return {"summary": summary, "results": []}
             raise HTTPException(404, f"Batch {batch_id} not found")
 
+        # Enrich local results with Firestore judgments/feedback
+        if store:
+            try:
+                judgments = store.get_judgments(batch_id)
+                feedback = store.get_feedback(batch_id)
+                for result in data["results"]:
+                    cid = result["case_id"]
+                    if cid in judgments:
+                        result["llm_judgment"] = judgments[cid]
+                    if cid in feedback:
+                        result["human_feedback"] = feedback[cid]
+            except Exception:
+                pass
+
+        # Also try local judgments file
         judgments_path = BATCHES_DIR / batch_id / "judgments.json"
         if judgments_path.exists():
             judgments = json.loads(judgments_path.read_text(encoding="utf-8"))
             for result in data["results"]:
                 cid = result["case_id"]
-                if cid in judgments:
+                if cid not in (result.get("llm_judgment") or {}) and cid in judgments:
                     result["llm_judgment"] = judgments[cid]
 
     return data
