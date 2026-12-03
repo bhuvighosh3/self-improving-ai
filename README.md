@@ -129,7 +129,7 @@ The agents use the following learning strategies. Meeting Prep evaluates shared 
 - **Agent framework**: Google ADK v1.32.0 (`LlmAgent`, `AgentTool`, `Runner`)
 - **LLM**: Gemini 3.8 Flash via Vertex AI (fallback: Gemini 3.5 Flash Lite)
 - **Database**: Cloud Firestore (13 client households, CRM, calendar, email, holdings, eval batches, judgments, feedback — all data served from Firestore, no static JSON)
-- **Eval judge**: Claude Sonnet 4 via Anthropic API (independent LLM-as-judge for qualitative assessment)
+- **Eval judge**: Claude Haiku 3.5 via Anthropic API (independent LLM-as-judge for qualitative assessment)
 - **Backend**: FastAPI + Uvicorn
 - **Frontend**: React + Vite
 - **Deployment**: GCP Cloud Run (continuous deployment from `main`)
@@ -239,9 +239,9 @@ Hand fixes cut tool calls per question from 4.6 to 1.6 (p = 0.001) and raised ho
 
 The dashboard's **Evaluation** page provides a full eval workflow from the browser:
 
-- **Run batches** — click "Run New Batch" to run all 60 golden cases through the live orchestrator; a progress bar shows cases completed in real time (single-batch guard prevents concurrent runs)
+- **Run batches** — click "Run New Batch" to run all 60 golden cases through the live orchestrator; a progress bar shows cases completed in real time; a Stop button cancels the run mid-flight
 - **Review results** — KPI tiles (cases, pass rate, plan pass rate, median time, errors), per-stage scores, category breakdown, and expandable per-case detail with score breakdown and answer preview
-- **LLM judge** — run Claude Sonnet 4 as an independent judge on completed batches; it assesses reasoning quality, tool selection, completeness, and provides improvement suggestions; judgments persist in Firestore
+- **LLM judge** — run Claude Haiku 3.5 as an independent judge on completed batches; progress bar shows cases judged in real time; it assesses reasoning quality, tool selection, completeness, and provides improvement suggestions per case; judgments persist in Firestore
 - **Human feedback** — submit per-case ratings (correct/acceptable/wrong) with notes; feedback persists in Firestore across deployments
 - **Compare batches** — side-by-side comparison of two runs with regressions and improvements highlighted
 - **Scenario manager** — create, edit, and delete golden cases directly from the UI with dropdown options for all tools, categories, fact types, splits, and difficulties
