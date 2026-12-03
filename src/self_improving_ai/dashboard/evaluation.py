@@ -35,16 +35,15 @@ def _get_eval_store():
 
 def _cleanup_orphaned_batches():
     """Mark any 'running' batches as stale on startup — they're orphaned from killed servers."""
-    if not BATCHES_DIR.exists():
-        return
-    for d in BATCHES_DIR.iterdir():
-        status_file = d / "status.json"
-        if not status_file.exists():
-            continue
-        status = json.loads(status_file.read_text(encoding="utf-8"))
-        if status.get("status") == "running":
-            status["status"] = "stale"
-            status_file.write_text(json.dumps(status), encoding="utf-8")
+    if BATCHES_DIR.exists():
+        for d in BATCHES_DIR.iterdir():
+            status_file = d / "status.json"
+            if not status_file.exists():
+                continue
+            status = json.loads(status_file.read_text(encoding="utf-8"))
+            if status.get("status") == "running":
+                status["status"] = "stale"
+                status_file.write_text(json.dumps(status), encoding="utf-8")
 
     store = _get_eval_store()
     if store:
@@ -52,6 +51,7 @@ def _cleanup_orphaned_batches():
             for batch in store.list_batches():
                 if batch.get("status") == "running":
                     store.update_batch_status(batch["batch_id"], "stale")
+                    log.info("Marked orphaned batch %s as stale", batch["batch_id"])
         except Exception:
             log.warning("Failed to clean orphaned batches in Firestore", exc_info=True)
 
