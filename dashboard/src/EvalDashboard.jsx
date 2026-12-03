@@ -520,16 +520,24 @@ export default function EvalDashboard() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ split: "all", concurrency: 2, timeout_s: 300, include_slow: true }),
     }).catch(() => {});
-    // Poll until we find the running batch
-    setTimeout(async () => {
+    // Poll until we find the new running batch (retry a few times)
+    let attempts = 0;
+    const findBatch = async () => {
+      attempts++;
       const lr = await fetch("/api/evaluation/batches");
-      if (lr.ok) {
-        const data = await lr.json();
-        setBatches(data);
-        const running = data.find(b => b.status === "running");
-        if (running) startPolling(running.batch_id);
+      if (!lr.ok) return;
+      const data = await lr.json();
+      setBatches(data);
+      const running = data.find(b => b.status === "running");
+      if (running) {
+        startPolling(running.batch_id);
+      } else if (attempts < 10) {
+        setTimeout(findBatch, 3000);
+      } else {
+        setRunningAction(null);
       }
-    }, 3000);
+    };
+    setTimeout(findBatch, 3000);
   }
 
   async function runJudge() {
