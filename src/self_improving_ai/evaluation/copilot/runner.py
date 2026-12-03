@@ -120,8 +120,14 @@ async def run_golden(cases: list[dict], out_dir: Path, *, concurrency: int = 2, 
     finally:
         raw.close()
 
-    if world is None and any(f["type"] in _WORLD_FACT_TYPES for c in cases for f in c.get("facts", [])):
-        world = load_world()
+    if world is None:
+        # Live client data resolves aggregate facts and powers the cross-client leak check.
+        try:
+            world = load_world()
+        except Exception as exc:  # scoring still works without it; leak checks are skipped
+            if any(f["type"] in _WORLD_FACT_TYPES for c in cases for f in c.get("facts", [])):
+                raise
+            print(f"  live client data unavailable, skipping leak checks: {exc}")
     scores = []
     with open(out_dir / "traces.jsonl", "w", encoding="utf-8") as fh:
         for case in cases:

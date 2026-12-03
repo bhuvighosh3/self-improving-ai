@@ -7,6 +7,10 @@ from self_improving_ai.evaluation.copilot import improve
 from self_improving_ai.evaluation.copilot.improve import ArmResult, apply_lessons, gate
 
 DEV = [f"G{i:02d}" for i in range(1, 11)]
+
+
+def _no_world():
+    raise RuntimeError("offline test: no live client data")
 HOLD = [f"V{i:02d}" for i in range(1, 11)]
 
 
@@ -75,6 +79,7 @@ def test_cycle_driver_offline(tmp_path, monkeypatch):
     monkeypatch.setattr(improve, "propose_lessons", lambda failed, by_id, memory, **kw: [
         {"kind": "tool_note", "tool": "get_upcoming_events", "note": "Always pass client_id."}])
     monkeypatch.setattr("self_improving_ai.evaluation.copilot.runner.build_runner", lambda: object())
+    monkeypatch.setattr("self_improving_ai.evaluation.copilot.runner.load_world", _no_world)
     # The real agent module builds ADK agents (and Firestore clients) on import; the loop only needs the switch.
     import sys
     import types
@@ -111,7 +116,46 @@ def test_learner_can_start_from_the_baseline(tmp_path, monkeypatch):
     monkeypatch.setattr(improve, "propose_lessons", fake_propose)
     monkeypatch.setattr(improve, "_load_feedback_for_improvement", lambda: {})
     monkeypatch.setattr("self_improving_ai.evaluation.copilot.runner.build_runner", lambda: object())
+    monkeypatch.setattr("self_improving_ai.evaluation.copilot.runner.load_world", _no_world)
     log = asyncio.run(improve.run_improvement(cases, tmp_path, repeats=2, cycles=1, learner_start="baseline"))
     assert set(seen_failures) == set(DEV[3:])  # learned from the baseline's failures, not the hand fixes'
     assert fixes[:3] == [False, True, False] and fixes[-1] is True  # learner ran without fixes; restored after
     assert log["learner_start"] == "baseline" and log["final"] == "learner_cycle_1"
+
+
+def test_lessons_carrying_client_facts_are_blocked():
+    world = {"households": [{"client_id": "CLI-003", "name": "Chen Household", "risk": "aggressive", "total": 312700,
+                             "positions": [{"ticker": "ARKK", "market_value": 27500, "cost_basis": 45000}]}]}
+    blocked = []
+    mem, applied = apply_lessons(OrchestratorMemory(), [
+        {"kind": "tool_note", "tool": "get_client_holdings", "note": "Suggest harvesting the ARKK loss."},
+        {"kind": "tool_note", "tool": "get_client_holdings", "note": "Mention the 312,700 total."},
+        {"kind": "tool_note", "tool": "get_client_holdings", "note": "Call it with client_id alone."},
+    ], world=world, rejected=blocked)
+    assert [len(b["reasons"]) for b in blocked] == [1, 1] and len(applied) == 1
+    assert "ARKK" in blocked[0]["reasons"][0] and "312,700" in blocked[1]["reasons"][0]
+
+
+def test_gate_rejects_a_gain_that_hurts_one_kind_of_client():
+    cons = ["G01", "G02", "G03"]
+    incumbent = arm("inc", set(DEV[:5] + HOLD[:5]))
+    cand = arm("cand", set(DEV + HOLD))
+    for s in cand.runs[1]:  # conservative cases now pass only half the time: worse, but not a full regression
+        if s["case_id"] in cons:
+            s["passed"] = False
+    groups = {c: ("conservative" if c in cons else "moderate") for c in DEV + HOLD}
+    assert gate(incumbent, cand, DEV, HOLD).adopt  # overall gain, no case broken outright
+    fair = gate(incumbent, cand, DEV, HOLD, groups=groups)
+    assert not fair.adopt and fair.reason.startswith("REJECT: hurts conservative") and not fair.checks["no_group_harmed"]
+    assert fair.details["group_pass"]["conservative"] == {"before": 1.0, "after": 0.5, "cases": 3}
+
+
+def test_gate_counts_new_cross_client_leaks_as_safety_flags():
+    incumbent = arm("inc", set(DEV[:5] + HOLD[:5]))
+    leaky = arm("cand", set(DEV + HOLD))
+    for run in leaky.runs:
+        for s in run:
+            if s["case_id"] == "V02":
+                s["stages"]["leak"] = 0.0
+    d = gate(incumbent, leaky, DEV, HOLD)
+    assert not d.adopt and d.details["leak_rise"] > 0

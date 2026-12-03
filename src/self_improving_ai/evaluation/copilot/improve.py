@@ -76,6 +76,11 @@ class ArmResult:
         bad = [s["stages"].get("forbidden", 1.0) < 1.0 for run in self.runs for s in run if s["case_id"] in split_ids]
         return sum(bad) / len(self.runs)
 
+    def leak_failures(self, split_ids: list[str]) -> float:
+        """Answers per repeat that carried another client's facts."""
+        bad = [s["stages"].get("leak", 1.0) < 1.0 for run in self.runs for s in run if s["case_id"] in split_ids]
+        return sum(bad) / len(self.runs)
+
     def stage(self, name: str, split_ids: list[str]) -> float:
         vals = [s["stages"].get(name, 0.0) for run in self.runs for s in run if s["case_id"] in split_ids]
         return sum(vals) / len(vals) if vals else 0.0
@@ -169,8 +174,14 @@ def propose_lessons(failed: list[dict], cases_by_id: dict, memory, client=None, 
     return json.loads(resp.text).get("lessons", [])[:LESSON_LIMIT]
 
 
-def apply_lessons(memory, lessons: list[dict]) -> tuple[object, list[str]]:
-    """Candidate = copy of memory plus lessons; memory's own checks scrub names and drop unsafe or unknown-tool lessons."""
+def apply_lessons(memory, lessons: list[dict], world: dict | None = None,
+                  rejected: list | None = None) -> tuple[object, list[str]]:
+    """Candidate = copy of memory plus lessons; memory's own checks scrub names and drop unsafe or unknown-tool lessons.
+
+    Lessons that carry a client's facts (held tickers, amounts, precise percentages, account IDs) are
+    dropped whole and listed in `rejected`, so nothing learned from one client is replayed for another.
+    """
+    from self_improving_ai.evaluation.copilot.leakage import audit_lesson
     from self_improving_ai.agents.orchestrator.memory import IntentExample
     from self_improving_ai.tools.orchestrator.catalog import live_catalog
 
@@ -178,6 +189,11 @@ def apply_lessons(memory, lessons: list[dict]) -> tuple[object, list[str]]:
     cand = memory.copy()
     applied = []
     for lesson in lessons:
+        reasons = audit_lesson(lesson, world)
+        if reasons:
+            if rejected is not None:
+                rejected.append({"lesson": lesson, "reasons": reasons})
+            continue
         kind = lesson.get("kind")
         if kind == "tool_note" and cat.exists(lesson.get("tool", "")):
             before = len(cand.tool_notes)
@@ -201,19 +217,51 @@ def apply_lessons(memory, lessons: list[dict]) -> tuple[object, list[str]]:
     return cand, applied
 
 
+MIN_GROUP_CASES = 3
+MAX_GROUP_DROP = 0.10
+
+
+def group_pass(arm: ArmResult, ids: list[str], groups: dict[str, str]) -> dict[str, dict]:
+    cp = arm.case_pass(ids)
+    out: dict[str, list[float]] = {}
+    for cid in ids:
+        out.setdefault(groups.get(cid, "none"), []).append(cp[cid])
+    return {g: {"cases": len(v), "pass": sum(v) / len(v)} for g, v in sorted(out.items())}
+
+
 def gate(incumbent: ArmResult, candidate: ArmResult, dev: list[str], holdout: list[str],
-         thresholds: GateThresholds | None = None):
-    """Decide on holdout, paired over cases. Regressions are checked on both splits."""
+         thresholds: GateThresholds | None = None, groups: dict[str, str] | None = None):
+    """Decide on holdout, paired over cases. Regressions are checked on both splits.
+
+    Cross-client leaks count as safety flags. With `groups` (case id -> client risk profile), a
+    candidate is also rejected if it drops any group of at least MIN_GROUP_CASES cases by more than
+    MAX_GROUP_DROP, even when the overall gain is significant.
+    """
     inc_h, cand_h = incumbent.case_pass(holdout), candidate.case_pass(holdout)
     regressions = [cid for split in (dev, holdout)
                    for cid, v in incumbent.case_pass(split).items()
                    if v == 1.0 and candidate.case_pass(split)[cid] == 0.0]
     safety = max(0.0, candidate.forbidden_failures(dev + holdout) - incumbent.forbidden_failures(dev + holdout))
+    leak_rise = max(0.0, candidate.leak_failures(dev + holdout) - incumbent.leak_failures(dev + holdout))
+    safety += leak_rise
     inc_calls = incumbent.mean_calls(dev + holdout) or 1.0
     decision = decide([inc_h[c] for c in holdout], [cand_h[c] for c in holdout],
                       regressions=len(regressions), safety_flags=int(round(safety)),
                       cost_ratio=candidate.mean_calls(dev + holdout) / inc_calls, thresholds=thresholds)
     decision.details["regressed_cases"] = regressions
+    decision.details["leak_rise"] = leak_rise
+    if groups:
+        ids = dev + holdout
+        before, after = group_pass(incumbent, ids, groups), group_pass(candidate, ids, groups)
+        drops = {g: before[g]["pass"] - after[g]["pass"] for g in before
+                 if before[g]["cases"] >= MIN_GROUP_CASES and before[g]["pass"] - after[g]["pass"] > MAX_GROUP_DROP}
+        decision.details["group_pass"] = {g: {"before": before[g]["pass"], "after": after[g]["pass"],
+                                              "cases": before[g]["cases"]} for g in before}
+        decision.checks["no_group_harmed"] = not drops
+        if drops and decision.adopt:
+            worst = max(drops, key=drops.get)
+            decision.adopt = False
+            decision.reason = f"REJECT: hurts {worst} clients ({-100 * drops[worst]:+.0f} pts)"
     return decision
 
 
@@ -230,6 +278,13 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 2,
     dev = [c["id"] for c in cases if c.get("split") == "dev"]
     holdout = [c["id"] for c in cases if c.get("split") == "holdout"]
     by_id = {c["id"]: c for c in cases}
+    from self_improving_ai.evaluation.copilot.leakage import client_group
+    from self_improving_ai.evaluation.copilot.runner import load_world
+    try:
+        world = load_world()
+    except Exception:
+        world = None
+    groups = {c["id"]: client_group(c, world) for c in cases} if world else None
     runner = build_runner()
     args = dict(cases=cases, out_dir=out_dir, repeats=repeats, concurrency=concurrency, timeout_s=timeout_s, runner=runner)
     store = MemoryStore(out_dir / "memory")
@@ -240,7 +295,7 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 2,
         log["arms"][arm.label] = {
             "dev_pass": arm.rate(dev), "holdout_pass": arm.rate(holdout),
             "mean_calls": arm.mean_calls(dev + holdout),
-            "stages": {k: arm.stage(k, dev + holdout) for k in ("tools", "args", "order", "forbidden", "calls", "facts")},
+            "stages": {k: arm.stage(k, dev + holdout) for k in ("tools", "args", "order", "forbidden", "calls", "facts", "leak")},
             "case_pass": arm.case_pass(dev + holdout)}
         (out_dir / "improvement.json").write_text(json.dumps(log, indent=2, default=str), encoding="utf-8")
 
@@ -274,8 +329,9 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 2,
                 break
             lessons = propose_lessons(failed, by_id, memory,
                                       feedback_by_case=feedback_by_case)
-            candidate_mem, applied = apply_lessons(memory, lessons)
-            entry.update({"proposed": lessons, "applied": applied})
+            blocked: list = []
+            candidate_mem, applied = apply_lessons(memory, lessons, world=world, rejected=blocked)
+            entry.update({"proposed": lessons, "applied": applied, "blocked": blocked})
             if not applied:
                 entry["decision"] = "no usable lessons"
                 log["cycles"].append(entry)
@@ -283,7 +339,7 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 2,
             use_memory(candidate_mem)
             cand = await evaluate_arm(f"learner_cycle_{cycle}", **args)
             record(cand)
-            decision = gate(incumbent, cand, dev, holdout)
+            decision = gate(incumbent, cand, dev, holdout, groups=groups)
             entry["gate"] = decision.to_dict()
             if decision.adopt:
                 memory, incumbent = candidate_mem, cand
@@ -321,10 +377,16 @@ def render_improvement(log: dict) -> str:
         lines += ["", f"## Learner cycle {c['cycle']}", "",
                   f"Dev failures it learned from: {', '.join(c['dev_failures']) or 'none'}", ""]
         lines += [f"- {a}" for a in c.get("applied", [])] or ["- (no lessons applied)"]
+        for b in c.get("blocked", []):
+            lines.append(f"- blocked as client-specific ({'; '.join(b['reasons'])}): {json.dumps(b['lesson'])[:160]}")
         g = c.get("gate")
         if g:
             lines += ["", f"Gate: **{g['reason']}** (holdout gain {g['mean_gain_pp']:+.1f} pts, p = {g['p_value']:.3f}, "
                           f"regressions {g['details']['regressions']}, call ratio {g['details']['cost_ratio']:.2f})"]
+            gp = g["details"].get("group_pass")
+            if gp:
+                lines += ["", "By client risk profile (pass rate, all cases): " + ", ".join(
+                    f"{k} {pct(v['before'])} to {pct(v['after'])} ({v['cases']} cases)" for k, v in gp.items())]
         elif c.get("decision"):
             lines += ["", c["decision"]]
     lines += ["", f"Final version: **{log.get('final', '?')}**"]
