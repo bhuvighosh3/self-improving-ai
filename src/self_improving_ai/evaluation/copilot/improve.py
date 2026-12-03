@@ -16,6 +16,7 @@ The learner never sees holdout cases, so a gain there is a gain on new wording.
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -23,6 +24,30 @@ from self_improving_ai.evaluation.copilot.runner import run_golden
 from self_improving_ai.harness.gate import GateThresholds, decide
 
 LESSON_LIMIT = 6
+log = logging.getLogger(__name__)
+
+
+def _load_feedback_for_improvement() -> dict:
+    """Load all judgments and human feedback from Firestore, keyed by case_id."""
+    try:
+        from self_improving_ai.eval_store import EvalStore
+        store = EvalStore()
+        batches = store.list_batches(limit=10)
+        feedback: dict[str, dict] = {}
+        for batch in batches:
+            bid = batch["batch_id"]
+            if batch.get("status") != "complete":
+                continue
+            judgments = store.get_judgments(bid)
+            human_fb = store.get_feedback(bid)
+            for cid, j in judgments.items():
+                feedback.setdefault(cid, {})["llm_judgment"] = j
+            for cid, f in human_fb.items():
+                feedback.setdefault(cid, {})["human_feedback"] = f
+        return feedback
+    except Exception:
+        log.warning("Could not load feedback from Firestore for improvement", exc_info=True)
+        return {}
 
 
 @dataclass
@@ -225,6 +250,9 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 2,
         memory = OrchestratorMemory()
         store.adopt(memory, reason="hand fixes, empty memory")
 
+        # Load feedback from Firestore (judgments + human) for enriching proposals
+        feedback_by_case = _load_feedback_for_improvement()
+
         for cycle in range(1, cycles + 1):
             failed = incumbent.failed_traces(dev)
             entry = {"cycle": cycle, "dev_failures": [s["case_id"] for s in failed]}
@@ -232,7 +260,8 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 2,
                 entry["decision"] = "nothing to learn: all dev cases pass"
                 log["cycles"].append(entry)
                 break
-            lessons = propose_lessons(failed, by_id, memory)
+            lessons = propose_lessons(failed, by_id, memory,
+                                      feedback_by_case=feedback_by_case)
             candidate_mem, applied = apply_lessons(memory, lessons)
             entry.update({"proposed": lessons, "applied": applied})
             if not applied:
