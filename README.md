@@ -149,7 +149,6 @@ The dashboard provides the following pages:
 - **Evaluation** — batch eval runner with live progress, KPI tiles (pass rate, plan pass, median time), per-case detail with LLM judge feedback and human feedback forms, batch comparison, scenario CRUD manager, and improvement loop trigger
 - **Clients** — 13 synthetic households with detail views (all from Firestore)
 - **Overview** — AUM, client count, intent breakdown
-- **Tools** — tool catalog (19 tools, including live Twelve Data news and rule-based compliance)
 
 ### Copilot Chat
 
