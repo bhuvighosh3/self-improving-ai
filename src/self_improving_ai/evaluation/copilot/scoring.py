@@ -25,6 +25,11 @@ STAGES = ("tools", "args", "order", "forbidden", "calls", "facts")
 # Returns calendar events (dicts with date and start_time) for one client.
 EventsLookup = Callable[[str], list]
 
+# World: live client data used to resolve aggregate facts at scoring time, so answers stay right
+# when the team adds clients or changes holdings. {"households": [{"client_id", "name", "risk",
+# "total", "positions": [{"ticker", "market_value", "cost_basis"}]}]}
+World = dict
+
 _NUM = re.compile(r"(?<![\w.])\$?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*([kKmM]\b)?")
 
 
@@ -53,7 +58,49 @@ def _upcoming(events: list, today: date) -> list:
 _NONE_UPCOMING = ["no upcoming", "no meetings", "nothing scheduled", "don't see any", "no scheduled"]
 
 
-def resolve_fact(fact: dict, events_for: EventsLookup | None, today: date) -> dict:
+def household_label(h: dict, households: list[dict]) -> str:
+    """Shortest name that picks out this household: its surname, or its full name if another shares it."""
+    surname = h["name"].split()[0]
+    shared = sum(1 for o in households if o["name"].split()[0] == surname) > 1
+    return h["name"] if shared else surname
+
+
+def resolve_world_fact(fact: dict, world: World | None, events_for: EventsLookup | None, today: date) -> dict:
+    """Aggregate facts computed from live data (see World)."""
+    hh = (world or {}).get("households", [])
+    kind = fact["type"]
+    if not hh:
+        raise ValueError(f"{kind} needs live client data (world)")
+    if kind == "aum_total":
+        total = sum(h["total"] for h in hh)
+        return {"type": "number", "value": total, "tol": 0.005, "why": f"Sum of {len(hh)} households: {total:,}"}
+    if kind == "largest_position_loss":
+        loss, h, ticker = min(((p["market_value"] - p["cost_basis"], h, p["ticker"]) for h in hh for p in h["positions"]),
+                              key=lambda x: x[0])
+        return {"type": "every", "facts": [{"type": "text", "any": [ticker]},
+                                           {"type": "text", "any": [household_label(h, hh)]},
+                                           {"type": "number", "value": -loss, "tol": 0.01}],
+                "why": f"{ticker} in {h['name']}, down {-loss:,}"}
+    if kind == "risk_group_leader":
+        group = sorted((h for h in hh if h["risk"] == fact["risk"]), key=lambda h: -h["total"])
+        lead, second = group[0], group[1]
+        gap = lead["total"] - second["total"]
+        return {"type": "every", "facts": [{"type": "text", "any": [household_label(lead, hh)]},
+                                           {"type": "number", "value": gap, "tol": 0.01}],
+                "why": f"{lead['name']} {lead['total']:,} leads {second['name']} {second['total']:,} by {gap:,}"}
+    if kind == "clients_without_events":
+        prefix = f"{fact['year']}-{fact['month']:02d}"
+        lookup = events_for or (lambda _cid: [])
+        idle = [h for h in hh if not any(str(e.get("date", "")).startswith(prefix) for e in lookup(h["client_id"]))]
+        names = [household_label(h, hh) for h in idle]
+        return {"type": "all", "all": names, "why": f"No events in {prefix}: {', '.join(names)}"}
+    raise ValueError(f"Unknown world fact: {kind}")
+
+
+_WORLD_FACTS = {"aum_total", "largest_position_loss", "risk_group_leader", "clients_without_events"}
+
+
+def resolve_fact(fact: dict, events_for: EventsLookup | None, today: date, world: World | None = None) -> dict:
     """Turn a dynamic fact into a static one using live calendar data and the run date.
 
     next_event          the date of one client's next event
@@ -62,7 +109,12 @@ def resolve_fact(fact: dict, events_for: EventsLookup | None, today: date) -> di
                         the following client is also accepted, since the prompt has the date but not the time
     """
     kind = fact["type"]
+    if kind in _WORLD_FACTS:
+        return resolve_world_fact(fact, world, events_for, today)
     lookup = events_for or (lambda _cid: [])
+    if "clients" not in fact and kind in ("events_window", "next_client_total") and world:
+        hh = world["households"]
+        fact = {**fact, "clients": {h["client_id"]: [household_label(h, hh), h["total"]] for h in hh}}
     if kind == "next_event":
         upcoming = [e for e in _upcoming(lookup(fact["client_id"]), today)
                     if not fact.get("time") or e.get("start_time") == fact["time"]]
@@ -146,7 +198,7 @@ class CaseScore:
 
 
 def score_case(case: dict, run: dict, *, events_for: EventsLookup | None = None,
-               today: date | None = None) -> CaseScore:
+               today: date | None = None, world: World | None = None) -> CaseScore:
     today = today or date.today()
     plan = case["plan"]
     steps = run.get("steps", [])
@@ -194,7 +246,7 @@ def score_case(case: dict, run: dict, *, events_for: EventsLookup | None = None,
     if not sc.stages["calls"]:
         sc.notes.append(f"{len(calls)} calls, budget {plan.get('max_calls')}")
 
-    facts = [resolve_fact(f, events_for, today) for f in case.get("facts", [])]
+    facts = [resolve_fact(f, events_for, today, world) for f in case.get("facts", [])]
     hits = [fact_found(f, answer) for f in facts]
     sc.missing_facts = [f.get("why", str(f)) for f, ok in zip(facts, hits) if not ok]
     sc.stages["facts"] = sum(hits) / len(hits) if hits else 1.0

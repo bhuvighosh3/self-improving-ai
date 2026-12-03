@@ -11,6 +11,11 @@ from pathlib import Path
 
 from self_improving_ai.evaluation.copilot.scoring import STAGES, score_case, summarize
 
+# Facts resolved from live data at scoring time; events_window and next_client_total use it to
+# list every household instead of a fixed set.
+_WORLD_FACT_TYPES = {"aum_total", "largest_position_loss", "risk_group_leader", "clients_without_events",
+                     "events_window", "next_client_total"}
+
 GOLDEN_PATH = Path(__file__).resolve().parents[2] / "data/orchestrator/golden_copilot.json"
 
 
@@ -27,6 +32,25 @@ def calendar_lookup(client_id: str) -> list:
         return [{**d.to_dict(), "id": d.id} for d in store.collection.get()
                 if (d.to_dict() or {}).get("client_id") == client_id]
     return store.list_events_for_client(client_id)
+
+
+def load_world() -> dict:
+    """Live client data for aggregate facts (totals, losses, risk groups), read the way the copilot's
+    tools read it, so the answer key follows the team's data instead of going stale."""
+    from self_improving_ai.client_store import load_households
+    from self_improving_ai.tools.orchestrator.workspace import get_client_holdings
+
+    households = []
+    for h in load_households():
+        holdings = get_client_holdings(h["client_id"])
+        households.append({
+            "client_id": h["client_id"],
+            "name": h.get("profile", {}).get("name", h["client_id"]),
+            "risk": h.get("profile", {}).get("risk_tolerance", ""),
+            "total": holdings.get("total_market_value", 0),
+            "positions": [p for a in holdings.get("accounts", []) for p in a.get("holdings", [])],
+        })
+    return {"households": households}
 
 
 def build_runner():
@@ -68,7 +92,7 @@ async def run_one(runner, case: dict, timeout_s: float) -> dict:
 
 async def run_golden(cases: list[dict], out_dir: Path, *, concurrency: int = 2, timeout_s: float = 300,
                      runner=None, events_for=calendar_lookup, today: date | None = None,
-                     on_progress=None) -> dict:
+                     on_progress=None, world: dict | None = None) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     runner = runner or build_runner()
     today = today or date.today()
@@ -96,11 +120,13 @@ async def run_golden(cases: list[dict], out_dir: Path, *, concurrency: int = 2, 
     finally:
         raw.close()
 
+    if world is None and any(f["type"] in _WORLD_FACT_TYPES for c in cases for f in c.get("facts", [])):
+        world = load_world()
     scores = []
     with open(out_dir / "traces.jsonl", "w", encoding="utf-8") as fh:
         for case in cases:
             run = traces[case["id"]]
-            sc = score_case(case, run, events_for=events_for, today=today)
+            sc = score_case(case, run, events_for=events_for, today=today, world=world)
             if run["error"]:
                 sc.notes.append(f"run error: {run['error']}")
             scores.append(sc)

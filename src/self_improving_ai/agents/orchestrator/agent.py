@@ -13,7 +13,6 @@ from self_improving_ai.agents.orchestrator.instructions import ORCHESTRATOR_INST
 from self_improving_ai.agents.orchestrator.memory import orchestrator_state_for
 from self_improving_ai.agents.portfolio.agent import portfolio_agent
 from self_improving_ai.config import settings
-from self_improving_ai.tools.orchestrator.catalog import search_tool_catalog
 from self_improving_ai.tools.orchestrator.workspace import (
     get_client_holdings,
     get_client_info,
@@ -108,8 +107,6 @@ orchestrator = Agent(
         # Sub-agents for complex tasks
         AgentTool(agent=portfolio_agent),
         CappedBriefingAgentTool(agent=briefing_agent),
-        # Discovery
-        search_tool_catalog,
     ],
     before_agent_callback=inject_learned_memory,
     output_key="orchestrator_result",

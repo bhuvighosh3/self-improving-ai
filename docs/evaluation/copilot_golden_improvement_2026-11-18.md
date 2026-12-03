@@ -60,8 +60,23 @@ The first run's traces showed three problems outside the orchestrator's plan:
 - Baseline failures were next-client chains (H04, W04), the Chen next-meeting chain (H07) and partly unknown clients (H06, W06), which took 21 to 24 calls.
 - **The learner did not run a lesson cycle:** all dev cases passed with the hand fixes, so it had nothing to learn from. A significant gain from the learner itself is still unproven.
 
+## Learner from the baseline (run 2026-12-03)
+
+The team added clients CLI-006 to CLI-013 on 2026-12-02, which made some answers wrong: the Johnson and Nguyen households now exist, "Chen" now names two households, and total AUM changed. Unknown-client questions now use Whitaker and Brennan, a Chen ambiguity pair (H11, W11) was added, and aggregate answers are computed from live data at scoring time. 58 fast cases (29 dev, 29 holdout), 3 repeats per arm, with the learner building on the bare baseline (`--learner-start baseline`) so it has failures to learn from.
+
+| Arm | Dev pass | Holdout pass | Calls per question |
+|---|---|---|---|
+| baseline | 78% | 86% | 7.5 |
+| hand_fixes | 95% | 95% | 2.9 |
+| learner_cycle_1 (from baseline) | 85% | 87% | 5.7 |
+| learner_cycle_2 (from baseline) | 89% | 89% | 5.5 |
+
+- **Hand fixes** again win clearly: pass rate over all 58 cases 82% to 95% (paired, p = 0.002) and calls 7.5 to 2.9 (p = 0.002).
+- **The learner found the right kind of fix on its own.** From 7 dev failures it wrote "always pass client_id to get_upcoming_events" and "do not keep querying other clients when a household is not in the directory". The second lesson carried over to unseen wording: on holdout unknown-client questions, calls fell by 24 (V17) and 19 (W06).
+- **But its overall gain is not significant**, and the gate rejected both cycles: cycle 1 added +1.1 holdout points (p = 0.71); cycle 2 added +2.3 (p = 0.54) and broke G09. Calls fell 7.5 to 5.5 (p = 0.10). It cannot learn the biggest hand fix, today's date, because lessons cannot add information the prompt lacks.
+
 ## Next steps
 
 1. Ship the hand fixes (they are in `agents/orchestrator/agent.py` and on by default).
-2. Run a learner arm from the baseline, without the hand fixes, so it has failures to learn from. Use 5 repeats with the slow meeting-brief cases included to get power on pass rate.
+2. Grow the dev set with `evaluation.copilot.mine` from reviewed failures, and rerun the learner from the baseline with 5 repeats and the slow meeting-brief cases, to see whether more targeted failures give it a significant gain.
 3. Fix `get_upcoming_events(client_id)`: it needs the Firestore composite index or no `order_by("date")` in `calendar_store.py`.

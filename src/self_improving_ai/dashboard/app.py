@@ -39,7 +39,6 @@ from self_improving_ai.agents.briefing.service import generate_meeting_brief
 from self_improving_ai.dashboard.meeting_requests import (
     collect_meeting_details, is_meeting_request, resolve_calendar_meeting, short_preparation_target,
 )
-from self_improving_ai.tools.orchestrator.catalog import search_tool_catalog
 from self_improving_ai.agents.briefing.workflow_models import CheckRequest, ReviewRequest
 from self_improving_ai.agents.briefing.store import DraftStore
 from self_improving_ai.agents.briefing.review import check_draft
@@ -143,7 +142,6 @@ def _get_fallback_runner():
                 get_crm_summary, get_client_holdings,
                 AgentTool(agent=create_portfolio_agent(settings.agent_model_fallback)),
                 CappedBriefingAgentTool(agent=briefing_agent),
-                search_tool_catalog,
             ],
             output_key="orchestrator_result",
         )

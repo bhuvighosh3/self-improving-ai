@@ -686,7 +686,7 @@ export default function EvalDashboard() {
       {!summary && !loading && !runningAction && batches.length === 0 && (
         <div className="eval-empty">
           <h3>No evaluation batches yet</h3>
-          <p>Click "Run New Batch" to evaluate all 60 golden copilot cases against the live orchestrator.</p>
+          <p>Click "Run New Batch" to evaluate all 62 golden copilot cases against the live orchestrator.</p>
           <p style={{fontSize:"12px",color:"var(--muted)"}}>Each batch runs all questions through Gemini, scores tool calls and facts, and takes 5-15 minutes.</p>
         </div>
       )}
