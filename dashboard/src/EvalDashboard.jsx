@@ -513,12 +513,14 @@ export default function EvalDashboard() {
   async function runBatch() {
     setRunningAction("batch");
     setProgress(null);
-    await fetch("/api/evaluation/batches/run", {
+    // Fire-and-forget: the streaming response keeps the Cloud Run connection
+    // alive so CPU isn't throttled, but we don't need to read it
+    fetch("/api/evaluation/batches/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ split: "all", concurrency: 2, timeout_s: 300, include_slow: true }),
-    });
-    // Wait a moment for the batch directory to be created, then find it
+    }).catch(() => {});
+    // Poll until we find the running batch
     setTimeout(async () => {
       const lr = await fetch("/api/evaluation/batches");
       if (lr.ok) {
@@ -527,7 +529,7 @@ export default function EvalDashboard() {
         const running = data.find(b => b.status === "running");
         if (running) startPolling(running.batch_id);
       }
-    }, 2000);
+    }, 3000);
   }
 
   async function runJudge() {

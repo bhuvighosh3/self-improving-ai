@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     agent_model: str = "gemini-3.8-flash"
     agent_model_fallback: str = "gemini-3.5-flash-lite"
     judge_model: str = "gemini-3.8-flash"
-    eval_judge_model: str = "claude-sonnet-4-20250514"
+    eval_judge_model: str = "claude-haiku-3-5-20241022"
     briefing_discovery: Literal["agent", "backend"] = "agent"
     workspace_store: Literal["local", "firestore"] = "local"
     briefing_news_source: Literal["auto", "fixture", "live"] = "auto"
