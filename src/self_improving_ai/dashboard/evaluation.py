@@ -15,16 +15,21 @@ from pydantic import BaseModel
 from self_improving_ai.evaluation.copilot.batch import (
     BATCHES_DIR,
     batch_status as _batch_status,
-    list_batches as _list_batches,
-    load_batch as _load_batch,
+    list_batches as _list_batches_local,
+    load_batch as _load_batch_local,
 )
-from self_improving_ai.evaluation.copilot.models import HumanFeedback
 from self_improving_ai.evaluation.copilot.runner import GOLDEN_PATH, load_golden
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/evaluation", tags=["evaluation"])
 
-FEEDBACK_PATH = Path(__file__).resolve().parents[1] / "data/evaluation/human_feedback.json"
+
+def _get_eval_store():
+    try:
+        from self_improving_ai.eval_store import EvalStore
+        return EvalStore()
+    except Exception:
+        return None
 
 
 def _cleanup_orphaned_batches():
@@ -39,6 +44,15 @@ def _cleanup_orphaned_batches():
         if status.get("status") == "running":
             status["status"] = "stale"
             status_file.write_text(json.dumps(status), encoding="utf-8")
+
+    store = _get_eval_store()
+    if store:
+        try:
+            for batch in store.list_batches():
+                if batch.get("status") == "running":
+                    store.update_batch_status(batch["batch_id"], "stale")
+        except Exception:
+            log.warning("Failed to clean orphaned batches in Firestore", exc_info=True)
 
 _cleanup_orphaned_batches()
 
@@ -61,44 +75,57 @@ AVAILABLE_DIFFICULTIES = ["normal", "hard"]
 PLAN_ORDERS = ["any", "strict"]
 
 
-def _load_feedback() -> dict:
-    if not FEEDBACK_PATH.exists():
-        return {"schema_version": 1, "feedback": {}}
-    return json.loads(FEEDBACK_PATH.read_text(encoding="utf-8"))
-
-
-def _save_feedback(data: dict) -> None:
-    FEEDBACK_PATH.parent.mkdir(parents=True, exist_ok=True)
-    FEEDBACK_PATH.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-
 
 # --- Batch runs ---
 
 @router.get("/batches")
 async def list_batches():
-    return _list_batches()
+    store = _get_eval_store()
+    if store:
+        try:
+            batches = store.list_batches()
+            if batches:
+                return batches
+        except Exception:
+            log.warning("Firestore batch list failed, falling back to local", exc_info=True)
+    return _list_batches_local()
 
 
 @router.get("/batches/{batch_id}")
 async def get_batch(batch_id: str):
-    try:
-        data = _load_batch(batch_id)
-    except FileNotFoundError:
-        raise HTTPException(404, f"Batch {batch_id} not found")
+    store = _get_eval_store()
+    data = None
 
-    fb = _load_feedback().get("feedback", {}).get(batch_id, {})
-    for result in data["results"]:
-        cid = result["case_id"]
-        if cid in fb:
-            result["human_feedback"] = fb[cid]
+    if store:
+        try:
+            summary = store.get_batch(batch_id)
+            if summary:
+                results = store.get_results(batch_id)
+                judgments = store.get_judgments(batch_id)
+                feedback = store.get_feedback(batch_id)
+                for r in results:
+                    cid = r["case_id"]
+                    if cid in judgments:
+                        r["llm_judgment"] = judgments[cid]
+                    if cid in feedback:
+                        r["human_feedback"] = feedback[cid]
+                data = {"summary": summary, "results": results}
+        except Exception:
+            log.warning("Firestore batch load failed, falling back to local", exc_info=True)
 
-    judgments_path = BATCHES_DIR / batch_id / "judgments.json"
-    if judgments_path.exists():
-        judgments = json.loads(judgments_path.read_text(encoding="utf-8"))
-        for result in data["results"]:
-            cid = result["case_id"]
-            if cid in judgments:
-                result["llm_judgment"] = judgments[cid]
+    if not data:
+        try:
+            data = _load_batch_local(batch_id)
+        except FileNotFoundError:
+            raise HTTPException(404, f"Batch {batch_id} not found")
+
+        judgments_path = BATCHES_DIR / batch_id / "judgments.json"
+        if judgments_path.exists():
+            judgments = json.loads(judgments_path.read_text(encoding="utf-8"))
+            for result in data["results"]:
+                cid = result["case_id"]
+                if cid in judgments:
+                    result["llm_judgment"] = judgments[cid]
 
     return data
 
@@ -145,10 +172,21 @@ async def get_batch_status(batch_id: str):
 
 @router.post("/batches/{batch_id}/judge")
 async def run_judge(batch_id: str):
-    try:
-        data = _load_batch(batch_id)
-    except FileNotFoundError:
-        raise HTTPException(404, f"Batch {batch_id} not found")
+    # Load results from Firestore or local
+    store = _get_eval_store()
+    data = None
+    if store:
+        try:
+            summary = store.get_batch(batch_id)
+            if summary:
+                data = {"summary": summary, "results": store.get_results(batch_id)}
+        except Exception:
+            pass
+    if not data:
+        try:
+            data = _load_batch_local(batch_id)
+        except FileNotFoundError:
+            raise HTTPException(404, f"Batch {batch_id} not found")
 
     async def _judge():
         from self_improving_ai.evaluation.copilot.judge import judge_batch
@@ -158,8 +196,17 @@ async def run_judge(batch_id: str):
             cases_by_id = {c["id"]: c for c in load_golden()}
             judgments = await judge_batch(data["results"], cases_by_id)
             out = {cid: j.to_dict() for cid, j in judgments.items()}
+            # Save locally
             path = BATCHES_DIR / batch_id / "judgments.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(out, indent=2), encoding="utf-8")
+            # Save to Firestore
+            s = _get_eval_store()
+            if s:
+                try:
+                    s.save_judgments(batch_id, out)
+                except Exception:
+                    log.warning("Failed to persist judgments to Firestore", exc_info=True)
         except Exception:
             log.exception("Judge run failed")
 
@@ -173,24 +220,39 @@ async def run_judge(batch_id: str):
 
 @router.get("/batches/{batch_id}/cases/{case_id}")
 async def get_case_result(batch_id: str, case_id: str):
-    try:
-        data = _load_batch(batch_id)
-    except FileNotFoundError:
-        raise HTTPException(404, f"Batch {batch_id} not found")
+    store = _get_eval_store()
+    result = None
 
-    result = next((r for r in data["results"] if r["case_id"] == case_id), None)
+    if store:
+        try:
+            results = store.get_results(batch_id)
+            result = next((r for r in results if r["case_id"] == case_id), None)
+            if result:
+                judgments = store.get_judgments(batch_id)
+                feedback = store.get_feedback(batch_id)
+                if case_id in judgments:
+                    result["llm_judgment"] = judgments[case_id]
+                if case_id in feedback:
+                    result["human_feedback"] = feedback[case_id]
+        except Exception:
+            log.warning("Firestore case load failed, falling back to local", exc_info=True)
+            result = None
+
     if not result:
-        raise HTTPException(404, f"Case {case_id} not found in batch {batch_id}")
+        try:
+            data = _load_batch_local(batch_id)
+        except FileNotFoundError:
+            raise HTTPException(404, f"Batch {batch_id} not found")
 
-    fb = _load_feedback().get("feedback", {}).get(batch_id, {}).get(case_id)
-    if fb:
-        result["human_feedback"] = fb
+        result = next((r for r in data["results"] if r["case_id"] == case_id), None)
+        if not result:
+            raise HTTPException(404, f"Case {case_id} not found in batch {batch_id}")
 
-    judgments_path = BATCHES_DIR / batch_id / "judgments.json"
-    if judgments_path.exists():
-        judgments = json.loads(judgments_path.read_text(encoding="utf-8"))
-        if case_id in judgments:
-            result["llm_judgment"] = judgments[case_id]
+        judgments_path = BATCHES_DIR / batch_id / "judgments.json"
+        if judgments_path.exists():
+            judgments = json.loads(judgments_path.read_text(encoding="utf-8"))
+            if case_id in judgments:
+                result["llm_judgment"] = judgments[case_id]
 
     return result
 
@@ -205,40 +267,30 @@ class HumanFeedbackRequest(BaseModel):
 
 @router.post("/batches/{batch_id}/cases/{case_id}/feedback")
 async def submit_feedback(batch_id: str, case_id: str, body: HumanFeedbackRequest):
-    data = _load_feedback()
-    data.setdefault("feedback", {}).setdefault(batch_id, {})[case_id] = {
+    feedback = {
         "reviewer": body.reviewer,
         "rating": body.rating,
         "notes": body.notes,
         "submitted_at": datetime.now().isoformat(timespec="seconds"),
     }
-    _save_feedback(data)
+    store = _get_eval_store()
+    if store:
+        try:
+            store.save_feedback(batch_id, case_id, feedback)
+        except Exception:
+            log.warning("Failed to persist feedback to Firestore", exc_info=True)
     return {"status": "saved"}
 
 
 @router.get("/feedback")
 async def get_all_feedback():
-    return _load_feedback()
-
-
-@router.post("/feedback/commit")
-async def commit_feedback():
-    import subprocess
-
-    if not FEEDBACK_PATH.exists():
-        raise HTTPException(400, "No feedback file to commit")
-
-    try:
-        subprocess.run(["git", "add", str(FEEDBACK_PATH)], check=True, capture_output=True, text=True)
-        subprocess.run(
-            ["git", "commit", "-m", "eval: update human feedback"],
-            check=True, capture_output=True, text=True,
-        )
-        return {"status": "committed"}
-    except subprocess.CalledProcessError as exc:
-        if "nothing to commit" in (exc.stdout or "") + (exc.stderr or ""):
-            return {"status": "no_changes"}
-        raise HTTPException(500, f"Git commit failed: {exc.stderr[:300]}")
+    store = _get_eval_store()
+    if store:
+        try:
+            return store.get_all_feedback()
+        except Exception:
+            log.warning("Failed to load feedback from Firestore", exc_info=True)
+    return {"schema_version": 1, "feedback": {}}
 
 
 # --- Comparison ---

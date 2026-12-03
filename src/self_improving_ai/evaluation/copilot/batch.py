@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import time
 from datetime import datetime
 from pathlib import Path
@@ -11,6 +12,8 @@ from pathlib import Path
 from self_improving_ai.evaluation.copilot.models import BatchRun, CaseResult
 from self_improving_ai.evaluation.copilot.runner import build_runner, load_golden, run_golden
 from self_improving_ai.evaluation.copilot.scoring import CaseScore
+
+log = logging.getLogger(__name__)
 
 BATCHES_DIR = Path(__file__).resolve().parents[2] / "data/evaluation/batches"
 
@@ -68,6 +71,8 @@ async def run_batch(
         }), encoding="utf-8")
 
     _write_status()
+    _persist_batch_status(batch_id, "running", label=label,
+                          created_at=datetime.now().isoformat(timespec="seconds"))
 
     cases = load_golden()
     if not include_slow:
@@ -107,12 +112,15 @@ async def run_batch(
         batch = BatchRun.from_summary(summary, batch_id, label=label, parent_batch_id=parent_batch_id)
         (out_dir / "summary.json").write_text(json.dumps(batch.to_dict(), indent=2), encoding="utf-8")
         status_path.write_text(json.dumps({"batch_id": batch_id, "status": "complete"}), encoding="utf-8")
+
+        _persist_to_firestore(batch, case_results)
         return batch
 
     except Exception as exc:
         status_path.write_text(
             json.dumps({"batch_id": batch_id, "status": "failed", "error": str(exc)[:500]}), encoding="utf-8"
         )
+        _persist_batch_status(batch_id, "failed", error=str(exc)[:500])
         raise
 
 
@@ -154,3 +162,24 @@ def batch_status(batch_id: str) -> dict:
     if not status_path.exists():
         return {"batch_id": batch_id, "status": "not_found"}
     return json.loads(status_path.read_text(encoding="utf-8"))
+
+
+# --- Firestore persistence ---
+
+def _persist_to_firestore(batch: BatchRun, case_results: list[CaseResult]) -> None:
+    try:
+        from self_improving_ai.eval_store import EvalStore
+        store = EvalStore()
+        store.save_batch(batch.batch_id, batch.to_dict())
+        store.save_results(batch.batch_id, [cr.to_dict() for cr in case_results])
+    except Exception:
+        log.warning("Failed to persist batch to Firestore", exc_info=True)
+
+
+def _persist_batch_status(batch_id: str, status: str, **extra) -> None:
+    try:
+        from self_improving_ai.eval_store import EvalStore
+        store = EvalStore()
+        store.update_batch_status(batch_id, status, **extra)
+    except Exception:
+        log.warning("Failed to persist batch status to Firestore", exc_info=True)

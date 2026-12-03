@@ -243,7 +243,7 @@ The dashboard's **Evaluation** page provides a full eval workflow from the brows
 - **Run batches** — click "Run New Batch" to run all 60 golden cases through the live orchestrator; a progress bar shows cases completed in real time (single-batch guard prevents concurrent runs)
 - **Review results** — KPI tiles (cases, pass rate, plan pass rate, median time, errors), per-stage scores, category breakdown, and expandable per-case detail with score breakdown and answer preview
 - **LLM judge** — run Claude Sonnet 4 as an independent judge on completed batches; it assesses reasoning quality, tool selection, completeness, and provides improvement suggestions
-- **Human feedback** — submit per-case ratings (correct/acceptable/wrong) with notes; feedback is git-versioned in `human_feedback.json` and can be committed from the UI
+- **Human feedback** — submit per-case ratings (correct/acceptable/wrong) with notes; feedback persists in Firestore across deployments
 - **Compare batches** — side-by-side comparison of two runs with regressions and improvements highlighted
 - **Scenario manager** — create, edit, and delete golden cases directly from the UI with dropdown options for all tools, categories, fact types, splits, and difficulties
 - **Improvement loop** — trigger feedback-enriched improvement runs; the proposer uses both LLM judge suggestions and human feedback when generating lessons

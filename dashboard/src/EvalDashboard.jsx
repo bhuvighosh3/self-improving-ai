@@ -540,12 +540,6 @@ export default function EvalDashboard() {
     }, 5000);
   }
 
-  async function commitFeedback() {
-    setRunningAction("commit");
-    await fetch("/api/evaluation/feedback/commit", { method: "POST" });
-    setRunningAction(null);
-  }
-
   async function submitCaseFeedback(caseId, feedback) {
     await fetch(`/api/evaluation/batches/${selectedBatchId}/cases/${caseId}/feedback`, {
       method: "POST",
@@ -581,9 +575,6 @@ export default function EvalDashboard() {
           <button onClick={runJudge} disabled={!!runningAction || !selectedBatchId}>
             {runningAction === "judge" ? "Judging..." : "Run Judge"}
           </button>
-          <button onClick={commitFeedback} disabled={!!runningAction}>
-            {runningAction === "commit" ? "Committing..." : "Commit Feedback"}
-          </button>
         </div>
       </div>
 
@@ -595,7 +586,6 @@ export default function EvalDashboard() {
               {runningAction === "batch" && !progress?.total && "Starting evaluation batch..."}
               {runningAction === "batch" && progress?.total > 0 && `Running evaluation: ${progress.completed} / ${progress.total} cases complete`}
               {runningAction === "judge" && "Running LLM judge on all cases..."}
-              {runningAction === "commit" && "Committing feedback to git..."}
             </span>
             {runningAction === "batch" && progress?.total > 0 && (
               <div className="eval-progress">

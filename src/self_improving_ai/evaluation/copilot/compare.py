@@ -2,12 +2,28 @@
 
 from __future__ import annotations
 
-from self_improving_ai.evaluation.copilot.batch import load_batch
+import logging
+
+from self_improving_ai.evaluation.copilot.batch import load_batch as _load_local
+
+log = logging.getLogger(__name__)
+
+
+def _load_batch(batch_id: str) -> dict:
+    try:
+        from self_improving_ai.eval_store import EvalStore
+        store = EvalStore()
+        summary = store.get_batch(batch_id)
+        if summary:
+            return {"summary": summary, "results": store.get_results(batch_id)}
+    except Exception:
+        log.debug("Firestore load failed for %s, falling back to local", batch_id)
+    return _load_local(batch_id)
 
 
 def compare_batches(baseline_id: str, candidate_id: str) -> dict:
-    baseline = load_batch(baseline_id)
-    candidate = load_batch(candidate_id)
+    baseline = _load_batch(baseline_id)
+    candidate = _load_batch(candidate_id)
 
     b_results = {r["case_id"]: r for r in baseline["results"]}
     c_results = {r["case_id"]: r for r in candidate["results"]}
