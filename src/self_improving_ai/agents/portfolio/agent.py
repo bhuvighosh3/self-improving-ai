@@ -10,7 +10,7 @@ from google.genai import types
 from self_improving_ai.agents.portfolio.instructions import PORTFOLIO_INSTRUCTION
 from self_improving_ai.agents.portfolio.analysis_focus import attach_scenarios
 from self_improving_ai.agents.portfolio.model_catalog import HYDROGEN_MODEL
-from self_improving_ai.agents.portfolio.model_settings import PortfolioGemini, portfolio_api_key
+from self_improving_ai.agents.portfolio.model_settings import PortfolioGemini, portfolio_connection
 from self_improving_ai.config import settings
 from self_improving_ai.agents.portfolio.learning import get_client_learning_context, read_analysis_context
 from self_improving_ai.tools.portfolio.allocation import calculate_allocation_drift
@@ -32,7 +32,8 @@ ACCOUNT_SCOPED_TOOLS = {"get_holdings", "calculate_allocation_drift", "estimate_
                         "get_client_learning_context"}
 
 
-def create_portfolio_agent(model=None, *, client_id=None, learning_context=None, account_id=None) -> Agent:
+def create_portfolio_agent(model=None, *, client_id=None, learning_context=None, account_id=None,
+                           connection=None) -> Agent:
     # Provide identity context for ordinary name-only requests, not benchmark answers.
     # A callback returns literal text so names cannot become ADK state placeholders.
     directory = [{"client_id": row["client_id"], "name": row["profile"]["name"],
@@ -70,7 +71,7 @@ def create_portfolio_agent(model=None, *, client_id=None, learning_context=None,
                                     args.get("account_id"))
         return None
     selected_model = model if model is not None else PortfolioGemini(
-        model=settings.portfolio_model, api_key=portfolio_api_key())
+        model=settings.portfolio_model, connection=connection or portfolio_connection())
     generation_config = None
     if getattr(selected_model, "model", selected_model) == HYDROGEN_MODEL:
         generation_config = types.GenerateContentConfig(

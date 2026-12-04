@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import httpx
+from google.auth.exceptions import DefaultCredentialsError, RefreshError
 
 
 def model_failure(code: str, message: str, *, retryable: bool = False,
@@ -32,12 +33,24 @@ def transient_provider_status(code, message="") -> int | None:
     return int(match.group(1)[:3]) if match else None
 
 
-def classify_model_error(exc: Exception) -> dict:
-    code = getattr(exc, "code", None)
+def classify_model_error(exc: Exception, *, managed: bool = False) -> dict:
+    code = getattr(exc, "code", getattr(exc, "status_code", None))
     # Inspect provider text for classification only; never return the text itself.
     message = str(getattr(exc, "message", "")).lower()
     if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
         return model_failure("MODEL_TIMEOUT", "The model request timed out. Try again shortly.", retryable=True)
+    if managed and (code == 401 or isinstance(exc, (DefaultCredentialsError, RefreshError))):
+        return model_failure("MODEL_AUTHENTICATION_FAILED",
+            "Could not authenticate to managed Gemini. Check the application's Google Cloud credentials.",
+            http_status=401 if code == 401 else None)
+    if managed and code == 403:
+        return model_failure("MODEL_ACCESS_DENIED",
+            "The application cannot access Gemini in the shared Google Cloud project. Check Vertex AI permissions.",
+            http_status=403)
+    if managed and code == 404:
+        return model_failure("MODEL_NOT_FOUND",
+            "The selected Gemini model is unavailable for the shared project or location. Check the deployment settings.",
+            http_status=404)
     if code == 401 or any(text in message for text in ("api key not valid", "api_key_invalid", "invalid api key")):
         return model_failure("MODEL_AUTHENTICATION_FAILED", "Gemini rejected the API key. Update it in Connections.", http_status=code if isinstance(code, int) else None)
     if code == 403:

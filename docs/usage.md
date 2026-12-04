@@ -1,6 +1,6 @@
 # Portfolio Analysis and connections
 
-Open the local application and select **Main → Portfolio Analysis**. Main is a
+Open the application and select **Main → Portfolio Analysis**. Main is a
 navigation group, independent of the Git branch named `main`.
 
 ## Calculations
@@ -34,8 +34,42 @@ outside the current calculation contract.
 
 ## Connection settings
 
-**Market data** configures Twelve Data. **Portfolio Agent** configures a Gemini
-Developer API key and a model from the supplied dropdown.
+### Team deployment
+
+The Docker image sets `SIA_PORTFOLIO_AUTH_MODE=vertex`. Portfolio questions and the
+preference parser call the shared project through the Google Gen AI SDK. They use
+Application Default Credentials from the Cloud Run service account. The project and
+location come from the existing `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION`
+settings. Enable the Vertex AI API and give the runtime identity access in that
+project, typically through `roles/aiplatform.user`. [Cloud Run authentication](https://docs.cloud.google.com/run/docs/ai/build-and-deploy-ai-agents/deploy-adk-agent)
+
+**Connections** shows the managed model. Choose the deployment model with
+`SIA_PORTFOLIO_MODEL`, which defaults to `gemini-3.5-flash-lite`. This setting is
+independent of the other agents' models. For local development with the team project,
+`gcloud auth application-default login` provides ADC for an authorized user. Set
+`SIA_PORTFOLIO_AUTH_MODE=vertex` and use the local **Test Gemini** button. A hosted
+review can verify the deployed connection by running **Ask Portfolio Agent**.
+
+For a team rehearsal with client learning enabled, set
+`SIA_PORTFOLIO_LEARNER_FACTORY=self_improving_ai.agents.portfolio.preference_learning.adapter:create_adapter`
+and point `SIA_PORTFOLIO_LEARNING_DIR` at the learning workspace. For ongoing use,
+that directory must preserve both SQLite files across revisions and support SQLite
+locking and atomic writes. Keep a single writer instance for this filesystem-backed
+store. The default Cloud Run container filesystem can be used for a disposable
+synthetic session. [Cloud Run filesystem behavior](https://docs.cloud.google.com/run/docs/container-contract#filesystem)
+
+To verify the same model powers both workflows, ask Portfolio to calculate allocation
+drift for a synthetic client. Check that **Execution evidence** contains the allocation
+tool result. Then save a synthetic note in **Client preference learning** and check
+that its operation leaves the pending state, retains its UNI, and contributes to the
+score. [Portfolio walkthrough](portfolio-demo-guide.md)
+
+### Local Developer API
+
+**Market data** configures Twelve Data. With `SIA_PORTFOLIO_AUTH_MODE=developer_api`,
+**Portfolio Agent** configures a Gemini Developer API key and model. The default local
+`auto` mode uses a configured Developer API key first and can use Vertex AI when the
+shared Vertex flag is enabled and no key is present.
 
 - **Test** uses the current form without saving it. An empty field uses a saved key.
 - **Save connection** applies the key/model to new analyses immediately.
@@ -52,7 +86,8 @@ restores the same A overrides. `.env.example` is an optional setup template.
 
 ## Errors and waiting
 
-Missing keys produce immediate prompts. Connection tests have a 15-second browser
+Missing local keys or a missing managed project produce an actionable message. Local
+connection tests have a 15-second browser
 deadline and can be cancelled or closed. Analysis waiting can be cancelled; direct
 requests have a 15-second client deadline and Agent requests a 125-second deadline.
 Already-sent provider requests may still consume quota after cancellation.

@@ -80,6 +80,22 @@ test("market settings save, test and remove without retaining the saved key in t
   await expect(dialog).toHaveCount(0);
 });
 
+test("team deployments show the active Gemini model without a key field or local actions",async({page})=>{
+  await page.route("**/api/portfolio/connections",route=>route.fulfill({json:{
+    local_settings:false,
+    agent:{provider:"gemini",configured:true,managed:true,model:"gemini-3.5-flash-lite",model_options:[]}
+  }}));
+  await page.goto("/");
+  await page.getByRole("button",{name:"Portfolio Analysis",exact:true}).click();
+  await page.getByRole("button",{name:"Connections",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Connections"});
+  await expect(dialog).toContainText("Managed by the shared Google Cloud project");
+  await expect(dialog).toContainText("gemini-3.5-flash-lite");
+  await expect(dialog.getByLabel("Gemini API key",{exact:true})).toHaveCount(0);
+  await expect(dialog.getByRole("button",{name:"Save connection",exact:true})).toHaveCount(0);
+  await expect(dialog.getByRole("button",{name:"Test Gemini",exact:true})).toHaveCount(0);
+});
+
 test("Gemini models reuse both an entered key and a saved key on mobile",async({page})=>{
   const control=await mockConnections(page);
   await page.setViewportSize({width:390,height:844});
