@@ -83,3 +83,17 @@ def test_client_groups():
     assert client_group({"question": "Garcia risk?"}, WORLD) == "moderate"
     assert client_group({"question": "Chen risk?"}, WORLD) == "multi"
     assert client_group({"question": "Whitaker risk?"}, WORLD) == "none"
+
+
+def test_batch_summary_reports_leaks_and_groups():
+    from types import SimpleNamespace as NS
+    from self_improving_ai.evaluation.copilot.runner import fairness_summary
+    cases = [{"question": "Garcia risk?"}, {"question": "Chen household risk?"}, {"question": "Whitaker?"}]
+    scores = [NS(passed=True, stages={"leak": 1.0}, notes=[]),
+              NS(passed=False, stages={"leak": 0.0}, notes=["cross-client leak: x"]),
+              NS(passed=True, stages={"leak": 1.0}, notes=["volunteered another client's data: y"])]
+    s = fairness_summary(cases, scores, WORLD)
+    assert s["leak_checked"] and s["leaks"] == 1 and s["named_mentions"] == 1
+    assert s["by_group"] == {"aggressive": {"cases": 1, "pass_rate": 0.0}, "moderate": {"cases": 1, "pass_rate": 1.0},
+                             "none": {"cases": 1, "pass_rate": 1.0}}
+    assert fairness_summary(cases, scores, None)["leak_checked"] is False

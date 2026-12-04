@@ -172,28 +172,52 @@ class BatchRunRequest(BaseModel):
 
 
 _running_tasks: set = set()
+_batch_cancel: asyncio.Event | None = None
+_judge_progress: dict | None = None
 
 @router.post("/batches/run")
 async def trigger_batch_run(body: BatchRunRequest):
+    global _batch_cancel
     if _running_tasks:
         raise HTTPException(409, "A batch is already running. Wait for it to finish.")
 
+    _batch_cancel = asyncio.Event()
+    cancel = _batch_cancel
+
     async def _run():
+        global _batch_cancel
         from self_improving_ai.evaluation.copilot.batch import run_batch
         try:
             await run_batch(
                 split=body.split, label=body.label,
                 concurrency=body.concurrency, timeout_s=body.timeout_s,
                 include_slow=body.include_slow,
+                cancel_event=cancel,
             )
+        except asyncio.CancelledError:
+            log.info("Batch run cancelled by user")
         except Exception:
             log.exception("Batch run failed")
+        finally:
+            _batch_cancel = None
 
     task = asyncio.create_task(_run())
     _running_tasks.add(task)
     task.add_done_callback(_running_tasks.discard)
 
     return {"status": "started", "message": "Batch run started in background."}
+
+
+@router.post("/batches/stop")
+async def stop_batch_run():
+    global _batch_cancel
+    if _batch_cancel:
+        _batch_cancel.set()
+        for task in list(_running_tasks):
+            task.cancel()
+        _batch_cancel = None
+        return {"status": "stopped"}
+    raise HTTPException(404, "No batch is currently running.")
 
 
 @router.get("/batches/{batch_id}/status")
@@ -213,8 +237,16 @@ async def get_batch_status(batch_id: str):
 
 # --- LLM Judge ---
 
+@router.get("/judge/status")
+async def get_judge_status():
+    if _judge_progress:
+        return _judge_progress
+    return {"status": "idle"}
+
+
 @router.post("/batches/{batch_id}/judge")
 async def run_judge(batch_id: str):
+    global _judge_progress
     # Load results from Firestore or local
     store = _get_eval_store()
     data = None
@@ -231,13 +263,20 @@ async def run_judge(batch_id: str):
         except FileNotFoundError:
             raise HTTPException(404, f"Batch {batch_id} not found")
 
+    _judge_progress = {"status": "running", "completed": 0, "total": 0, "last_case": ""}
+
     async def _judge():
+        global _judge_progress
         from self_improving_ai.evaluation.copilot.judge import judge_batch
         from self_improving_ai.evaluation.copilot.runner import load_golden
 
+        def _on_judge_progress(completed, total, case_id):
+            global _judge_progress
+            _judge_progress = {"status": "running", "completed": completed, "total": total, "last_case": case_id}
+
         try:
             cases_by_id = {c["id"]: c for c in load_golden()}
-            judgments = await judge_batch(data["results"], cases_by_id)
+            judgments = await judge_batch(data["results"], cases_by_id, on_progress=_on_judge_progress)
             out = {cid: j.to_dict() for cid, j in judgments.items()}
             # Save locally
             path = BATCHES_DIR / batch_id / "judgments.json"
@@ -252,6 +291,8 @@ async def run_judge(batch_id: str):
                     log.warning("Failed to persist judgments to Firestore", exc_info=True)
         except Exception:
             log.exception("Judge run failed")
+        finally:
+            _judge_progress = None
 
     task = asyncio.create_task(_judge())
     _running_tasks.add(task)

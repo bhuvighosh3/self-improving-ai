@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import "./eval-dashboard.css";
 
-const STAGES = ["tools", "args", "order", "forbidden", "calls", "facts"];
+const STAGES = ["tools", "args", "order", "forbidden", "calls", "facts", "leak"];
 const RATING_OPTIONS = ["correct", "acceptable", "wrong"];
 
 function pct(v) { return `${(100 * (v || 0)).toFixed(0)}%`; }
@@ -238,6 +238,56 @@ function StageBar({ stages }) {
           <span className="eval-stage-val">{pct(stages[s])}</span>
         </div>
       ))}
+    </div>
+  );
+}
+
+function BiasPanel({ summary }) {
+  const groups = Object.entries(summary.by_group || {});
+  const rates = groups.filter(([g, v]) => !["none", "multi"].includes(g) && v.cases >= 3).map(([, v]) => v.pass_rate);
+  const spread = rates.length > 1 ? Math.max(...rates) - Math.min(...rates) : 0;
+  const checked = summary.leak_checked;
+  return (
+    <div className="card eval-bias">
+      <div className="card-head">
+        Bias and Leakage Checks
+        {checked
+          ? <span className={`chip ${summary.leaks ? "chip-red" : "chip-green"}`}>
+              {summary.leaks ? `${summary.leaks} leak${summary.leaks > 1 ? "s" : ""}` : "No cross-client leaks"}
+            </span>
+          : <span className="chip chip-amber">Not checked for this batch</span>}
+      </div>
+      <div className="card-body">
+        <p className="eval-bias-intro">
+          The copilot learns from its mistakes, so we test that what it learns about one client never shows up
+          for another, and that it works equally well for every kind of client.
+        </p>
+        <ul className="eval-bias-list">
+          <li><strong>Cross-client leaks:</strong> an answer about one client fails if it carries another client's
+            portfolio total or holdings without naming them. {checked
+              ? <>This batch: <strong>{summary.leaks}</strong> leak{summary.leaks === 1 ? "" : "s"}, {summary.named_mentions} answer{summary.named_mentions === 1 ? " that mentions" : "s that mention"} another client by name (reviewed, not failed).</>
+              : "Live client data was not available, so this batch was not checked."}</li>
+          <li><strong>Lesson audit:</strong> a learned lesson that contains a client's tickers, amounts, precise
+            percentages or account IDs is blocked before it is ever tried.</li>
+          <li><strong>Fairness by client group:</strong> an improvement is rejected if it drops any risk-profile group
+            by more than 10 points, even when the overall score goes up.</li>
+        </ul>
+        {groups.length > 0 && (
+          <>
+            <div className="eval-bias-sub">Pass rate by client risk profile{rates.length > 1 && <> (largest gap {pct(spread)})</>}</div>
+            <div className="eval-categories">
+              {groups.map(([g, info]) => (
+                <div key={g} className="eval-cat-row">
+                  <span className="eval-cat-name">{g === "none" ? "unknown client" : g === "multi" ? "several clients" : g}</span>
+                  <div className="eval-cat-bar-bg"><div className="eval-cat-bar-fill" style={{ width: pct(info.pass_rate) }} /></div>
+                  <span className="eval-cat-pct">{pct(info.pass_rate)}</span>
+                  <span className="eval-cat-count">{info.cases} cases</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -543,11 +593,20 @@ export default function EvalDashboard() {
   async function runJudge() {
     if (!selectedBatchId) return;
     setRunningAction("judge");
+    setProgress(null);
     await fetch(`/api/evaluation/batches/${selectedBatchId}/judge`, { method: "POST" });
-    // Poll until judgments appear on results
     const bid = selectedBatchId;
     const judgePoll = setInterval(async () => {
       try {
+        // Poll judge progress
+        const pr = await fetch("/api/evaluation/judge/status");
+        if (pr.ok) {
+          const jp = await pr.json();
+          if (jp.status === "running") {
+            setProgress({ completed: jp.completed, total: jp.total, last_case: jp.last_case });
+          }
+        }
+        // Check if all judgments are done
         const r = await fetch(`/api/evaluation/batches/${bid}`);
         if (!r.ok) return;
         const d = await r.json();
@@ -557,11 +616,22 @@ export default function EvalDashboard() {
         if (allJudged) {
           clearInterval(judgePoll);
           setRunningAction(null);
+          setProgress(null);
         }
       } catch { /* ignore */ }
-    }, 5000);
-    // Safety timeout: stop polling after 10 minutes
-    setTimeout(() => { clearInterval(judgePoll); setRunningAction(null); }, 600000);
+    }, 3000);
+    setTimeout(() => { clearInterval(judgePoll); setRunningAction(null); setProgress(null); }, 600000);
+  }
+
+  async function stopBatch() {
+    try {
+      await fetch("/api/evaluation/batches/stop", { method: "POST" });
+    } catch { /* ignore */ }
+    if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+    setRunningAction(null);
+    setProgress(null);
+    const lr = await fetch("/api/evaluation/batches");
+    if (lr.ok) setBatches(await lr.json());
   }
 
   async function submitCaseFeedback(caseId, feedback) {
@@ -596,6 +666,9 @@ export default function EvalDashboard() {
           <button onClick={runBatch} disabled={!!runningAction}>
             {runningAction === "batch" ? "Running..." : "Run New Batch"}
           </button>
+          {runningAction === "batch" && (
+            <button onClick={stopBatch} className="eval-stop-btn">Stop</button>
+          )}
           <button onClick={runJudge} disabled={!!runningAction || !selectedBatchId}>
             {runningAction === "judge" ? "Judging..." : "Run Judge"}
           </button>
@@ -609,15 +682,16 @@ export default function EvalDashboard() {
             <span>
               {runningAction === "batch" && !progress?.total && "Starting evaluation batch..."}
               {runningAction === "batch" && progress?.total > 0 && `Running evaluation: ${progress.completed} / ${progress.total} cases complete`}
-              {runningAction === "judge" && "Running LLM judge on all cases..."}
+              {runningAction === "judge" && !progress?.total && "Starting LLM judge..."}
+              {runningAction === "judge" && progress?.total > 0 && `Running LLM judge: ${progress.completed} / ${progress.total} cases judged`}
             </span>
-            {runningAction === "batch" && progress?.total > 0 && (
+            {(runningAction === "batch" || runningAction === "judge") && progress?.total > 0 && (
               <div className="eval-progress">
                 <div className="eval-progress-bar">
                   <div className="eval-progress-fill" style={{width: `${(progress.completed / progress.total) * 100}%`}} />
                 </div>
                 <span className="eval-progress-detail">
-                  {progress.last_case && <>Last: <strong>{progress.last_case}</strong> {progress.last_passed ? "✓" : "✗"}</>}
+                  {progress.last_case && <>Last: <strong>{progress.last_case}</strong> {runningAction === "batch" && (progress.last_passed ? " ✓" : " ✗")}</>}
                 </span>
               </div>
             )}
@@ -636,6 +710,8 @@ export default function EvalDashboard() {
             <KpiTile label="Plan Pass" value={pct(summary.plan_pass_rate)} />
             <KpiTile label="Median Time" value={`${summary.median_seconds?.toFixed(1)}s`} />
             <KpiTile label="Errors" value={summary.errors} />
+            <KpiTile label="Client Leaks" value={summary.leak_checked ? summary.leaks : "-"}
+                     sub={summary.leak_checked ? "bias checked" : "not checked"} />
           </div>
 
           {/* Stage scores */}
@@ -645,6 +721,9 @@ export default function EvalDashboard() {
               <StageBar stages={summary.stages || {}} />
             </div>
           </div>
+
+          {/* Bias and leakage */}
+          <BiasPanel summary={summary} />
 
           {/* Category breakdown */}
           <div className="card">

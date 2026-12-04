@@ -8,6 +8,7 @@
 .eval-batch-select { min-width:320px; padding:6px 10px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--fg); font-size:13px; }
 .eval-header-actions button { padding:6px 14px; border-radius:6px; border:1px solid var(--border); background:var(--accent); color:#fff; font-size:13px; cursor:pointer; white-space:nowrap; }
 .eval-header-actions button:disabled { opacity:.5; cursor:not-allowed; }
+.eval-stop-btn { background:#e53e3e !important; border-color:#e53e3e !important; }
 /* Running banner */
 .eval-running-banner { display:flex; align-items:flex-start; gap:12px; padding:16px 20px; background:var(--accent-soft,#e8f0fe); border:1px solid var(--accent,#3563e9); border-radius:8px; color:var(--accent,#3563e9); font-size:14px; font-weight:500; }
 .eval-running-info { flex:1; display:flex; flex-direction:column; gap:8px; }
@@ -42,6 +43,11 @@
 .eval-cat-bar-fill { height:100%; background:var(--accent); border-radius:8px; transition:width .3s; }
 .eval-cat-pct { width:40px; font-size:12px; font-weight:600; text-align:right; }
 .eval-cat-count { width:60px; font-size:11px; color:var(--muted); }
+
+.eval-bias .card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.eval-bias-intro { margin:0 0 8px; font-size:13px; color:var(--muted); }
+.eval-bias-list { margin:0 0 12px; padding-left:18px; font-size:13px; display:flex; flex-direction:column; gap:4px; }
+.eval-bias-sub { font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.3px; margin-bottom:6px; }
 
 /* Results Table */
 .eval-table-wrap { overflow-x:auto; }
