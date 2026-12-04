@@ -1,6 +1,7 @@
 """Actionable model errors without returning provider text, URLs or credentials."""
 from __future__ import annotations
 
+import os
 import re
 import httpx
 from google.auth.exceptions import DefaultCredentialsError, RefreshError
@@ -40,13 +41,16 @@ def classify_model_error(exc: Exception, *, managed: bool = False) -> dict:
     if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
         return model_failure("MODEL_TIMEOUT", "The model request timed out. Try again shortly.", retryable=True)
     if managed and (code == 401 or isinstance(exc, (DefaultCredentialsError, RefreshError))):
+        guidance = ("Check the Cloud Run service account." if os.getenv("K_SERVICE")
+                    else "Sign in with an authorized Google Cloud account, then retry.")
         return model_failure("MODEL_AUTHENTICATION_FAILED",
-            "Could not authenticate to managed Gemini. Check the application's Google Cloud credentials.",
+            f"Could not authenticate to managed Gemini. {guidance}",
             http_status=401 if code == 401 else None)
     if managed and code == 403:
+        guidance = ("Ask the project administrator to grant aiplatform.endpoints.predict to the current Google Cloud identity."
+                    if "aiplatform.endpoints.predict" in message else "Check the identity's Vertex AI permissions.")
         return model_failure("MODEL_ACCESS_DENIED",
-            "The application cannot access Gemini in the shared Google Cloud project. Check Vertex AI permissions.",
-            http_status=403)
+            f"The shared Google Cloud project denied Gemini access. {guidance}", http_status=403)
     if managed and code == 404:
         return model_failure("MODEL_NOT_FOUND",
             "The selected Gemini model is unavailable for the shared project or location. Check the deployment settings.",

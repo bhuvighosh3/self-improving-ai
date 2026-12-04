@@ -83,11 +83,15 @@ def checked_key(value: SecretStr | None) -> str | None:
 
 def status() -> dict:
     connection = portfolio_connection()
+    options = ([
+        {field: option[field] for field in ("id", "label", "recommended") if field in option}
+        for option in GEMINI_MODELS
+    ] if connection.managed else GEMINI_MODELS)
     return {"market": {"provider": "twelve_data", "provider_name": "Twelve Data",
                        "configured": bool(os.environ.get("TWELVE_DATA_API_KEY", "").strip())},
             "agent": {"provider": "gemini", "configured": connection.configured,
                 "managed": connection.managed, "model": settings.portfolio_model,
-                "model_options": [] if connection.managed else GEMINI_MODELS,
+                "model_options": options,
                 "model_options_verified_on": MODEL_OPTIONS_VERIFIED_ON},
             "local_settings": True, "storage": "this_computer", "credentials_returned": False}
 
@@ -107,8 +111,11 @@ def get_status(request: Request):
     except HTTPException:
         if not current["agent"]["managed"]:
             raise
-        return {"agent": current["agent"], "local_settings": False, "credentials_returned": False}
-    return current
+    else:
+        if not current["agent"]["managed"] or not os.getenv("K_SERVICE"):
+            return current
+    return {"agent": {**current["agent"], "model_options": []},
+            "local_settings": False, "credentials_returned": False}
 
 
 @router.put("/market", dependencies=LOCAL_ONLY)
@@ -147,20 +154,24 @@ async def test_market(request: MarketConnection | None = None):
 
 @router.put("/agent", dependencies=LOCAL_ONLY)
 def save_agent(request: AgentConnection):
-    if portfolio_connection().managed:
+    connection = portfolio_connection()
+    if connection.managed and os.getenv("K_SERVICE"):
         raise HTTPException(status_code=403, detail="The deployment manages the Gemini connection and model.")
     values = {}
     key = checked_key(request.api_key)
     if key is not None:
+        if connection.managed:
+            raise HTTPException(status_code=403, detail="Managed Gemini uses the application's Google Cloud credentials.")
         values["SIA_PORTFOLIO_API_KEY"] = key
     if request.model is not None:
         model = request.model.strip()
         if model not in FREE_TIER_MODEL_IDS:
-            raise HTTPException(status_code=422, detail="Choose one of the listed models with a free tier.")
+            raise HTTPException(status_code=422, detail="Choose a supported Portfolio model.")
         values["SIA_PORTFOLIO_MODEL"] = model
-    if key is None and not status()["agent"]["configured"]:
+    if not connection.managed and key is None and not connection.configured:
         raise HTTPException(status_code=422, detail="Enter a Gemini API key first.")
-    persist(values)
+    if values:
+        persist(values)
     if "SIA_PORTFOLIO_MODEL" in values:
         settings.portfolio_model = values["SIA_PORTFOLIO_MODEL"]
     return status()
@@ -179,8 +190,10 @@ async def test_agent_connection(request: AgentConnection | None = None):
     selected_model = (request.model.strip() if request and request.model is not None
                       else settings.portfolio_model)
     managed = portfolio_connection().managed
+    if managed and os.getenv("K_SERVICE"):
+        raise HTTPException(status_code=403, detail="Run a Portfolio Agent analysis to verify the deployed connection.")
     if selected_model not in FREE_TIER_MODEL_IDS and not (managed and selected_model == settings.portfolio_model):
-        raise HTTPException(status_code=422, detail="Choose one of the listed models with a free tier.")
+        raise HTTPException(status_code=422, detail="Choose a supported Portfolio model.")
     key = checked_key(request.api_key) if request else None
     if managed and key:
         raise HTTPException(status_code=403, detail="Managed Gemini uses the application's Google Cloud credentials.")

@@ -97,6 +97,8 @@ async def run_portfolio_agent(message: str, *, model=None, lessons: str = "", cl
         status = transient_provider_status(getattr(error, "code", None), getattr(error, "message", ""))
         if status:
             provider_failure = transient_failure(status, error)
+        elif managed:
+            provider_failure = classify_model_error(error, managed=True)
         # Let ADK finish reporting the failed invocation.
         return None
     try:

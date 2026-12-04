@@ -78,8 +78,7 @@ export default function ConnectionSettings({onClose,onChanged}) {
     setTab(value);setVisible(false);setNotice("");setError("");setTest(null);
   }
   function validate() {
-    if(managedAgent) return configured&&localSettings;
-    if(!key.trim()&&!configured) {
+    if(!managedAgent&&!key.trim()&&!configured) {
       setError(tab==="agent"?"Enter a Gemini API key before testing or saving.":"Enter a market-data API key before testing or saving.");
       setNotice("");setTest(null);keyInput.current?.focus();
       return false;
@@ -91,7 +90,7 @@ export default function ConnectionSettings({onClose,onChanged}) {
     return true;
   }
   function payload() {
-    if(managedAgent) return {};
+    if(managedAgent) return {model};
     return tab==="market" ? {provider:"twelve_data",api_key:key.trim()||null}
       : {model,api_key:key.trim()||null};
   }
@@ -107,7 +106,8 @@ export default function ConnectionSettings({onClose,onChanged}) {
       });
       if(current(operation)){
         setStatus(data);setDraftKeys(value=>({...value,[selectedTab]:""}));setVisible(false);
-        setNotice("Saved. New analyses use this connection immediately.");onChanged();
+        setNotice(managedAgent?"Model saved. New analyses and preference updates use it."
+          :"Saved. New analyses use this connection immediately.");onChanged();
       }
     }catch(exception){showError(operation,exception);}
     finally{finish(operation);}
@@ -148,6 +148,17 @@ export default function ConnectionSettings({onClose,onChanged}) {
     finally{finish(operation);}
   }
 
+  const modelField=<label>Gemini model
+    <select aria-label="Gemini model" value={model} onChange={event=>{
+      setModel(event.target.value);setNotice("");setError("");setTest(null);
+    }}>
+      {!selectedModel&&<option value={model} disabled>{model?`Current: ${model} — choose an option`:"Select a model"}</option>}
+      {modelOptions.map(option=><option key={option.id} value={option.id}>
+        {option.label}{option.recommended?" — Recommended":""}{managedAgent?"":" · Free tier available"}
+      </option>)}
+    </select>
+  </label>;
+
   return <dialog ref={dialog} className="connection-dialog" aria-labelledby="connection-title"
     onCancel={event=>{event.preventDefault();close();}}
     onClick={event=>{if(event.target===event.currentTarget)close();}}>
@@ -177,14 +188,21 @@ export default function ConnectionSettings({onClose,onChanged}) {
           <p className={`connection-state ${configured?"is-configured":""}`}>
             {configured?"Managed by the shared Google Cloud project":"Shared Google Cloud project is missing"}
           </p>
-          <p><strong>Gemini model</strong> {status.agent.model}</p>
+          {!localSettings&&<p><strong>Gemini model</strong> {status.agent.model}</p>}
           <p className="connection-description">
             {configured?"Portfolio Agent and preference learning use the application's Google Cloud credentials."
               :"Ask your deployment administrator to configure the Google Cloud project."}
           </p>
-          {configured&&(localSettings
-            ? <div className="connection-actions"><button type="button" disabled={busy} onClick={testConnection}>Test Gemini</button></div>
-            : <p className="connection-description">Run a Portfolio Agent analysis to check the deployed connection.</p>)}
+          {localSettings ? <form onSubmit={save} noValidate>
+            <fieldset disabled={busy}>
+              {modelField}
+              <p className="connection-description">Sign in with an authorized Google Cloud account to run the selected model locally.</p>
+              <div className="connection-actions">
+                <button type="submit" className="connection-primary">{action==="save"?"Saving…":"Save model"}</button>
+                <button type="button" disabled={!configured} onClick={testConnection}>Test Gemini</button>
+              </div>
+            </fieldset>
+          </form> : configured&&<p className="connection-description">Run a Portfolio Agent analysis to check the deployed connection.</p>}
         </> : status ? <form onSubmit={save} noValidate>
           <fieldset disabled={busy}>
             <label>{tab==="market"?"Market data provider":"Model provider"}
@@ -200,16 +218,7 @@ export default function ConnectionSettings({onClose,onChanged}) {
               {key.trim()?"New key entered · Not saved":configured?"Using saved API key":"Not configured"}
             </p>
             {tab==="agent"&&<>
-              <label>Gemini model
-                <select aria-label="Gemini model" value={model} onChange={event=>{
-                  setModel(event.target.value);setNotice("");setError("");setTest(null);
-                }}>
-                  {!selectedModel&&<option value={model} disabled>{model?`Current: ${model} — choose an option`:"Select a model"}</option>}
-                  {modelOptions.map(option=><option key={option.id} value={option.id}>
-                    {option.label}{option.recommended?" — Recommended":""} · Free tier available
-                  </option>)}
-                </select>
-              </label>
+              {modelField}
               {selectedModel&&<p className="connection-description">{selectedModel.description}</p>}
               <p className="connection-description">Free-tier availability and quota depend on your Google project. <a href="https://ai.google.dev/gemini-api/docs/rate-limits" target="_blank" rel="noreferrer">Check project limits</a></p>
             </>}

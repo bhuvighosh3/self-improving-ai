@@ -90,6 +90,7 @@ def test_nonlocal_client_cannot_change_connections_even_with_loopback_host():
 
 def test_cloud_connections_are_read_only_and_do_not_report_local_credentials(connection_client, monkeypatch):
     monkeypatch.setattr(settings, "portfolio_auth_mode", "vertex")
+    monkeypatch.setenv("K_SERVICE", "synthetic-cloud-run")
     monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "team-project-private")
     monkeypatch.setenv("TWELVE_DATA_API_KEY", "fake-market-secret")
     with TestClient(app, base_url="https://dashboard.example", client=("198.51.100.8", 50000)) as remote:
@@ -136,6 +137,21 @@ def test_managed_gemini_probe_needs_no_key_and_ignores_legacy_keys(connection_cl
     assert calls == ["gemini-3.5-flash-lite"]
     assert "legacy-secret" not in result.text
     assert not connection_store.STORE_PATH.exists()
+
+
+def test_local_managed_model_selection_saves_the_model_without_accepting_a_key(connection_client, monkeypatch):
+    monkeypatch.setattr(settings, "portfolio_auth_mode", "vertex")
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "synthetic-team")
+    settings_view = connection_client.get("/api/portfolio/connections").json()
+    assert settings_view["local_settings"] and settings_view["agent"]["managed"]
+    assert "gemini-3.8-flash" in {option["id"] for option in settings_view["agent"]["model_options"]}
+    assert all("free_tier_available" not in option for option in settings_view["agent"]["model_options"])
+    response = connection_client.put("/api/portfolio/connections/agent", json={"model": "gemini-3.8-flash"})
+    assert response.status_code == 200 and response.json()["agent"]["model"] == "gemini-3.8-flash"
+    assert settings.portfolio_model == "gemini-3.8-flash"
+    response = connection_client.put("/api/portfolio/connections/agent", json={"api_key": "fake-key"})
+    assert response.status_code == 403 and "fake-key" not in response.text
+    assert connection_store.read_connections() == {"SIA_PORTFOLIO_MODEL": "gemini-3.8-flash"}
 
 
 def test_gemini_model_and_key_apply_without_restart(connection_client,monkeypatch):

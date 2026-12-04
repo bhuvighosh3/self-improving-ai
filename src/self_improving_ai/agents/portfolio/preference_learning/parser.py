@@ -10,6 +10,7 @@ from google.auth.exceptions import DefaultCredentialsError, RefreshError
 from google.genai import errors, types
 
 from self_improving_ai.agents.portfolio.model_catalog import HYDROGEN_MODEL
+from self_improving_ai.agents.portfolio.model_errors import classify_model_error
 from self_improving_ai.agents.portfolio.model_settings import VERTEX_PROJECT_MISSING, portfolio_connection
 from .prompts import SYSTEM_PROMPT, PROMPT_VERSION
 from .provider_backoff import active_wait, remember_wait
@@ -187,8 +188,8 @@ class GeminiParser:
                                      headers=getattr(exc.response, "headers", None), payload=exc.details)
                 raise _provider_parse_error(wait) from None
             if exc.code == 403:
-                raise ParseError("model_access_denied",
-                                 "Check Vertex AI permissions for the managed Gemini connection.") from None
+                detail = classify_model_error(exc, managed=True)["error"]
+                raise ParseError("model_access_denied", detail["message"]) from None
             if exc.code == 401:
                 raise ParseError("model_authentication_failed",
                                  "Check the application's Google Cloud credentials.") from None

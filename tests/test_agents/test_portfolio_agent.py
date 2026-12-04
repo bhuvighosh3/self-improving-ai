@@ -56,7 +56,8 @@ async def test_real_adk_receives_name_id_account_mapping_and_validated_lessons()
 
 
 @pytest.mark.asyncio
-async def test_managed_portfolio_runs_a_real_tool_through_the_vertex_sdk(monkeypatch):
+@pytest.mark.parametrize("permission_denied", [False, True])
+async def test_managed_portfolio_runs_through_the_vertex_sdk(monkeypatch, permission_denied):
     import httpx
     from google import genai
     from google.oauth2.credentials import Credentials
@@ -75,6 +76,9 @@ async def test_managed_portfolio_runs_a_real_tool_through_the_vertex_sdk(monkeyp
         assert "x-goog-api-key" not in request.headers
         payload = json.loads(request.content)
         requests.append(payload)
+        if permission_denied:
+            return httpx.Response(403, json={"error": {"code": 403, "status": "PERMISSION_DENIED",
+                "message": "Permission 'aiplatform.endpoints.predict' denied on synthetic resource."}})
         if any("functionResponse" in part for content in payload["contents"] for part in content["parts"]):
             parts = [{"text": "I checked the allocation drift for the selected client."}]
         else:
@@ -92,6 +96,12 @@ async def test_managed_portfolio_runs_a_real_tool_through_the_vertex_sdk(monkeyp
         monkeypatch.setattr(genai, "Client", connect)
         run = await run_portfolio_agent("Show allocation drift.", client_id="CLI-001")
 
+    if permission_denied:
+        assert run["status"] == "error" and len(requests) == 1
+        assert run["result"]["error"]["code"] == "MODEL_ACCESS_DENIED"
+        assert "aiplatform.endpoints.predict" in run["result"]["error"]["message"]
+        assert "synthetic resource" not in run["result"]["error"]["message"]
+        return
     assert run["status"] == "success", run
     assert len(requests) == 2
     result = next(step["result"] for step in run["trace"] if step["kind"] == "result")

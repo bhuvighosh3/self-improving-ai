@@ -47,7 +47,10 @@ project, typically through `roles/aiplatform.user`. [Cloud Run authentication](h
 `SIA_PORTFOLIO_MODEL`, which defaults to `gemini-3.5-flash-lite`. This setting is
 independent of the other agents' models. For local development with the team project,
 `gcloud auth application-default login` provides ADC for an authorized user. Set
-`SIA_PORTFOLIO_AUTH_MODE=vertex` and use the local **Test Gemini** button. A hosted
+`SIA_PORTFOLIO_AUTH_MODE=vertex` and open **Connections → Portfolio Agent**. Select a
+model and choose **Save model** to apply it locally, or choose **Test Gemini** to
+test the selection before saving. The local account needs permission
+`aiplatform.endpoints.predict` in the shared project. A hosted
 review can verify the deployed connection by running **Ask Portfolio Agent**.
 
 For a team rehearsal with client learning enabled, set
