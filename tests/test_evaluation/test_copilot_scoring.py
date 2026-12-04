@@ -141,3 +141,29 @@ def test_next_client_accepts_the_following_client_when_the_meeting_is_today():
     assert not fact_found(fact, "Next is Patel.")  # name without the total
     later = resolve_fact({"type": "next_client_total", "clients": _CLIENTS}, _lookup, _date(2026, 11, 21))
     assert not fact_found(later, "Okafor, $32,000")
+
+
+# Aggregate facts computed from live client data ("world").
+_WORLD = {"households": [
+    {"client_id": "A", "name": "Chen Household", "risk": "aggressive", "total": 300,
+     "positions": [{"ticker": "ARKK", "market_value": 20, "cost_basis": 50}]},
+    {"client_id": "B", "name": "Chen Family Trust", "risk": "moderate", "total": 120,
+     "positions": [{"ticker": "BND", "market_value": 90, "cost_basis": 95}]},
+    {"client_id": "C", "name": "Garcia Family", "risk": "moderate", "total": 100,
+     "positions": [{"ticker": "VTI", "market_value": 100, "cost_basis": 60}]},
+]}
+
+
+def test_world_facts_follow_the_data():
+    d = _date(2026, 12, 3)
+    assert resolve_fact({"type": "aum_total"}, None, d, _WORLD)["value"] == 520
+    loss = resolve_fact({"type": "largest_position_loss"}, None, d, _WORLD)
+    assert fact_found(loss, "ARKK in the Chen Household is down $30.") and not fact_found(loss, "ARKK is down $30.")
+    lead = resolve_fact({"type": "risk_group_leader", "risk": "moderate"}, None, d, _WORLD)
+    assert fact_found(lead, "The Chen Family Trust leads the Garcias by $20.")
+
+
+def test_shared_surnames_need_the_full_household_name():
+    idle = resolve_fact({"type": "clients_without_events", "year": 2026, "month": 12},
+                        lambda cid: [{"date": "2026-12-05"}] if cid == "A" else [], _date(2026, 12, 3), _WORLD)
+    assert idle["all"] == ["Chen Family Trust", "Garcia"]

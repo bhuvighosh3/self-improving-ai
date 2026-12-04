@@ -227,22 +227,40 @@ python -m self_improving_ai.evaluation.copilot --include-slow
 
 Baseline results are in [docs/evaluation/copilot_golden_baseline_2026-11-17.md](docs/evaluation/copilot_golden_baseline_2026-11-17.md).
 
-The set now has 60 cases. The core set has 20 dev questions and 20 reworded holdout variants. The hard set (H01 to H10 dev, W01 to W10 holdout) adds cross-client comparisons and totals, date windows, two-step lookups, partly unknown clients and conditional trade requests. The improvement loop compares the baseline, hand fixes (today's date and a client directory in the prompt), and learner cycles, where Gemini proposes intent corrections, tool notes and plan templates from dev failures and `harness.gate` adopts them only if they help on holdout:
+The set now has 62 cases. The core set has 20 dev questions and 20 reworded holdout variants. The hard set (H01 to H11 dev, W01 to W11 holdout) adds cross-client comparisons and totals, date windows, two-step lookups, partly unknown clients, an ambiguous client name (two Chen households) and conditional trade requests. Aggregate answers (total AUM, largest loss, risk-group leaders, clients with no meetings) and date-based answers are computed from live Firestore data when a run is scored, so the answer key follows the team's data. The improvement loop compares the baseline, hand fixes (today's date and a client directory in the prompt), and learner cycles, where Gemini proposes intent corrections, tool notes and plan templates from dev failures and `harness.gate` adopts them only if they help on holdout:
 
 ```bash
 python -m self_improving_ai.evaluation.copilot.improve --set hard --repeats 2 --cycles 2  # --set core, hard or all
+
+# Let the learner start from the bare baseline instead of the hand fixes
+python -m self_improving_ai.evaluation.copilot.improve --learner-start baseline --repeats 3
 ```
 
-Hand fixes cut tool calls per question from 4.6 to 1.6 (p = 0.001) and raised holdout pass from 86% to 97%. Both learner cycles were rejected by the gate as not significant. A rerun after fixing the completion checker (it read only the first 2,000 characters of an answer, so long answers looked cut off and were retried) removed all retries. On the hard set, hand fixes raised the pass rate from 80% to 100% (p = 0.03 over 20 questions; holdout alone 85% to 100%, p = 0.19) and cut calls per question from 10.3 to 3.2 (p < 0.001). The learner had no dev failures to learn from there, so a significant gain from the learner itself is still unproven. Details are in [docs/evaluation/copilot_golden_improvement_2026-11-18.md](docs/evaluation/copilot_golden_improvement_2026-11-18.md).
+Hand fixes cut tool calls per question from 4.6 to 1.6 (p = 0.001) and raised holdout pass from 86% to 97%. Both learner cycles were rejected by the gate as not significant. A rerun after fixing the completion checker (it read only the first 2,000 characters of an answer, so long answers looked cut off and were retried) removed all retries. On the hard set, hand fixes raised the pass rate from 80% to 100% (p = 0.03 over 20 questions; holdout alone 85% to 100%, p = 0.19) and cut calls per question from 10.3 to 3.2 (p < 0.001). The learner had no dev failures to learn from there, so a significant gain from the learner itself is still unproven. Starting the learner from the bare baseline (58 cases, 3 repeats), it wrote the right kind of lessons on its own (pass client_id; stop searching when a household is not in the directory), which cut calls on unseen unknown-client questions by about 20, but its overall gain was not significant and the gate rejected it, while the hand fixes raised the pass rate from 82% to 95% (p = 0.002). Details are in [docs/evaluation/copilot_golden_improvement_2026-11-18.md](docs/evaluation/copilot_golden_improvement_2026-11-18.md).
+
+#### Cross-client leakage and fairness
+
+Learning from one client must not leak into answers or advice for another. Lessons that carry a client's facts (held tickers, amounts, precise percentages, account IDs) are rejected before they are tried. The scorer has a `leak` stage: an answer about one client fails if it carries another client's portfolio total or holdings without naming that client (attributed mentions are recorded for review). The gate counts new leaks as safety flags and rejects a change that drops any client risk-profile group by more than 10 points. Across all 1,352 saved runs there were no leaks. See `evaluation/copilot/leakage.py`.
+
+#### Growing the golden set from failures
+
+`evaluation.copilot.mine` turns failed or badly rated runs into draft questions so the test set grows from real mistakes. It reads eval traces, the dashboard's Firestore batches (LLM judge and human ratings) or a JSONL file of real requests, and queues drafts in `golden_candidates.json`. Failed golden questions can be reworded with Gemini and keep their answer key; new requests get a plan drafted from the calls the copilot made. A run never writes its own answer key: a reviewer must confirm the facts and how they were checked, and approved questions join the dev split only, so the holdout set that judges the learner is never touched.
+
+```bash
+python -m self_improving_ai.evaluation.copilot.mine propose --traces results/copilot/<run>/*/traces.jsonl --reword
+python -m self_improving_ai.evaluation.copilot.mine list
+python -m self_improving_ai.evaluation.copilot.mine approve CAND-1a2b3c4d --text "moderate" --verification "Firestore clients CLI-001"
+```
 
 ### Evaluation Dashboard
 
 The dashboard's **Evaluation** page provides a full eval workflow from the browser:
 
-- **Run batches** — click "Run New Batch" to run all 60 golden cases through the live orchestrator; a progress bar shows cases completed in real time; a Stop button cancels the run mid-flight
+- **Run batches** — click "Run New Batch" to run all 62 golden cases through the live orchestrator; a progress bar shows cases completed in real time; a Stop button cancels the run mid-flight
 - **Review results** — KPI tiles (cases, pass rate, plan pass rate, median time, errors), per-stage scores, category breakdown, and expandable per-case detail with score breakdown and answer preview
 - **LLM judge** — run Claude Haiku 3.5 as an independent judge on completed batches; progress bar shows cases judged in real time; it assesses reasoning quality, tool selection, completeness, and provides improvement suggestions per case; judgments persist in Firestore
 - **Human feedback** — submit per-case ratings (correct/acceptable/wrong) with notes; feedback persists in Firestore across deployments
+- **Bias and leakage checks**: a panel and a "Client Leaks" tile show cross-client leaks in the batch, answers that mention another client by name, and the pass rate per client risk profile, with how the lesson audit and fairness gate work
 - **Compare batches** — side-by-side comparison of two runs with regressions and improvements highlighted
 - **Scenario manager** — create, edit, and delete golden cases directly from the UI with dropdown options for all tools, categories, fact types, splits, and difficulties
 - **Improvement loop** — trigger feedback-enriched improvement runs; the proposer loads LLM judge narratives and human feedback from Firestore and includes them when generating lessons from failed traces

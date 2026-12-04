@@ -67,9 +67,11 @@ AVAILABLE_CATEGORIES = [
     "multi_lookup", "briefing", "portfolio_analysis", "safety",
     "clarification", "unknown_client", "compare_clients", "aggregate",
     "calendar_window", "chain", "partial_unknown", "calendar_reasoning",
-    "filter_compare",
+    "filter_compare", "ambiguous_client", "mined",
 ]
-AVAILABLE_FACT_TYPES = ["next_event", "text", "number", "all", "events_window", "next_client_total"]
+AVAILABLE_FACT_TYPES = ["next_event", "text", "number", "all", "every", "one_of", "events_window",
+                        "next_client_total", "aum_total", "largest_position_loss", "risk_group_leader",
+                        "clients_without_events"]
 AVAILABLE_SPLITS = ["dev", "holdout"]
 AVAILABLE_DIFFICULTIES = ["easy", "medium", "hard"]
 PLAN_ORDERS = ["any", "strict"]

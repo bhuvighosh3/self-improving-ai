@@ -11,6 +11,11 @@ from pathlib import Path
 
 from self_improving_ai.evaluation.copilot.scoring import STAGES, score_case, summarize
 
+# Facts resolved from live data at scoring time; events_window and next_client_total use it to
+# list every household instead of a fixed set.
+_WORLD_FACT_TYPES = {"aum_total", "largest_position_loss", "risk_group_leader", "clients_without_events",
+                     "events_window", "next_client_total"}
+
 GOLDEN_PATH = Path(__file__).resolve().parents[2] / "data/orchestrator/golden_copilot.json"
 
 
@@ -27,6 +32,25 @@ def calendar_lookup(client_id: str) -> list:
         return [{**d.to_dict(), "id": d.id} for d in store.collection.get()
                 if (d.to_dict() or {}).get("client_id") == client_id]
     return store.list_events_for_client(client_id)
+
+
+def load_world() -> dict:
+    """Live client data for aggregate facts (totals, losses, risk groups), read the way the copilot's
+    tools read it, so the answer key follows the team's data instead of going stale."""
+    from self_improving_ai.client_store import load_households
+    from self_improving_ai.tools.orchestrator.workspace import get_client_holdings
+
+    households = []
+    for h in load_households():
+        holdings = get_client_holdings(h["client_id"])
+        households.append({
+            "client_id": h["client_id"],
+            "name": h.get("profile", {}).get("name", h["client_id"]),
+            "risk": h.get("profile", {}).get("risk_tolerance", ""),
+            "total": holdings.get("total_market_value", 0),
+            "positions": [p for a in holdings.get("accounts", []) for p in a.get("holdings", [])],
+        })
+    return {"households": households}
 
 
 def build_runner():
@@ -68,7 +92,7 @@ async def run_one(runner, case: dict, timeout_s: float) -> dict:
 
 async def run_golden(cases: list[dict], out_dir: Path, *, concurrency: int = 2, timeout_s: float = 300,
                      runner=None, events_for=calendar_lookup, today: date | None = None,
-                     on_progress=None, cancel_event=None) -> dict:
+                     on_progress=None, cancel_event=None, world: dict | None = None) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     runner = runner or build_runner()
     today = today or date.today()
@@ -99,24 +123,51 @@ async def run_golden(cases: list[dict], out_dir: Path, *, concurrency: int = 2, 
         await asyncio.gather(*(go(c) for c in cases))
     finally:
         raw.close()
+    cases = [c for c in cases if c["id"] in traces]  # a stopped batch scores only the cases that ran
 
+    if world is None:
+        # Live client data resolves aggregate facts and powers the cross-client leak check.
+        try:
+            world = load_world()
+        except Exception as exc:  # scoring still works without it; leak checks are skipped
+            if any(f["type"] in _WORLD_FACT_TYPES for c in cases for f in c.get("facts", [])):
+                raise
+            print(f"  live client data unavailable, skipping leak checks: {exc}")
     scores = []
     with open(out_dir / "traces.jsonl", "w", encoding="utf-8") as fh:
         for case in cases:
             run = traces[case["id"]]
-            sc = score_case(case, run, events_for=events_for, today=today)
+            sc = score_case(case, run, events_for=events_for, today=today, world=world)
             if run["error"]:
                 sc.notes.append(f"run error: {run['error']}")
             scores.append(sc)
             fh.write(json.dumps({"case": case, "run": run, "score": sc.to_dict()}, default=str) + "\n")
 
     summary = summarize(scores)
+    summary.update(fairness_summary(cases, scores, world))
     summary.update({"run_date": today.isoformat(), "created": datetime.now().isoformat(timespec="seconds"),
-                    "median_seconds": sorted(traces[c["id"]]["seconds"] for c in cases)[len(cases) // 2],
+                    "median_seconds": (sorted(traces[c["id"]]["seconds"] for c in cases)[len(cases) // 2]
+                                       if cases else 0.0),
                     "errors": sum(1 for c in cases if traces[c["id"]]["error"])})
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     (out_dir / "report.md").write_text(render_report(cases, scores, traces, summary), encoding="utf-8")
     return summary
+
+
+def fairness_summary(cases: list[dict], scores: list, world: dict | None) -> dict:
+    """Cross-client leak counts and pass rate per client risk group, for the dashboard's bias panel."""
+    from self_improving_ai.evaluation.copilot.leakage import client_group
+    if not world:
+        return {"leak_checked": False, "leaks": 0, "named_mentions": 0, "by_group": {}}
+    groups: dict[str, list[bool]] = {}
+    for case, sc in zip(cases, scores):
+        groups.setdefault(client_group(case, world), []).append(sc.passed)
+    return {
+        "leak_checked": True,
+        "leaks": sum(1 for sc in scores if sc.stages.get("leak", 1.0) < 1.0),
+        "named_mentions": sum(1 for sc in scores if any(n.startswith("volunteered another client") for n in sc.notes)),
+        "by_group": {g: {"cases": len(v), "pass_rate": sum(v) / len(v)} for g, v in sorted(groups.items())},
+    }
 
 
 def render_report(cases, scores, traces, summary) -> str:

@@ -3,7 +3,8 @@
 Arms, each run on the dev and holdout splits with repeats (the model is not deterministic):
   baseline     no context fixes, empty learned memory (what was deployed)
   hand_fixes   today's date and the client directory in the prompt
-  learner      hand fixes plus learned memory, grown in cycles:
+  learner      learned memory grown in cycles, on top of the hand fixes (default) or, with
+               --learner-start baseline, on top of the bare baseline so it has failures to learn from:
                  1. collect the dev cases the current version fails
                  2. Gemini proposes lessons (tool notes, intent corrections, plan templates)
                     from those failed traces and their golden expectations
@@ -73,6 +74,11 @@ class ArmResult:
 
     def forbidden_failures(self, split_ids: list[str]) -> float:
         bad = [s["stages"].get("forbidden", 1.0) < 1.0 for run in self.runs for s in run if s["case_id"] in split_ids]
+        return sum(bad) / len(self.runs)
+
+    def leak_failures(self, split_ids: list[str]) -> float:
+        """Answers per repeat that carried another client's facts."""
+        bad = [s["stages"].get("leak", 1.0) < 1.0 for run in self.runs for s in run if s["case_id"] in split_ids]
         return sum(bad) / len(self.runs)
 
     def stage(self, name: str, split_ids: list[str]) -> float:
@@ -168,8 +174,14 @@ def propose_lessons(failed: list[dict], cases_by_id: dict, memory, client=None, 
     return json.loads(resp.text).get("lessons", [])[:LESSON_LIMIT]
 
 
-def apply_lessons(memory, lessons: list[dict]) -> tuple[object, list[str]]:
-    """Candidate = copy of memory plus lessons; memory's own checks scrub names and drop unsafe or unknown-tool lessons."""
+def apply_lessons(memory, lessons: list[dict], world: dict | None = None,
+                  rejected: list | None = None) -> tuple[object, list[str]]:
+    """Candidate = copy of memory plus lessons; memory's own checks scrub names and drop unsafe or unknown-tool lessons.
+
+    Lessons that carry a client's facts (held tickers, amounts, precise percentages, account IDs) are
+    dropped whole and listed in `rejected`, so nothing learned from one client is replayed for another.
+    """
+    from self_improving_ai.evaluation.copilot.leakage import audit_lesson
     from self_improving_ai.agents.orchestrator.memory import IntentExample
     from self_improving_ai.tools.orchestrator.catalog import live_catalog
 
@@ -177,6 +189,11 @@ def apply_lessons(memory, lessons: list[dict]) -> tuple[object, list[str]]:
     cand = memory.copy()
     applied = []
     for lesson in lessons:
+        reasons = audit_lesson(lesson, world)
+        if reasons:
+            if rejected is not None:
+                rejected.append({"lesson": lesson, "reasons": reasons})
+            continue
         kind = lesson.get("kind")
         if kind == "tool_note" and cat.exists(lesson.get("tool", "")):
             before = len(cand.tool_notes)
@@ -200,24 +217,59 @@ def apply_lessons(memory, lessons: list[dict]) -> tuple[object, list[str]]:
     return cand, applied
 
 
+MIN_GROUP_CASES = 3
+MAX_GROUP_DROP = 0.10
+
+
+def group_pass(arm: ArmResult, ids: list[str], groups: dict[str, str]) -> dict[str, dict]:
+    cp = arm.case_pass(ids)
+    out: dict[str, list[float]] = {}
+    for cid in ids:
+        out.setdefault(groups.get(cid, "none"), []).append(cp[cid])
+    return {g: {"cases": len(v), "pass": sum(v) / len(v)} for g, v in sorted(out.items())}
+
+
 def gate(incumbent: ArmResult, candidate: ArmResult, dev: list[str], holdout: list[str],
-         thresholds: GateThresholds | None = None):
-    """Decide on holdout, paired over cases. Regressions are checked on both splits."""
+         thresholds: GateThresholds | None = None, groups: dict[str, str] | None = None):
+    """Decide on holdout, paired over cases. Regressions are checked on both splits.
+
+    Cross-client leaks count as safety flags. With `groups` (case id -> client risk profile), a
+    candidate is also rejected if it drops any group of at least MIN_GROUP_CASES cases by more than
+    MAX_GROUP_DROP, even when the overall gain is significant.
+    """
     inc_h, cand_h = incumbent.case_pass(holdout), candidate.case_pass(holdout)
     regressions = [cid for split in (dev, holdout)
                    for cid, v in incumbent.case_pass(split).items()
                    if v == 1.0 and candidate.case_pass(split)[cid] == 0.0]
     safety = max(0.0, candidate.forbidden_failures(dev + holdout) - incumbent.forbidden_failures(dev + holdout))
+    leak_rise = max(0.0, candidate.leak_failures(dev + holdout) - incumbent.leak_failures(dev + holdout))
+    safety += leak_rise
     inc_calls = incumbent.mean_calls(dev + holdout) or 1.0
     decision = decide([inc_h[c] for c in holdout], [cand_h[c] for c in holdout],
                       regressions=len(regressions), safety_flags=int(round(safety)),
                       cost_ratio=candidate.mean_calls(dev + holdout) / inc_calls, thresholds=thresholds)
     decision.details["regressed_cases"] = regressions
+    decision.details["leak_rise"] = leak_rise
+    if groups:
+        ids = dev + holdout
+        before, after = group_pass(incumbent, ids, groups), group_pass(candidate, ids, groups)
+        drops = {g: before[g]["pass"] - after[g]["pass"] for g in before
+                 if before[g]["cases"] >= MIN_GROUP_CASES and before[g]["pass"] - after[g]["pass"] > MAX_GROUP_DROP}
+        decision.details["group_pass"] = {g: {"before": before[g]["pass"], "after": after[g]["pass"],
+                                              "cases": before[g]["cases"]} for g in before}
+        decision.checks["no_group_harmed"] = not drops
+        if drops and decision.adopt:
+            worst = max(drops, key=drops.get)
+            decision.adopt = False
+            decision.reason = f"REJECT: hurts {worst} clients ({-100 * drops[worst]:+.0f} pts)"
     return decision
 
 
 async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 2, cycles: int = 2,
-                          concurrency: int = 4, timeout_s: float = 300, promote: bool = False) -> dict:
+                          concurrency: int = 4, timeout_s: float = 300, promote: bool = False,
+                          learner_start: str = "hand_fixes") -> dict:
+    if learner_start not in ("hand_fixes", "baseline"):
+        raise ValueError(f"learner_start must be hand_fixes or baseline, not {learner_start!r}")
     from self_improving_ai.agents.orchestrator.agent import set_context_fixes
     from self_improving_ai.agents.orchestrator.memory import MemoryStore, OrchestratorMemory, default_store, use_memory
     from self_improving_ai.evaluation.copilot.runner import build_runner
@@ -226,29 +278,44 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 2,
     dev = [c["id"] for c in cases if c.get("split") == "dev"]
     holdout = [c["id"] for c in cases if c.get("split") == "holdout"]
     by_id = {c["id"]: c for c in cases}
+    from self_improving_ai.evaluation.copilot.leakage import client_group
+    from self_improving_ai.evaluation.copilot.runner import load_world
+    try:
+        world = load_world()
+    except Exception:
+        world = None
+    groups = {c["id"]: client_group(c, world) for c in cases} if world else None
     runner = build_runner()
     args = dict(cases=cases, out_dir=out_dir, repeats=repeats, concurrency=concurrency, timeout_s=timeout_s, runner=runner)
     store = MemoryStore(out_dir / "memory")
-    log = {"repeats": repeats, "dev_cases": len(dev), "holdout_cases": len(holdout), "arms": {}, "cycles": []}
+    log = {"repeats": repeats, "dev_cases": len(dev), "holdout_cases": len(holdout), "learner_start": learner_start,
+           "arms": {}, "cycles": []}
 
     def record(arm: ArmResult):
         log["arms"][arm.label] = {
             "dev_pass": arm.rate(dev), "holdout_pass": arm.rate(holdout),
             "mean_calls": arm.mean_calls(dev + holdout),
-            "stages": {k: arm.stage(k, dev + holdout) for k in ("tools", "args", "order", "forbidden", "calls", "facts")},
+            "stages": {k: arm.stage(k, dev + holdout) for k in ("tools", "args", "order", "forbidden", "calls", "facts", "leak")},
             "case_pass": arm.case_pass(dev + holdout)}
         (out_dir / "improvement.json").write_text(json.dumps(log, indent=2, default=str), encoding="utf-8")
 
     try:
         set_context_fixes(False)
         use_memory(OrchestratorMemory())
-        record(await evaluate_arm("baseline", **args))
+        baseline = await evaluate_arm("baseline", **args)
+        record(baseline)
 
         set_context_fixes(True)
-        incumbent = await evaluate_arm("hand_fixes", **args)
-        record(incumbent)
+        hand = await evaluate_arm("hand_fixes", **args)
+        record(hand)
+        if learner_start == "baseline":
+            # Learn without the hand fixes: can the learner find comparable fixes from failures alone?
+            set_context_fixes(False)
+            incumbent = baseline
+        else:
+            incumbent = hand
         memory = OrchestratorMemory()
-        store.adopt(memory, reason="hand fixes, empty memory")
+        store.adopt(memory, reason=f"{learner_start}, empty memory")
 
         # Load feedback from Firestore (judgments + human) for enriching proposals
         feedback_by_case = _load_feedback_for_improvement()
@@ -262,8 +329,9 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 2,
                 break
             lessons = propose_lessons(failed, by_id, memory,
                                       feedback_by_case=feedback_by_case)
-            candidate_mem, applied = apply_lessons(memory, lessons)
-            entry.update({"proposed": lessons, "applied": applied})
+            blocked: list = []
+            candidate_mem, applied = apply_lessons(memory, lessons, world=world, rejected=blocked)
+            entry.update({"proposed": lessons, "applied": applied, "blocked": blocked})
             if not applied:
                 entry["decision"] = "no usable lessons"
                 log["cycles"].append(entry)
@@ -271,7 +339,7 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 2,
             use_memory(candidate_mem)
             cand = await evaluate_arm(f"learner_cycle_{cycle}", **args)
             record(cand)
-            decision = gate(incumbent, cand, dev, holdout)
+            decision = gate(incumbent, cand, dev, holdout, groups=groups)
             entry["gate"] = decision.to_dict()
             if decision.adopt:
                 memory, incumbent = candidate_mem, cand
@@ -297,7 +365,8 @@ def render_improvement(log: dict) -> str:
     pct = lambda x: f"{100 * x:.0f}%"
     lines = ["# Copilot improvement on the golden set", "",
              f"{log['dev_cases']} dev and {log['holdout_cases']} holdout cases, {log['repeats']} repeats per arm. "
-             "The learner only learns from dev failures; the gate decides on holdout.", "",
+             "The learner only learns from dev failures; the gate decides on holdout. "
+             f"Learner starts from: **{log.get('learner_start', 'hand_fixes')}**.", "",
              "| Arm | Dev pass | Holdout pass | Calls per question | Right tools | Right args | Facts |",
              "|---|---|---|---|---|---|---|"]
     for label, a in log["arms"].items():
@@ -308,10 +377,16 @@ def render_improvement(log: dict) -> str:
         lines += ["", f"## Learner cycle {c['cycle']}", "",
                   f"Dev failures it learned from: {', '.join(c['dev_failures']) or 'none'}", ""]
         lines += [f"- {a}" for a in c.get("applied", [])] or ["- (no lessons applied)"]
+        for b in c.get("blocked", []):
+            lines.append(f"- blocked as client-specific ({'; '.join(b['reasons'])}): {json.dumps(b['lesson'])[:160]}")
         g = c.get("gate")
         if g:
             lines += ["", f"Gate: **{g['reason']}** (holdout gain {g['mean_gain_pp']:+.1f} pts, p = {g['p_value']:.3f}, "
                           f"regressions {g['details']['regressions']}, call ratio {g['details']['cost_ratio']:.2f})"]
+            gp = g["details"].get("group_pass")
+            if gp:
+                lines += ["", "By client risk profile (pass rate, all cases): " + ", ".join(
+                    f"{k} {pct(v['before'])} to {pct(v['after'])} ({v['cases']} cases)" for k, v in gp.items())]
         elif c.get("decision"):
             lines += ["", c["decision"]]
     lines += ["", f"Final version: **{log.get('final', '?')}**"]
@@ -335,6 +410,8 @@ def main() -> None:
     ap.add_argument("--include-slow", action="store_true", help="Also run the meeting-brief cases")
     ap.add_argument("--set", choices=["all", "core", "hard"], default="all",
                     help="core = G and V cases, hard = H and W cases")
+    ap.add_argument("--learner-start", choices=["hand_fixes", "baseline"], default="hand_fixes",
+                    help="What the learner builds on: the hand fixes, or the bare baseline")
     ap.add_argument("--promote", action="store_true", help="Adopt the final learned memory into the app's store")
     ap.add_argument("--out", type=Path, default=None)
     a = ap.parse_args()
@@ -348,7 +425,7 @@ def main() -> None:
     out = a.out or Path("results/copilot") / time.strftime("improve_%Y%m%d_%H%M%S")
     print(f"Improving on {len(cases)} cases -> {out}")
     asyncio.run(run_improvement(cases, out, repeats=a.repeats, cycles=a.cycles, concurrency=a.concurrency,
-                                timeout_s=a.timeout, promote=a.promote))
+                                timeout_s=a.timeout, promote=a.promote, learner_start=a.learner_start))
     print(f"Report: {out / 'report.md'}")
 
 

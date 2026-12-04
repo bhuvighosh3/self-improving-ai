@@ -109,7 +109,7 @@ def live_catalog() -> Catalog:
 
     tools = []
     for fn in (workspace.get_upcoming_events, workspace.get_recent_emails, workspace.get_client_info,
-               workspace.get_crm_summary, workspace.get_client_holdings, search_tool_catalog):
+               workspace.get_crm_summary, workspace.get_client_holdings):
         params = [{"name": p, "type": "string", "description": ""} for p in inspect.signature(fn).parameters]
         tools.append({"name": fn.__name__, "description": (inspect.getdoc(fn) or "").split("\n")[0],
                       "params": params, "returns": "dict"})

@@ -44,6 +44,11 @@
 .eval-cat-pct { width:40px; font-size:12px; font-weight:600; text-align:right; }
 .eval-cat-count { width:60px; font-size:11px; color:var(--muted); }
 
+.eval-bias .card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.eval-bias-intro { margin:0 0 8px; font-size:13px; color:var(--muted); }
+.eval-bias-list { margin:0 0 12px; padding-left:18px; font-size:13px; display:flex; flex-direction:column; gap:4px; }
+.eval-bias-sub { font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.3px; margin-bottom:6px; }
+
 /* Results Table */
 .eval-table-wrap { overflow-x:auto; }
 .eval-table { width:100%; border-collapse:collapse; font-size:13px; }

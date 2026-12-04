@@ -75,6 +75,10 @@ class BatchRun:
     median_seconds: float = 0.0
     errors: int = 0
     parent_batch_id: str | None = None
+    leak_checked: bool = False  # live client data was available, so leaks were checked
+    leaks: int = 0  # answers carrying another client's facts without naming that client
+    named_mentions: int = 0  # answers that mention another client by name (reported, not failed)
+    by_group: dict[str, dict] = field(default_factory=dict)  # pass rate per client risk profile
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -92,5 +96,9 @@ class BatchRun:
             by_category=summary.get("by_category", {}),
             median_seconds=summary.get("median_seconds", 0.0),
             errors=summary.get("errors", 0),
+            leak_checked=summary.get("leak_checked", False),
+            leaks=summary.get("leaks", 0),
+            named_mentions=summary.get("named_mentions", 0),
+            by_group=summary.get("by_group", {}),
             **overrides,
         )

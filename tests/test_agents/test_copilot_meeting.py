@@ -105,7 +105,14 @@ class CopilotMeetingTests(unittest.TestCase):
             yield Event(author="request_orchestrator", content=types.Content(
                 role="model", parts=[types.Part(text="Live C response")]))
 
-        with patch("self_improving_ai.dashboard.app._runner.run_async", side_effect=events) as run:
+        async def complete(*_args, **_kwargs):
+            # The real completion checker calls Gemini and (rightly) rejects the placeholder answer,
+            # which retries the loop; this test is about routing, so it must not depend on the network.
+            from self_improving_ai.agents.orchestrator.checker import CompletionVerdict
+            return CompletionVerdict(complete=True, confidence=1.0)
+
+        with patch("self_improving_ai.dashboard.app._runner.run_async", side_effect=events) as run, \
+                patch("self_improving_ai.agents.orchestrator.runtime.check_completion", complete):
             response = asyncio.run(chat(ChatRequest(message="How much tax if we sold AAPL for Garcia?")))
         run.assert_called_once()
         self.assertEqual(response["intent"], "gemini")

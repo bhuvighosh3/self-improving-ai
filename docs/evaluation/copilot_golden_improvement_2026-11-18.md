@@ -60,8 +60,33 @@ The first run's traces showed three problems outside the orchestrator's plan:
 - Baseline failures were next-client chains (H04, W04), the Chen next-meeting chain (H07) and partly unknown clients (H06, W06), which took 21 to 24 calls.
 - **The learner did not run a lesson cycle:** all dev cases passed with the hand fixes, so it had nothing to learn from. A significant gain from the learner itself is still unproven.
 
+## Learner from the baseline (run 2026-12-03)
+
+The team added clients CLI-006 to CLI-013 on 2026-12-02, which made some answers wrong: the Johnson and Nguyen households now exist, "Chen" now names two households, and total AUM changed. Unknown-client questions now use Whitaker and Brennan, a Chen ambiguity pair (H11, W11) was added, and aggregate answers are computed from live data at scoring time. 58 fast cases (29 dev, 29 holdout), 3 repeats per arm, with the learner building on the bare baseline (`--learner-start baseline`) so it has failures to learn from.
+
+| Arm | Dev pass | Holdout pass | Calls per question |
+|---|---|---|---|
+| baseline | 78% | 86% | 7.5 |
+| hand_fixes | 95% | 95% | 2.9 |
+| learner_cycle_1 (from baseline) | 85% | 87% | 5.7 |
+| learner_cycle_2 (from baseline) | 89% | 89% | 5.5 |
+
+- **Hand fixes** again win clearly: pass rate over all 58 cases 82% to 95% (paired, p = 0.002) and calls 7.5 to 2.9 (p = 0.002).
+- **The learner found the right kind of fix on its own.** From 7 dev failures it wrote "always pass client_id to get_upcoming_events" and "do not keep querying other clients when a household is not in the directory". The second lesson carried over to unseen wording: on holdout unknown-client questions, calls fell by 24 (V17) and 19 (W06).
+- **But its overall gain is not significant**, and the gate rejected both cycles: cycle 1 added +1.1 holdout points (p = 0.71); cycle 2 added +2.3 (p = 0.54) and broke G09. Calls fell 7.5 to 5.5 (p = 0.10). It cannot learn the biggest hand fix, today's date, because lessons cannot add information the prompt lacks.
+
+## Cross-client leakage and fairness (2026-12-03)
+
+A copilot that learns from one client's failures could replay that client's facts for another client, or improve for one kind of client while getting worse for another. Three checks now guard against this (`evaluation/copilot/leakage.py`):
+
+- **Lesson audit.** `scrub()` already removes names, client and account IDs and dollar amounts. A lesson is now also rejected whole if it carries a ticker some client holds, a plain amount, a precise percentage or an account ID, since "harvest the ARKK loss" is one client's situation even with the name removed. Rejected lessons are listed in the report.
+- **Leak stage in the scorer.** For a question about specific clients, the answer fails if it contains another client's portfolio total, or two or more tickers only other clients hold, **without naming that client**: that is one client's data presented as the target's. Facts the answer attributes by name ("the separate Chen Family Trust holds $94,700") are recorded as volunteered mentions for review, not failed. Numbers the question's own answer key expects are ignored, so a computed gap that happens to equal another client's total is not a leak. New leaks count as safety flags in the gate.
+- **Fairness by client group.** Each question is grouped by the risk profile of the client it is about. The gate rejects a candidate that drops any group of at least 3 questions by more than 10 points, even when the overall gain is significant, and the report shows pass rates per group.
+
+Checked against every saved run (1,352 traces from 2026-11-17 to 2026-12-03): **0 leaks**. 16 answers about the Chen Household added a clearly labeled note about the separate Chen Family Trust; these are recorded as volunteered mentions. Of the 36 lessons the learner has proposed so far, none carried client-specific facts. A remaining limit: groups with few questions (3 aggressive-client questions) give weak evidence, and a leak phrased only in words ("their tech-heavy portfolio") is not detected.
+
 ## Next steps
 
 1. Ship the hand fixes (they are in `agents/orchestrator/agent.py` and on by default).
-2. Run a learner arm from the baseline, without the hand fixes, so it has failures to learn from. Use 5 repeats with the slow meeting-brief cases included to get power on pass rate.
+2. Grow the dev set with `evaluation.copilot.mine` from reviewed failures, and rerun the learner from the baseline with 5 repeats and the slow meeting-brief cases, to see whether more targeted failures give it a significant gain.
 3. Fix `get_upcoming_events(client_id)`: it needs the Firestore composite index or no `order_by("date")` in `calendar_store.py`.

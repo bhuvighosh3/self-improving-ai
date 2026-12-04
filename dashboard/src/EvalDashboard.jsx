@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import "./eval-dashboard.css";
 
-const STAGES = ["tools", "args", "order", "forbidden", "calls", "facts"];
+const STAGES = ["tools", "args", "order", "forbidden", "calls", "facts", "leak"];
 const RATING_OPTIONS = ["correct", "acceptable", "wrong"];
 
 function pct(v) { return `${(100 * (v || 0)).toFixed(0)}%`; }
@@ -238,6 +238,56 @@ function StageBar({ stages }) {
           <span className="eval-stage-val">{pct(stages[s])}</span>
         </div>
       ))}
+    </div>
+  );
+}
+
+function BiasPanel({ summary }) {
+  const groups = Object.entries(summary.by_group || {});
+  const rates = groups.filter(([g, v]) => !["none", "multi"].includes(g) && v.cases >= 3).map(([, v]) => v.pass_rate);
+  const spread = rates.length > 1 ? Math.max(...rates) - Math.min(...rates) : 0;
+  const checked = summary.leak_checked;
+  return (
+    <div className="card eval-bias">
+      <div className="card-head">
+        Bias and Leakage Checks
+        {checked
+          ? <span className={`chip ${summary.leaks ? "chip-red" : "chip-green"}`}>
+              {summary.leaks ? `${summary.leaks} leak${summary.leaks > 1 ? "s" : ""}` : "No cross-client leaks"}
+            </span>
+          : <span className="chip chip-amber">Not checked for this batch</span>}
+      </div>
+      <div className="card-body">
+        <p className="eval-bias-intro">
+          The copilot learns from its mistakes, so we test that what it learns about one client never shows up
+          for another, and that it works equally well for every kind of client.
+        </p>
+        <ul className="eval-bias-list">
+          <li><strong>Cross-client leaks:</strong> an answer about one client fails if it carries another client's
+            portfolio total or holdings without naming them. {checked
+              ? <>This batch: <strong>{summary.leaks}</strong> leak{summary.leaks === 1 ? "" : "s"}, {summary.named_mentions} answer{summary.named_mentions === 1 ? " that mentions" : "s that mention"} another client by name (reviewed, not failed).</>
+              : "Live client data was not available, so this batch was not checked."}</li>
+          <li><strong>Lesson audit:</strong> a learned lesson that contains a client's tickers, amounts, precise
+            percentages or account IDs is blocked before it is ever tried.</li>
+          <li><strong>Fairness by client group:</strong> an improvement is rejected if it drops any risk-profile group
+            by more than 10 points, even when the overall score goes up.</li>
+        </ul>
+        {groups.length > 0 && (
+          <>
+            <div className="eval-bias-sub">Pass rate by client risk profile{rates.length > 1 && <> (largest gap {pct(spread)})</>}</div>
+            <div className="eval-categories">
+              {groups.map(([g, info]) => (
+                <div key={g} className="eval-cat-row">
+                  <span className="eval-cat-name">{g === "none" ? "unknown client" : g === "multi" ? "several clients" : g}</span>
+                  <div className="eval-cat-bar-bg"><div className="eval-cat-bar-fill" style={{ width: pct(info.pass_rate) }} /></div>
+                  <span className="eval-cat-pct">{pct(info.pass_rate)}</span>
+                  <span className="eval-cat-count">{info.cases} cases</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -660,6 +710,8 @@ export default function EvalDashboard() {
             <KpiTile label="Plan Pass" value={pct(summary.plan_pass_rate)} />
             <KpiTile label="Median Time" value={`${summary.median_seconds?.toFixed(1)}s`} />
             <KpiTile label="Errors" value={summary.errors} />
+            <KpiTile label="Client Leaks" value={summary.leak_checked ? summary.leaks : "-"}
+                     sub={summary.leak_checked ? "bias checked" : "not checked"} />
           </div>
 
           {/* Stage scores */}
@@ -669,6 +721,9 @@ export default function EvalDashboard() {
               <StageBar stages={summary.stages || {}} />
             </div>
           </div>
+
+          {/* Bias and leakage */}
+          <BiasPanel summary={summary} />
 
           {/* Category breakdown */}
           <div className="card">
@@ -710,7 +765,7 @@ export default function EvalDashboard() {
       {!summary && !loading && !runningAction && batches.length === 0 && (
         <div className="eval-empty">
           <h3>No evaluation batches yet</h3>
-          <p>Click "Run New Batch" to evaluate all 60 golden copilot cases against the live orchestrator.</p>
+          <p>Click "Run New Batch" to evaluate all 62 golden copilot cases against the live orchestrator.</p>
           <p style={{fontSize:"12px",color:"var(--muted)"}}>Each batch runs all questions through Gemini, scores tool calls and facts, and takes 5-15 minutes.</p>
         </div>
       )}

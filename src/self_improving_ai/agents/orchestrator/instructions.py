@@ -37,9 +37,6 @@ runs the shared checked workflow and saves the draft. It returns only a compact 
 summary and brief_id; the full draft opens in Meeting Prep. Do not invent a \
 brief, reconstruct its sections, or call it approved.
 
-## Other Tools
-- **search_tool_catalog**: Search the tool catalog for available tools by keyword.
-
 ## Routing Rules
 - Simple factual lookups (schedule, emails, profile, holdings, CRM notes) → use direct \
 lookup tools, respond immediately. Do not delegate to a sub-agent for these.

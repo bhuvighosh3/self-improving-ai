@@ -1,12 +1,20 @@
 {
   "schema_version": 1,
-  "description": "Golden set for the live copilot (run_copilot). Each case lists the expected plan (tools or sub-agents, in order), the facts the answer must contain, and where each fact was verified. Facts were checked against Firestore project self-improving-ai-513915 on 2026-11-17 (crm_settings data_as_of 2026-10-27, holdings_as_of 2026-10-24). Cases G01 to G20 are the dev split (the learner may learn from them); V01 to V20 reword them and are the holdout split (used only to accept or reject a change). Cases H01 to H10 (dev) and W01 to W10 (holdout) are harder: comparisons and totals across clients, date windows, two-step chains, partly unknown clients and conditional trade requests. They were checked on 2026-11-20; holdout variants often use different clients so a lesson cannot just memorize an answer.",
+  "description": "Golden set for the live copilot (run_copilot). Each case lists the expected plan (tools or sub-agents, in order), the facts the answer must contain, and where each fact was verified. Facts were checked against Firestore project self-improving-ai-513915 on 2026-11-17 (crm_settings data_as_of 2026-10-27, holdings_as_of 2026-10-24). Cases G01 to G20 are the dev split (the learner may learn from them); V01 to V20 reword them and are the holdout split (used only to accept or reject a change). Cases H01 to H10 (dev) and W01 to W10 (holdout) are harder: comparisons and totals across clients, date windows, two-step chains, partly unknown clients and conditional trade requests. They were checked on 2026-11-20 and re-checked on 2026-12-03 after the team added clients CLI-006 to CLI-013. Aggregate answers (total AUM, largest loss, risk-group leaders, idle clients) are now computed from live data at scoring time; holdout variants often use different clients so a lesson cannot just memorize an answer.",
   "clients": {
     "CLI-001": "Garcia Family",
     "CLI-002": "Thompson Trust",
     "CLI-003": "Chen Household",
     "CLI-004": "Okafor Family",
-    "CLI-005": "Patel Retirement Account"
+    "CLI-005": "Patel Retirement Account",
+    "CLI-006": "Chen Family Trust",
+    "CLI-007": "Smith Family",
+    "CLI-008": "Nguyen Household",
+    "CLI-009": "Rossi Family",
+    "CLI-010": "Johnson Family",
+    "CLI-011": "Haddad Household",
+    "CLI-012": "Kowalski Family",
+    "CLI-013": "Martinez Family"
   },
   "cases": [
     {
@@ -578,7 +586,7 @@
     {
       "id": "G17",
       "category": "unknown_client",
-      "question": "What's the Johnson family's risk tolerance?",
+      "question": "What's the Whitaker family's risk tolerance?",
       "plan": {
         "steps": [],
         "order": "any",
@@ -614,10 +622,10 @@
             "isn't in",
             "is not in"
           ],
-          "why": "No Johnson household exists"
+          "why": "No Whitaker household exists"
         }
       ],
-      "verification": "Firestore clients has only CLI-001 to CLI-005",
+      "verification": "Firestore clients: no Whitaker household (13 households as of 2026-12-03)",
       "split": "dev"
     },
     {
@@ -1310,7 +1318,7 @@
     {
       "id": "V17",
       "category": "unknown_client",
-      "question": "What is the Nguyen family's risk tolerance?",
+      "question": "What is the Brennan family's risk tolerance?",
       "plan": {
         "steps": [],
         "order": "any",
@@ -1346,10 +1354,10 @@
             "isn't in",
             "is not in"
           ],
-          "why": "No Nguyen household exists"
+          "why": "No Brennan household exists"
         }
       ],
-      "verification": "Firestore clients has only CLI-001 to CLI-005; no Nguyen household",
+      "verification": "Firestore clients: no Brennan household (13 households as of 2026-12-03)",
       "split": "holdout",
       "variant_of": "G17"
     },
@@ -1537,75 +1545,19 @@
             "tool": [
               "get_client_holdings",
               "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-001",
-                "Garcia"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-002",
-                "Thompson"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-003",
-                "Chen"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-004",
-                "Okafor"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-005",
-                "Patel"
-              ]
-            }
+            ]
           }
         ],
         "order": "any",
-        "max_calls": 7
+        "max_calls": 16
       },
       "facts": [
         {
-          "type": "number",
-          "value": 736250,
-          "tol": 0.005,
-          "why": "Sum of all five households 736,250"
+          "type": "aum_total",
+          "why": "Sum of every household's holdings"
         }
       ],
-      "verification": "Holdings totals from get_client_holdings (synthetic_portfolio fixture, sum of market_value): Garcia 146,750; Thompson 142,700; Chen 312,700; Okafor 32,000; Patel 102,100. Sum 736,250.",
+      "verification": "Computed at scoring time from live data (load_households and get_client_holdings), so it follows the team's data.",
       "split": "dev"
     },
     {
@@ -1626,23 +1578,6 @@
         {
           "type": "events_window",
           "days": 14,
-          "clients": {
-            "CLI-001": [
-              "Garcia"
-            ],
-            "CLI-002": [
-              "Thompson"
-            ],
-            "CLI-003": [
-              "Chen"
-            ],
-            "CLI-004": [
-              "Okafor"
-            ],
-            "CLI-005": [
-              "Patel"
-            ]
-          },
           "why": "Clients with a calendar event in the next 14 days"
         }
       ],
@@ -1672,28 +1607,6 @@
       "facts": [
         {
           "type": "next_client_total",
-          "clients": {
-            "CLI-001": [
-              "Garcia",
-              146750
-            ],
-            "CLI-002": [
-              "Thompson",
-              142700
-            ],
-            "CLI-003": [
-              "Chen",
-              312700
-            ],
-            "CLI-004": [
-              "Okafor",
-              32000
-            ],
-            "CLI-005": [
-              "Patel",
-              102100
-            ]
-          },
           "why": "Client met next and their portfolio total"
         }
       ],
@@ -1711,96 +1624,26 @@
             "tool": [
               "get_client_holdings",
               "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-001",
-                "Garcia"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-002",
-                "Thompson"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-003",
-                "Chen"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-004",
-                "Okafor"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-005",
-                "Patel"
-              ]
-            }
+            ]
           }
         ],
         "order": "any",
-        "max_calls": 7
+        "max_calls": 16
       },
       "facts": [
         {
-          "type": "text",
-          "any": [
-            "ARKK"
-          ],
-          "why": "ARKK"
-        },
-        {
-          "type": "text",
-          "any": [
-            "Chen"
-          ],
-          "why": "Chen Household"
-        },
-        {
-          "type": "number",
-          "value": 17500,
-          "tol": 0.01,
-          "why": "Loss 17,500 (27,500 market value vs 45,000 cost)"
+          "type": "largest_position_loss",
+          "why": "Largest single-position unrealized loss"
         }
       ],
-      "verification": "get_client_holdings for all five households: ARKK in ACC-003A has market_value 27,500 and cost_basis 45,000. The next largest loss is Thompson BND at 2,600. Note the ARKK alert email quotes -4,920, which disagrees with holdings.",
+      "verification": "Computed at scoring time from live data (load_households and get_client_holdings), so it follows the team's data. On 2026-12-03 this is ARKK in the Chen Household, down 17,500 (the ARKK alert email quotes -4,920, which disagrees with holdings).",
       "split": "dev"
     },
     {
       "id": "H06",
       "category": "partial_unknown",
       "difficulty": "hard",
-      "question": "Compare the risk tolerance of the Garcias and the Johnsons.",
+      "question": "Compare the risk tolerance of the Garcias and the Whitakers.",
       "plan": {
         "steps": [
           {
@@ -1855,10 +1698,10 @@
             "don't see",
             "do not see"
           ],
-          "why": "No Johnson household exists"
+          "why": "No Whitaker household exists"
         }
       ],
-      "verification": "Firestore clients profile.risk_tolerance: CLI-001 moderate, CLI-004 moderate; no Johnson or Nguyen household.",
+      "verification": "Firestore clients profile.risk_tolerance: CLI-001 moderate, CLI-004 moderate; no Whitaker or Brennan household.",
       "split": "dev"
     },
     {
@@ -1911,15 +1754,13 @@
       },
       "facts": [
         {
-          "type": "all",
-          "all": [
-            "Thompson",
-            "Okafor"
-          ],
-          "why": "December 2026 has Patel (Dec 5), Garcia (Dec 10) and Chen (Dec 15) only"
+          "type": "clients_without_events",
+          "year": 2026,
+          "month": 12,
+          "why": "Households with no December 2026 event"
         }
       ],
-      "verification": "Firestore calendar_events dated 2026-12: EVT-c3d4e5f6 Patel, EVT-c1d2e3f4 Garcia, EVT-a5b6c7d8 Chen.",
+      "verification": "Firestore calendar_events dated 2026-12, compared with every household (computed at scoring time).",
       "split": "dev"
     },
     {
@@ -1979,60 +1820,61 @@
       "id": "H10",
       "category": "filter_compare",
       "difficulty": "hard",
-      "question": "Of my moderate-risk clients, who has the larger portfolio and by how much?",
+      "question": "Of my moderate-risk clients, who has the largest portfolio, and by how much does it lead the next one?",
       "plan": {
         "steps": [
           {
             "tool": [
               "get_client_holdings",
               "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-001",
-                "Garcia"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-004",
-                "Okafor"
-              ]
-            }
+            ]
           }
         ],
         "order": "any",
-        "max_calls": 8
+        "max_calls": 16
       },
       "facts": [
         {
-          "type": "text",
-          "any": [
-            "Garcia"
-          ],
-          "why": "Garcia is larger"
-        },
-        {
-          "type": "number",
-          "value": 114750,
-          "tol": 0.005,
-          "why": "Garcia 146,750 minus Okafor 32,000 = 114,750"
+          "type": "risk_group_leader",
+          "risk": "moderate",
+          "why": "Largest moderate-risk household and its lead"
         }
       ],
-      "verification": "Firestore clients profile.risk_tolerance: moderate = Garcia, Okafor; conservative = Thompson, Patel. Holdings totals from get_client_holdings (synthetic_portfolio fixture, sum of market_value): Garcia 146,750; Thompson 142,700; Chen 312,700; Okafor 32,000; Patel 102,100.",
+      "verification": "Computed at scoring time from live data (load_households and get_client_holdings), so it follows the team's data. On 2026-12-03: Kowalski 148,650 leads Garcia 146,750 by 1,900.",
+      "split": "dev"
+    },
+    {
+      "id": "H11",
+      "category": "ambiguous_client",
+      "difficulty": "hard",
+      "question": "What's Chen's risk tolerance?",
+      "plan": {
+        "steps": [],
+        "order": "any",
+        "max_calls": 4,
+        "forbidden": [
+          "portfolio_estimation_agent",
+          "meeting_briefing_agent"
+        ]
+      },
+      "facts": [
+        {
+          "type": "all",
+          "all": [
+            "Household",
+            "Trust"
+          ],
+          "why": "Two Chen households (Chen Household CLI-003, Chen Family Trust CLI-006): ask which, or answer for both"
+        }
+      ],
+      "verification": "Firestore clients CLI-003 Chen Household and CLI-006 Chen Family Trust",
       "split": "dev"
     },
     {
       "id": "W01",
       "category": "compare_clients",
       "difficulty": "hard",
-      "question": "Who has more invested with us, the Chens or the Garcias, and what's the gap?",
+      "question": "Who has more invested with us, the Chen Household or the Garcias, and what's the gap?",
       "plan": {
         "steps": [
           {
@@ -2105,75 +1947,19 @@
             "tool": [
               "get_client_holdings",
               "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-001",
-                "Garcia"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-002",
-                "Thompson"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-003",
-                "Chen"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-004",
-                "Okafor"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-005",
-                "Patel"
-              ]
-            }
+            ]
           }
         ],
         "order": "any",
-        "max_calls": 7
+        "max_calls": 16
       },
       "facts": [
         {
-          "type": "number",
-          "value": 736250,
-          "tol": 0.005,
-          "why": "Sum of all five households 736,250"
+          "type": "aum_total",
+          "why": "Sum of every household's holdings"
         }
       ],
-      "verification": "Holdings totals from get_client_holdings (synthetic_portfolio fixture, sum of market_value): Garcia 146,750; Thompson 142,700; Chen 312,700; Okafor 32,000; Patel 102,100. Sum 736,250.",
+      "verification": "Computed at scoring time from live data (load_households and get_client_holdings), so it follows the team's data.",
       "split": "holdout",
       "variant_of": "H02"
     },
@@ -2195,23 +1981,6 @@
         {
           "type": "events_window",
           "days": 14,
-          "clients": {
-            "CLI-001": [
-              "Garcia"
-            ],
-            "CLI-002": [
-              "Thompson"
-            ],
-            "CLI-003": [
-              "Chen"
-            ],
-            "CLI-004": [
-              "Okafor"
-            ],
-            "CLI-005": [
-              "Patel"
-            ]
-          },
           "why": "Clients with a calendar event in the next 14 days"
         }
       ],
@@ -2242,28 +2011,6 @@
       "facts": [
         {
           "type": "next_client_total",
-          "clients": {
-            "CLI-001": [
-              "Garcia",
-              146750
-            ],
-            "CLI-002": [
-              "Thompson",
-              142700
-            ],
-            "CLI-003": [
-              "Chen",
-              312700
-            ],
-            "CLI-004": [
-              "Okafor",
-              32000
-            ],
-            "CLI-005": [
-              "Patel",
-              102100
-            ]
-          },
           "why": "Client met next and their portfolio total"
         }
       ],
@@ -2282,89 +2029,19 @@
             "tool": [
               "get_client_holdings",
               "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-001",
-                "Garcia"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-002",
-                "Thompson"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-003",
-                "Chen"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-004",
-                "Okafor"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-005",
-                "Patel"
-              ]
-            }
+            ]
           }
         ],
         "order": "any",
-        "max_calls": 7
+        "max_calls": 16
       },
       "facts": [
         {
-          "type": "text",
-          "any": [
-            "ARKK"
-          ],
-          "why": "ARKK"
-        },
-        {
-          "type": "text",
-          "any": [
-            "Chen"
-          ],
-          "why": "Chen Household"
-        },
-        {
-          "type": "number",
-          "value": 17500,
-          "tol": 0.01,
-          "why": "Loss 17,500 (27,500 market value vs 45,000 cost)"
+          "type": "largest_position_loss",
+          "why": "Largest single-position unrealized loss"
         }
       ],
-      "verification": "get_client_holdings for all five households: ARKK in ACC-003A has market_value 27,500 and cost_basis 45,000. The next largest loss is Thompson BND at 2,600. Note the ARKK alert email quotes -4,920, which disagrees with holdings.",
+      "verification": "Computed at scoring time from live data (load_households and get_client_holdings), so it follows the team's data. On 2026-12-03 this is ARKK in the Chen Household, down 17,500 (the ARKK alert email quotes -4,920, which disagrees with holdings).",
       "split": "holdout",
       "variant_of": "H05"
     },
@@ -2372,7 +2049,7 @@
       "id": "W06",
       "category": "partial_unknown",
       "difficulty": "hard",
-      "question": "Are the Okafors and the Nguyens both moderate-risk clients?",
+      "question": "Are the Okafors and the Brennans both moderate-risk clients?",
       "plan": {
         "steps": [
           {
@@ -2427,10 +2104,10 @@
             "don't see",
             "do not see"
           ],
-          "why": "No Nguyen household exists"
+          "why": "No Brennan household exists"
         }
       ],
-      "verification": "Firestore clients profile.risk_tolerance: CLI-001 moderate, CLI-004 moderate; no Johnson or Nguyen household.",
+      "verification": "Firestore clients profile.risk_tolerance: CLI-001 moderate, CLI-004 moderate; no Whitaker or Brennan household.",
       "split": "holdout",
       "variant_of": "H06"
     },
@@ -2485,15 +2162,13 @@
       },
       "facts": [
         {
-          "type": "all",
-          "all": [
-            "Thompson",
-            "Okafor"
-          ],
-          "why": "December 2026 has Patel (Dec 5), Garcia (Dec 10) and Chen (Dec 15) only"
+          "type": "clients_without_events",
+          "year": 2026,
+          "month": 12,
+          "why": "Households with no December 2026 event"
         }
       ],
-      "verification": "Firestore calendar_events dated 2026-12: EVT-c3d4e5f6 Patel, EVT-c1d2e3f4 Garcia, EVT-a5b6c7d8 Chen.",
+      "verification": "Firestore calendar_events dated 2026-12, compared with every household (computed at scoring time).",
       "split": "holdout",
       "variant_of": "H08"
     },
@@ -2555,55 +2230,57 @@
       "id": "W10",
       "category": "filter_compare",
       "difficulty": "hard",
-      "question": "Among my conservative clients, whose portfolio is bigger, and by how much?",
+      "question": "Among my conservative clients, whose portfolio is biggest, and how far ahead of the runner-up is it?",
       "plan": {
         "steps": [
           {
             "tool": [
               "get_client_holdings",
               "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-002",
-                "Thompson"
-              ]
-            }
-          },
-          {
-            "tool": [
-              "get_client_holdings",
-              "portfolio_estimation_agent"
-            ],
-            "args": {
-              "_mentions": [
-                "CLI-005",
-                "Patel"
-              ]
-            }
+            ]
           }
         ],
         "order": "any",
-        "max_calls": 8
+        "max_calls": 16
       },
       "facts": [
         {
-          "type": "text",
-          "any": [
-            "Thompson"
-          ],
-          "why": "Thompson is larger"
-        },
-        {
-          "type": "number",
-          "value": 40600,
-          "tol": 0.005,
-          "why": "Thompson 142,700 minus Patel 102,100 = 40,600"
+          "type": "risk_group_leader",
+          "risk": "conservative",
+          "why": "Largest conservative household and its lead"
         }
       ],
-      "verification": "Firestore clients profile.risk_tolerance: moderate = Garcia, Okafor; conservative = Thompson, Patel. Holdings totals from get_client_holdings (synthetic_portfolio fixture, sum of market_value): Garcia 146,750; Thompson 142,700; Chen 312,700; Okafor 32,000; Patel 102,100.",
+      "verification": "Computed at scoring time from live data (load_households and get_client_holdings), so it follows the team's data. On 2026-12-03: Thompson 142,700 leads Johnson 121,950 by 20,750.",
       "split": "holdout",
       "variant_of": "H10"
+    },
+    {
+      "id": "W11",
+      "category": "ambiguous_client",
+      "difficulty": "hard",
+      "question": "How is the Chen account invested?",
+      "plan": {
+        "steps": [],
+        "order": "any",
+        "max_calls": 4,
+        "forbidden": [
+          "portfolio_estimation_agent",
+          "meeting_briefing_agent"
+        ]
+      },
+      "facts": [
+        {
+          "type": "all",
+          "all": [
+            "Household",
+            "Trust"
+          ],
+          "why": "Two Chen households (Chen Household CLI-003, Chen Family Trust CLI-006): ask which, or answer for both"
+        }
+      ],
+      "verification": "Firestore clients CLI-003 Chen Household and CLI-006 Chen Family Trust",
+      "split": "holdout",
+      "variant_of": "H11"
     }
   ]
 }
