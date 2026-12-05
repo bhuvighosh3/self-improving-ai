@@ -129,7 +129,7 @@ The agents use the following learning strategies. Meeting Prep evaluates shared 
 - **Agent framework**: Google ADK v1.32.0 (`LlmAgent`, `AgentTool`, `Runner`)
 - **LLM**: Gemini 3.8 Flash via Vertex AI (fallback: Gemini 3.5 Flash Lite)
 - **Database**: Cloud Firestore (13 client households, CRM, calendar, email, holdings, eval batches, judgments, feedback — all data served from Firestore, no static JSON)
-- **Eval judge**: Claude Haiku 3.5 via Anthropic API (independent LLM-as-judge for qualitative assessment)
+- **Eval judge**: Gemini 2.0 Flash via Vertex AI (independent LLM-as-judge for qualitative assessment)
 - **Backend**: FastAPI + Uvicorn
 - **Frontend**: React + Vite
 - **Deployment**: GCP Cloud Run (continuous deployment from `main`)
@@ -258,7 +258,7 @@ The dashboard's **Evaluation** page provides a full eval workflow from the brows
 
 - **Run batches** — click "Run New Batch" to run all 62 golden cases through the live orchestrator; a progress bar shows cases completed in real time; a Stop button cancels the run mid-flight
 - **Review results** — KPI tiles (cases, pass rate, plan pass rate, median time, errors), per-stage scores, category breakdown, and expandable per-case detail with score breakdown and answer preview
-- **LLM judge** — run Claude Haiku 3.5 as an independent judge on completed batches; progress bar shows cases judged in real time; it assesses reasoning quality, tool selection, completeness, and provides improvement suggestions per case; judgments persist in Firestore
+- **LLM judge** — run Gemini 2.0 Flash as an independent judge on completed batches; progress bar shows cases judged in real time; it assesses reasoning quality, tool selection, completeness, and provides improvement suggestions per case; judgments persist in Firestore
 - **Human feedback** — submit per-case ratings (correct/acceptable/wrong) with notes; feedback persists in Firestore across deployments
 - **Bias and leakage checks**: a panel and a "Client Leaks" tile show cross-client leaks in the batch, answers that mention another client by name, and the pass rate per client risk profile, with how the lesson audit and fairness gate work
 - **Compare batches** — side-by-side comparison of two runs with regressions and improvements highlighted
