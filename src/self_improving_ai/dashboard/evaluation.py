@@ -185,7 +185,7 @@ async def trigger_batch_run(body: BatchRunRequest):
     cancel = _batch_cancel
 
     async def _run():
-        global _batch_cancel
+        global _batch_cancel, _judge_progress
         from self_improving_ai.evaluation.copilot.batch import run_batch
         try:
             await run_batch(
@@ -236,6 +236,47 @@ async def get_batch_status(batch_id: str):
 
 
 # --- LLM Judge ---
+
+async def _auto_judge_batch(batch: object):
+    """Auto-judge a batch after it completes. Called from the batch-run background task."""
+    global _judge_progress
+    from self_improving_ai.evaluation.copilot.judge import judge_batch
+    from self_improving_ai.evaluation.copilot.runner import load_golden
+
+    def _on_progress(completed, total, case_id):
+        global _judge_progress
+        _judge_progress = {"status": "running", "completed": completed, "total": total, "last_case": case_id}
+
+    batch_id = batch.batch_id
+    try:
+        store = _get_eval_store()
+        results = None
+        if store:
+            try:
+                results = store.get_results(batch_id)
+            except Exception:
+                pass
+        if not results:
+            data = _load_batch_local(batch_id)
+            results = data["results"]
+
+        _judge_progress = {"status": "running", "completed": 0, "total": 0, "last_case": ""}
+        cases_by_id = {c["id"]: c for c in load_golden()}
+        judgments = await judge_batch(results, cases_by_id, on_progress=_on_progress)
+        out = {cid: j.to_dict() for cid, j in judgments.items()}
+        path = BATCHES_DIR / batch_id / "judgments.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(out, indent=2), encoding="utf-8")
+        if store:
+            try:
+                store.save_judgments(batch_id, out)
+            except Exception:
+                log.warning("Failed to persist auto-judgments to Firestore", exc_info=True)
+    except Exception:
+        log.exception("Auto-judge after batch failed")
+    finally:
+        _judge_progress = None
+
 
 @router.get("/judge/status")
 async def get_judge_status():
@@ -298,6 +339,55 @@ async def run_judge(batch_id: str):
     _running_tasks.add(task)
     task.add_done_callback(_running_tasks.discard)
     return {"status": "started", "message": "LLM judge running in background."}
+
+
+# --- Judge Summary ---
+
+@router.get("/batches/{batch_id}/judge-summary")
+async def get_judge_summary(batch_id: str):
+    """Aggregate judge feedback across all cases in a batch."""
+    store = _get_eval_store()
+    judgments = {}
+    if store:
+        try:
+            judgments = store.get_judgments(batch_id)
+        except Exception:
+            pass
+    if not judgments:
+        path = BATCHES_DIR / batch_id / "judgments.json"
+        if path.exists():
+            judgments = json.loads(path.read_text(encoding="utf-8"))
+    if not judgments:
+        raise HTTPException(404, "No judgments found for this batch")
+
+    scores = [j["score"] for j in judgments.values() if "score" in j]
+    reasoning = {}
+    tools = {}
+    completeness = {}
+    all_suggestions = []
+    for j in judgments.values():
+        reasoning[j.get("reasoning_quality", "unknown")] = reasoning.get(j.get("reasoning_quality", "unknown"), 0) + 1
+        tools[j.get("tool_selection", "unknown")] = tools.get(j.get("tool_selection", "unknown"), 0) + 1
+        completeness[j.get("completeness", "unknown")] = completeness.get(j.get("completeness", "unknown"), 0) + 1
+        all_suggestions.extend(j.get("suggestions", []))
+
+    # Deduplicate suggestions by similarity (simple lowercase grouping)
+    suggestion_counts: dict[str, int] = {}
+    for s in all_suggestions:
+        key = s.strip().lower()
+        suggestion_counts[key] = suggestion_counts.get(key, 0) + 1
+    top_suggestions = sorted(suggestion_counts.items(), key=lambda x: -x[1])[:10]
+
+    return {
+        "cases_judged": len(judgments),
+        "avg_score": sum(scores) / len(scores) if scores else 0,
+        "min_score": min(scores) if scores else 0,
+        "max_score": max(scores) if scores else 0,
+        "reasoning_quality": reasoning,
+        "tool_selection": tools,
+        "completeness": completeness,
+        "top_suggestions": [{"text": s, "count": c} for s, c in top_suggestions],
+    }
 
 
 # --- Per-case results ---
@@ -392,6 +482,8 @@ async def compare_batches(baseline: str, candidate: str):
 
 # --- Improvement ---
 
+_improvement_progress: dict | None = None
+
 class ImprovementRequest(BaseModel):
     cycles: int = 2
     repeats: int = 2
@@ -399,26 +491,65 @@ class ImprovementRequest(BaseModel):
     timeout_s: float = 300
 
 
+@router.get("/improve/status")
+async def get_improvement_status():
+    if _improvement_progress:
+        return _improvement_progress
+    return {"status": "idle"}
+
+
 @router.post("/improve")
 async def trigger_improvement(body: ImprovementRequest):
+    global _improvement_progress
+    if _running_tasks:
+        raise HTTPException(409, "Another task is already running.")
+
+    _improvement_progress = {"status": "starting", "phase": "initializing", "cycle": 0, "total_cycles": body.cycles,
+                             "arm": "", "lessons": [], "gate_decisions": []}
+
     async def _improve():
+        global _improvement_progress
         from self_improving_ai.evaluation.copilot.improve import run_improvement
         from self_improving_ai.evaluation.copilot.runner import load_golden
+
+        def _on_progress(event: dict):
+            global _improvement_progress
+            if _improvement_progress:
+                _improvement_progress.update(event)
 
         try:
             cases = [c for c in load_golden() if not c.get("slow")]
             out_dir = BATCHES_DIR / f"improve_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-            await run_improvement(
+            result = await run_improvement(
                 cases, out_dir,
                 repeats=body.repeats, cycles=body.cycles,
                 concurrency=body.concurrency, timeout_s=body.timeout_s,
+                on_progress=_on_progress,
             )
+            _improvement_progress = {
+                "status": "complete", "phase": "done",
+                "result": {
+                    "final_arm": result.get("final", ""),
+                    "arms": {k: {"dev_pass": v["dev_pass"], "holdout_pass": v["holdout_pass"]}
+                             for k, v in result.get("arms", {}).items()},
+                    "cycles": [{
+                        "cycle": c["cycle"],
+                        "applied": c.get("applied", []),
+                        "gate": c.get("gate", {}),
+                        "decision": c.get("decision", ""),
+                    } for c in result.get("cycles", [])],
+                },
+            }
         except Exception:
             log.exception("Improvement loop failed")
+            _improvement_progress = {"status": "failed", "phase": "error"}
 
     task = asyncio.create_task(_improve())
     _running_tasks.add(task)
-    task.add_done_callback(_running_tasks.discard)
+    def _cleanup(t):
+        _running_tasks.discard(t)
+        # Clear progress after 10 minutes so the result stays visible
+    task.add_done_callback(_cleanup)
     return {"status": "started", "message": "Improvement loop started in background."}
 
 

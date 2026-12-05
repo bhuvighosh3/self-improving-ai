@@ -492,6 +492,164 @@ function ComparePanel({ batches }) {
   );
 }
 
+function JudgeSummary({ batchId }) {
+  const [summary, setSummary] = useState(null);
+  useEffect(() => {
+    if (!batchId) return;
+    fetch(`/api/evaluation/batches/${batchId}/judge-summary`)
+      .then(r => r.ok ? r.json() : null).then(setSummary).catch(() => {});
+  }, [batchId]);
+  if (!summary) return null;
+  return (
+    <div className="card">
+      <div className="card-head">Judge Insights ({summary.cases_judged} cases judged)</div>
+      <div className="card-body">
+        <div className="eval-kpi-row" style={{marginBottom: 12}}>
+          <KpiTile label="Avg Score" value={summary.avg_score.toFixed(2)} />
+          <KpiTile label="Min Score" value={summary.min_score.toFixed(2)} />
+          <KpiTile label="Max Score" value={summary.max_score.toFixed(2)} />
+        </div>
+        <div style={{display:"flex", gap:24, flexWrap:"wrap", fontSize:13, marginBottom:12}}>
+          <div><strong>Reasoning:</strong> {Object.entries(summary.reasoning_quality).map(([k,v]) =>
+            <span key={k} className={`chip ${k==="correct"?"pass":k==="partial"?"warn":"fail"}`} style={{marginLeft:4}}>{k}: {v}</span>)}</div>
+          <div><strong>Tools:</strong> {Object.entries(summary.tool_selection).map(([k,v]) =>
+            <span key={k} className={`chip ${k==="optimal"?"pass":k==="acceptable"?"warn":"fail"}`} style={{marginLeft:4}}>{k}: {v}</span>)}</div>
+          <div><strong>Completeness:</strong> {Object.entries(summary.completeness).map(([k,v]) =>
+            <span key={k} className={`chip ${k==="complete"?"pass":k==="partial"?"warn":"fail"}`} style={{marginLeft:4}}>{k}: {v}</span>)}</div>
+        </div>
+        {summary.top_suggestions.length > 0 && (
+          <div>
+            <strong style={{fontSize:12, color:"var(--muted)", textTransform:"uppercase", letterSpacing:".3px"}}>Top Suggestions</strong>
+            <ul className="eval-suggestions" style={{marginTop:4}}>
+              {summary.top_suggestions.map((s, i) => (
+                <li key={i}>{s.text}{s.count > 1 && <span style={{color:"var(--muted)", marginLeft:4}}>({s.count}x)</span>}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ImprovementPanel() {
+  const [status, setStatus] = useState(null);
+  const [running, setRunning] = useState(false);
+  const pollRef = useRef(null);
+
+  function startPolling() {
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = setInterval(async () => {
+      try {
+        const r = await fetch("/api/evaluation/improve/status");
+        if (!r.ok) return;
+        const data = await r.json();
+        setStatus(data);
+        if (data.status === "complete" || data.status === "failed" || data.status === "idle") {
+          clearInterval(pollRef.current);
+          pollRef.current = null;
+          setRunning(false);
+        }
+      } catch { /* ignore */ }
+    }, 5000);
+  }
+
+  useEffect(() => {
+    // Check if improvement is already running on mount
+    fetch("/api/evaluation/improve/status").then(r => r.json()).then(data => {
+      if (data.status === "running" || data.status === "starting") {
+        setStatus(data);
+        setRunning(true);
+        startPolling();
+      } else if (data.status === "complete") {
+        setStatus(data);
+      }
+    }).catch(() => {});
+    return () => { if (pollRef.current) clearInterval(pollRef.current); };
+  }, []);
+
+  async function runImprovement() {
+    setRunning(true);
+    setStatus({ status: "starting", phase: "initializing" });
+    await fetch("/api/evaluation/improve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cycles: 2, repeats: 2, concurrency: 2, timeout_s: 300 }),
+    });
+    startPolling();
+  }
+
+  const result = status?.result;
+  return (
+    <div className="card">
+      <div className="card-head" style={{display:"flex", justifyContent:"space-between", alignItems:"center"}}>
+        Improvement Harness
+        <button className="eval-btn-sm" onClick={runImprovement} disabled={running}>
+          {running ? "Running..." : "Run Improvement"}
+        </button>
+      </div>
+      <div className="card-body">
+        {running && status && (
+          <div className="eval-running-banner" style={{marginBottom:12}}>
+            <div className="eval-spinner" />
+            <div className="eval-running-info">
+              <span>
+                {status.phase === "evaluating" && `Evaluating arm: ${status.arm || "..."}`}
+                {status.phase === "judging_failures" && `Judging failures for cycle ${status.cycle}...`}
+                {status.phase === "proposing" && `Proposing lessons for cycle ${status.cycle}...`}
+                {status.phase === "gating" && `Running gate for cycle ${status.cycle}...`}
+                {status.phase === "learning" && `Learning cycle ${status.cycle}...`}
+                {status.phase === "initializing" && "Starting improvement loop..."}
+              </span>
+              {status.cycle > 0 && (
+                <span className="eval-progress-detail">Cycle {status.cycle} / {status.total_cycles || "?"}</span>
+              )}
+            </div>
+          </div>
+        )}
+        {status?.status === "failed" && (
+          <div className="eval-note" style={{marginBottom:12}}>Improvement loop failed. Check server logs.</div>
+        )}
+        {result && (
+          <div>
+            <div style={{fontSize:13, marginBottom:12}}>
+              <strong>Final arm:</strong> {result.final_arm}
+            </div>
+            <div className="eval-kpi-row" style={{marginBottom:12}}>
+              {Object.entries(result.arms || {}).map(([name, arm]) => (
+                <KpiTile key={name} label={name} value={pct(arm.holdout_pass)} sub={`dev: ${pct(arm.dev_pass)}`} />
+              ))}
+            </div>
+            {(result.cycles || []).map((c, i) => (
+              <div key={i} style={{borderLeft:"3px solid var(--accent)", paddingLeft:12, marginBottom:12, fontSize:13}}>
+                <strong>Cycle {c.cycle}</strong>
+                {c.decision && <span style={{color:"var(--muted)", marginLeft:8}}>{c.decision}</span>}
+                {c.applied?.length > 0 && (
+                  <ul className="eval-suggestions" style={{marginTop:4}}>
+                    {c.applied.map((a, j) => <li key={j}>{a}</li>)}
+                  </ul>
+                )}
+                {c.gate?.reason && (
+                  <div style={{marginTop:4}}>
+                    Gate: <strong>{c.gate.reason}</strong>
+                    {c.gate.mean_gain_pp != null && <> (gain {c.gate.mean_gain_pp > 0 ? "+" : ""}{c.gate.mean_gain_pp.toFixed(1)} pts, p={c.gate.p_value?.toFixed(3)})</>}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {!running && !result && (
+          <p style={{fontSize:13, color:"var(--muted)"}}>
+            Run the improvement harness to automatically discover and test lessons from eval failures.
+            It evaluates baseline, applies context fixes, then iterates: propose lessons from failures, evaluate the candidate, and gate on holdout.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function EvalDashboard() {
   const [batches, setBatches] = useState([]);
   const [selectedBatchId, setSelectedBatchId] = useState("");
@@ -725,6 +883,9 @@ export default function EvalDashboard() {
           {/* Bias and leakage */}
           <BiasPanel summary={summary} />
 
+          {/* Judge Insights */}
+          <JudgeSummary batchId={selectedBatchId} />
+
           {/* Category breakdown */}
           <div className="card">
             <div className="card-head">By Category</div>
@@ -756,6 +917,9 @@ export default function EvalDashboard() {
 
           {/* Compare */}
           <ComparePanel batches={batches} />
+
+          {/* Improvement Harness */}
+          <ImprovementPanel />
         </>
       )}
 
