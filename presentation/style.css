@@ -1,0 +1,7 @@
+.compact-table table {
+  font-size: 0.6rem;
+  line-height: 1.15;
+}
+.compact-table td, .compact-table th {
+  padding: 1px 4px;
+}
