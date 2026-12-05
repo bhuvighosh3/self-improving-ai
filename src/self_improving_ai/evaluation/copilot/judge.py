@@ -1,4 +1,4 @@
-"""LLM-as-Judge: Claude evaluates copilot runs independently from the Gemini agent."""
+"""LLM-as-Judge: Gemini evaluates copilot runs independently."""
 
 from __future__ import annotations
 
@@ -65,6 +65,13 @@ def _format_facts(case: dict) -> str:
     return "; ".join(f.get("why", str(f)) for f in facts) or "(none)"
 
 
+def _get_genai_client():
+    from google import genai
+    from self_improving_ai.config import settings
+    return genai.Client(vertexai=True, project=settings.google_cloud_project,
+                        location=settings.google_cloud_location)
+
+
 async def judge_case(
     case: dict,
     result: dict,
@@ -72,12 +79,10 @@ async def judge_case(
     client=None,
     model: str | None = None,
 ) -> LLMJudgment:
-    import anthropic
-
     from self_improving_ai.config import settings
 
     model = model or settings.eval_judge_model
-    client = client or anthropic.AsyncAnthropic()
+    client = client or _get_genai_client()
 
     plan = case.get("plan", {})
     stages = result.get("stages", {})
@@ -102,14 +107,13 @@ async def judge_case(
         notes="; ".join(result.get("notes", [])) or "none",
     )
 
-    resp = await client.messages.create(
+    resp = await client.aio.models.generate_content(
         model=model,
-        max_tokens=600,
-        temperature=0,
-        messages=[{"role": "user", "content": prompt}],
+        contents=prompt,
+        config={"temperature": 0, "max_output_tokens": 600},
     )
 
-    text = resp.content[0].text.strip()
+    text = resp.text.strip()
     if text.startswith("```"):
         text = text.split("\n", 1)[1].rsplit("```", 1)[0].strip()
 
@@ -134,9 +138,7 @@ async def judge_batch(
     concurrency: int = 5,
     on_progress=None,
 ) -> dict[str, LLMJudgment]:
-    import anthropic
-
-    client = anthropic.AsyncAnthropic()
+    client = _get_genai_client()
     sem = asyncio.Semaphore(concurrency)
     judgments: dict[str, LLMJudgment] = {}
     completed = 0
