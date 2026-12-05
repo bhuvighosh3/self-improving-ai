@@ -685,39 +685,6 @@ export default function EvalDashboard() {
         last_passed: status.last_passed,
       });
       if (status.status !== "running") {
-        // Check if auto-judge has started
-        const jr = await fetch("/api/evaluation/judge/status");
-        if (jr.ok) {
-          const jp = await jr.json();
-          if (jp.status === "running") {
-            clearInterval(pollRef.current);
-            pollRef.current = null;
-            setRunningAction("judge");
-            setProgress(jp.total > 0 ? { completed: jp.completed, total: jp.total, last_case: jp.last_case } : null);
-            // Start judge polling
-            const judgePoll = setInterval(async () => {
-              try {
-                const pr = await fetch("/api/evaluation/judge/status");
-                if (pr.ok) {
-                  const jps = await pr.json();
-                  if (jps.status === "running") {
-                    setProgress({ completed: jps.completed, total: jps.total, last_case: jps.last_case });
-                  } else {
-                    clearInterval(judgePoll);
-                    setRunningAction(null);
-                    setProgress(null);
-                    const lr = await fetch("/api/evaluation/batches");
-                    if (lr.ok) setBatches(await lr.json());
-                    const dr = await fetch(`/api/evaluation/batches/${batchId}`);
-                    if (dr.ok) setBatchData(await dr.json());
-                  }
-                }
-              } catch { /* ignore */ }
-            }, 3000);
-            setTimeout(() => { clearInterval(judgePoll); setRunningAction(null); setProgress(null); }, 600000);
-            return;
-          }
-        }
         clearInterval(pollRef.current);
         pollRef.current = null;
         setRunningAction(null);
@@ -861,7 +828,7 @@ export default function EvalDashboard() {
             <button onClick={stopBatch} className="eval-stop-btn">Stop</button>
           )}
           <button onClick={runJudge} disabled={!!runningAction || !selectedBatchId}>
-            {runningAction === "judge" ? "Judging..." : "Re-Judge"}
+            {runningAction === "judge" ? "Judging..." : "Run Judge"}
           </button>
         </div>
       </div>

@@ -188,15 +188,12 @@ async def trigger_batch_run(body: BatchRunRequest):
         global _batch_cancel, _judge_progress
         from self_improving_ai.evaluation.copilot.batch import run_batch
         try:
-            result = await run_batch(
+            await run_batch(
                 split=body.split, label=body.label,
                 concurrency=body.concurrency, timeout_s=body.timeout_s,
                 include_slow=body.include_slow,
                 cancel_event=cancel,
             )
-            # Auto-judge after successful batch completion
-            if result and not (cancel and cancel.is_set()):
-                await _auto_judge_batch(result)
         except asyncio.CancelledError:
             log.info("Batch run cancelled by user")
         except Exception:
