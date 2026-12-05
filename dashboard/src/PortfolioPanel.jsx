@@ -111,7 +111,7 @@ export default function PortfolioPanel({clients}) {
     {busy&&<p role="status">{mode==="agent"?"Asking Gemini and checking portfolio tools… This can take up to two minutes.":"Running the selected calculation…"} You can cancel waiting.</p>}
     {notice&&<p role="status">{notice}</p>}
     {run?.learning&&<p role="status">{run.learning.status==='storage_error'?'The learning record could not be saved. The calculation is available below.':run.learning.status==='cleared'?'Client learning records were cleared.':run.learning.status==='connected'?'This operation was sent to the learning module.':'Operation saved. The preference update is pending.'}</p>}
-    {mode === "agent" && <p>Uses the configured Gemini account. Missing configuration is reported explicitly.</p>}
+    {mode === "agent" && <p>Uses the Gemini connection configured for this application.</p>}
     {error && <div className="portfolio-error" role="alert">{error}{(["MISSING_API_KEY","MISSING_MODEL_CONFIGURATION"].includes(run?.result?.error?.code)||run?.result?.source==="gemini")&&<button type="button" className="portfolio-configure-link" onClick={()=>setConnectionsOpen(true)}>Open connection settings</button>}{run?.result?.error?.retryable&&<button type="button" className="portfolio-configure-link" disabled={busy} onClick={submit}>Retry analysis</button>}</div>}
     {run && <div className="portfolio-results" aria-live="polite">
       <p>{run.status==="error"?"Execution stopped":run.mode === "explicit_tool_execution" ? "Calculated directly with portfolio tools" : "Portfolio Agent response"}{run.model?` · ${run.model}`:""}</p>

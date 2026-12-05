@@ -1,4 +1,4 @@
-"""Local-only connection management with non-echoing validation and immediate updates."""
+"""Read-only deployed Gemini status and local connection management."""
 from __future__ import annotations
 
 import asyncio
@@ -17,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from self_improving_ai.agents.portfolio.model_catalog import FREE_TIER_MODEL_IDS, GEMINI_MODELS, MODEL_OPTIONS_VERIFIED_ON
 from self_improving_ai.agents.portfolio.model_connection import test_model_connection
 from self_improving_ai.agents.portfolio.model_errors import model_failure
-from self_improving_ai.agents.portfolio.model_settings import portfolio_api_key
+from self_improving_ai.agents.portfolio.model_settings import VERTEX_PROJECT_MISSING, portfolio_connection
 from self_improving_ai.config import settings
 from self_improving_ai.connection_store import update_connections
 from self_improving_ai.tools.portfolio.market_data_api import probe_market_quote
@@ -54,7 +54,8 @@ def local_request(request: Request):
 
 
 router = APIRouter(prefix="/api/portfolio/connections", tags=["connections"],
-                   route_class=PrivateValidationRoute, dependencies=[Depends(local_request)])
+                   route_class=PrivateValidationRoute)
+LOCAL_ONLY = [Depends(local_request)]
 
 
 class MarketConnection(BaseModel):
@@ -81,12 +82,18 @@ def checked_key(value: SecretStr | None) -> str | None:
 
 
 def status() -> dict:
+    connection = portfolio_connection()
+    options = ([
+        {field: option[field] for field in ("id", "label", "recommended") if field in option}
+        for option in GEMINI_MODELS
+    ] if connection.managed else GEMINI_MODELS)
     return {"market": {"provider": "twelve_data", "provider_name": "Twelve Data",
                        "configured": bool(os.environ.get("TWELVE_DATA_API_KEY", "").strip())},
-            "agent": {"provider": "gemini", "configured": bool(portfolio_api_key()),
-                "model": settings.portfolio_model, "model_options": GEMINI_MODELS,
+            "agent": {"provider": "gemini", "configured": connection.configured,
+                "managed": connection.managed, "model": settings.portfolio_model,
+                "model_options": options,
                 "model_options_verified_on": MODEL_OPTIONS_VERIFIED_ON},
-            "storage": "this_computer", "credentials_returned": False}
+            "local_settings": True, "storage": "this_computer", "credentials_returned": False}
 
 
 def persist(values: dict[str, str]):
@@ -97,11 +104,21 @@ def persist(values: dict[str, str]):
 
 
 @router.get("")
-def get_status():
-    return status()
+def get_status(request: Request):
+    current = status()
+    try:
+        local_request(request)
+    except HTTPException:
+        if not current["agent"]["managed"]:
+            raise
+    else:
+        if not current["agent"]["managed"] or not os.getenv("K_SERVICE"):
+            return current
+    return {"agent": {**current["agent"], "model_options": []},
+            "local_settings": False, "credentials_returned": False}
 
 
-@router.put("/market")
+@router.put("/market", dependencies=LOCAL_ONLY)
 def save_market(request: MarketConnection):
     values = {"SIA_MARKET_DATA_PROVIDER": request.provider}
     key = checked_key(request.api_key)
@@ -113,13 +130,13 @@ def save_market(request: MarketConnection):
     return status()
 
 
-@router.delete("/market")
+@router.delete("/market", dependencies=LOCAL_ONLY)
 def remove_market():
     persist({"TWELVE_DATA_API_KEY": ""})
     return status()
 
 
-@router.post("/market/test")
+@router.post("/market/test", dependencies=LOCAL_ONLY)
 async def test_market(request: MarketConnection | None = None):
     # Explicit user action only: no provider request is made merely by saving.
     key = checked_key(request.api_key) if request else None
@@ -135,44 +152,58 @@ async def test_market(request: MarketConnection | None = None):
             "code": "TIMEOUT", "message": "The market-data test timed out. Try again.", "retryable": True}}
 
 
-@router.put("/agent")
+@router.put("/agent", dependencies=LOCAL_ONLY)
 def save_agent(request: AgentConnection):
+    connection = portfolio_connection()
+    if connection.managed and os.getenv("K_SERVICE"):
+        raise HTTPException(status_code=403, detail="The deployment manages the Gemini connection and model.")
     values = {}
     key = checked_key(request.api_key)
     if key is not None:
+        if connection.managed:
+            raise HTTPException(status_code=403, detail="Managed Gemini uses the application's Google Cloud credentials.")
         values["SIA_PORTFOLIO_API_KEY"] = key
     if request.model is not None:
         model = request.model.strip()
         if model not in FREE_TIER_MODEL_IDS:
-            raise HTTPException(status_code=422, detail="Choose one of the listed models with a free tier.")
+            raise HTTPException(status_code=422, detail="Choose a supported Portfolio model.")
         values["SIA_PORTFOLIO_MODEL"] = model
-    if key is None and not status()["agent"]["configured"]:
+    if not connection.managed and key is None and not connection.configured:
         raise HTTPException(status_code=422, detail="Enter a Gemini API key first.")
-    persist(values)
+    if values:
+        persist(values)
     if "SIA_PORTFOLIO_MODEL" in values:
         settings.portfolio_model = values["SIA_PORTFOLIO_MODEL"]
     return status()
 
 
-@router.delete("/agent")
+@router.delete("/agent", dependencies=LOCAL_ONLY)
 def remove_agent():
+    if portfolio_connection().managed:
+        raise HTTPException(status_code=403, detail="The deployment manages the Gemini connection and model.")
     persist({"SIA_PORTFOLIO_API_KEY": ""})
     return status()
 
 
-@router.post("/agent/test")
+@router.post("/agent/test", dependencies=LOCAL_ONLY)
 async def test_agent_connection(request: AgentConnection | None = None):
     selected_model = (request.model.strip() if request and request.model is not None
                       else settings.portfolio_model)
-    if selected_model not in FREE_TIER_MODEL_IDS:
-        raise HTTPException(status_code=422, detail="Choose one of the listed models with a free tier.")
+    managed = portfolio_connection().managed
+    if managed and os.getenv("K_SERVICE"):
+        raise HTTPException(status_code=403, detail="Run a Portfolio Agent analysis to verify the deployed connection.")
+    if selected_model not in FREE_TIER_MODEL_IDS and not (managed and selected_model == settings.portfolio_model):
+        raise HTTPException(status_code=422, detail="Choose a supported Portfolio model.")
     key = checked_key(request.api_key) if request else None
-    key = key or portfolio_api_key()
-    if not key:
-        return model_failure("MISSING_MODEL_CONFIGURATION", "Enter a Gemini API key before testing.")
+    if managed and key:
+        raise HTTPException(status_code=403, detail="Managed Gemini uses the application's Google Cloud credentials.")
+    connection = portfolio_connection(key)
+    if not connection.configured:
+        message = VERTEX_PROJECT_MISSING if managed else "Enter a Gemini API key before testing."
+        return model_failure("MISSING_MODEL_CONFIGURATION", message)
     try:
         return await asyncio.wait_for(run_in_threadpool(test_model_connection,
-            api_key=key, model=selected_model), timeout=TEST_TIMEOUT_SECONDS)
+            connection=connection, model=selected_model), timeout=TEST_TIMEOUT_SECONDS)
     except TimeoutError:
         return {**model_failure("MODEL_TIMEOUT", "The Gemini connection test timed out. Try again.",
                                retryable=True), "model": selected_model}

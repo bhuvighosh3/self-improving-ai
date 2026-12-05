@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     briefing_news_source: Literal["auto", "fixture", "live"] = "auto"
 
     # Independent A selection; connection settings do not change B/C defaults.
+    portfolio_auth_mode: Literal["auto", "vertex", "developer_api"] = "auto"
     portfolio_model: str = DEFAULT_MODEL
     portfolio_work_timezone: str = "America/New_York"
 

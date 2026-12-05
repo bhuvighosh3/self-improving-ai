@@ -56,6 +56,60 @@ async def test_real_adk_receives_name_id_account_mapping_and_validated_lessons()
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("permission_denied", [False, True])
+async def test_managed_portfolio_runs_through_the_vertex_sdk(monkeypatch, permission_denied):
+    import httpx
+    from google import genai
+    from google.oauth2.credentials import Credentials
+    from self_improving_ai.config import settings
+
+    monkeypatch.setattr(settings, "portfolio_auth_mode", "vertex")
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "synthetic-tool-project")
+    monkeypatch.setenv("GOOGLE_CLOUD_LOCATION", "global")
+    monkeypatch.setenv("SIA_PORTFOLIO_API_KEY", "ignored-local-test-key")
+    requests = []
+    sdk_client = genai.Client
+
+    def respond(request):
+        assert request.url.host == "aiplatform.googleapis.com"
+        assert "/projects/synthetic-tool-project/locations/global/" in request.url.path
+        assert "x-goog-api-key" not in request.headers
+        payload = json.loads(request.content)
+        requests.append(payload)
+        if permission_denied:
+            return httpx.Response(403, json={"error": {"code": 403, "status": "PERMISSION_DENIED",
+                "message": "Permission 'aiplatform.endpoints.predict' denied on synthetic resource."}})
+        if any("functionResponse" in part for content in payload["contents"] for part in content["parts"]):
+            parts = [{"text": "I checked the allocation drift for the selected client."}]
+        else:
+            parts = [{"functionCall": {"name": "calculate_allocation_drift", "args": {"client_id": "CLI-001"}}}]
+        return httpx.Response(200, json={"candidates": [
+            {"finishReason": "STOP", "content": {"role": "model", "parts": parts}},
+        ]})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as transport:
+        def connect(*, http_options, **kwargs):
+            assert kwargs["vertexai"] and "api_key" not in kwargs
+            return sdk_client(credentials=Credentials(token="local-fake-token"), **kwargs,
+                http_options=http_options.model_copy(update={"httpx_async_client": transport}))
+
+        monkeypatch.setattr(genai, "Client", connect)
+        run = await run_portfolio_agent("Show allocation drift.", client_id="CLI-001")
+
+    if permission_denied:
+        assert run["status"] == "error" and len(requests) == 1
+        assert run["result"]["error"]["code"] == "MODEL_ACCESS_DENIED"
+        assert "aiplatform.endpoints.predict" in run["result"]["error"]["message"]
+        assert "synthetic resource" not in run["result"]["error"]["message"]
+        return
+    assert run["status"] == "success", run
+    assert len(requests) == 2
+    result = next(step["result"] for step in run["trace"] if step["kind"] == "result")
+    assert result["client_id"] == "CLI-001"
+    assert result["asset_classes"]["stock"]["target_weight"] == pytest.approx(0.6)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("text",["","<output>","<response> </response>"])
 async def test_empty_response_is_not_reported_as_success(text):
     run = await run_portfolio_agent("Calculate", model=EmptyModel(text=text))

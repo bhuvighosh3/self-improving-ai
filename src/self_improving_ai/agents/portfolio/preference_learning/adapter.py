@@ -14,9 +14,7 @@ class PortfolioParser:
         return PortfolioParser(notes)
 
     def parse_scoped(self, text, scope):
-        from self_improving_ai.agents.portfolio.model_settings import portfolio_api_key
-
-        parser = GeminiParser(settings.portfolio_model, api_key=portfolio_api_key())
+        parser = GeminiParser(settings.portfolio_model)
         return parser.parse_scoped(text, scope, prior_notes=self.prior_notes)
 
 

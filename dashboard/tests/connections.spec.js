@@ -36,7 +36,7 @@ async function mockConnections(page,{agentConfigured=false,marketConfigured=fals
         await route.fulfill({status:500,json:{detail:"Could not save this connection."}});return;
       }
       if(payload.api_key) control.keys[tab]=payload.api_key;
-      control.state[tab].configured=Boolean(control.keys[tab]);
+      if(!control.state[tab].managed) control.state[tab].configured=Boolean(control.keys[tab]);
       if(tab==="agent")control.state.agent.model=payload.model;
     }
     if(method==="DELETE") {control.keys[tab]="";control.state[tab].configured=false;}
@@ -78,6 +78,34 @@ test("market settings save, test and remove without retaining the saved key in t
   expect(control.probes).toHaveLength(1);
   await dialog.getByRole("button",{name:"Done",exact:true}).click();
   await expect(dialog).toHaveCount(0);
+});
+
+test("team deployments show the active Gemini model without a key field or local actions",async({page})=>{
+  await page.route("**/api/portfolio/connections",route=>route.fulfill({json:{
+    local_settings:false,
+    agent:{provider:"gemini",configured:true,managed:true,model:"gemini-3.5-flash-lite",model_options:[]}
+  }}));
+  await page.goto("/");
+  await page.getByRole("button",{name:"Portfolio Analysis",exact:true}).click();
+  await page.getByRole("button",{name:"Connections",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Connections"});
+  await expect(dialog).toContainText("Managed by the shared Google Cloud project");
+  await expect(dialog).toContainText("gemini-3.5-flash-lite");
+  await expect(dialog.getByLabel("Gemini API key",{exact:true})).toHaveCount(0);
+  await expect(dialog.getByRole("button",{name:"Save connection",exact:true})).toHaveCount(0);
+  await expect(dialog.getByRole("button",{name:"Test Gemini",exact:true})).toHaveCount(0);
+});
+
+test("local managed Gemini can save a different model without offering a key field",async({page})=>{
+  const control=await mockConnections(page,{agentConfigured:true});
+  control.state.agent.managed=true;
+  const dialog=await openConnections(page);
+  await dialog.getByRole("tab",{name:"Portfolio Agent",exact:true}).click();
+  await expect(dialog.getByLabel("Gemini API key",{exact:true})).toHaveCount(0);
+  await dialog.getByLabel("Gemini model",{exact:true}).selectOption("gemini-3.8-flash");
+  await dialog.getByRole("button",{name:"Save model",exact:true}).click();
+  await expect(dialog).toContainText("Model saved.");
+  expect(control.saves).toEqual([{tab:"agent",model:"gemini-3.8-flash"}]);
 });
 
 test("Gemini models reuse both an entered key and a saved key on mobile",async({page})=>{
