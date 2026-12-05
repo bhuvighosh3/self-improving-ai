@@ -267,7 +267,7 @@ def gate(incumbent: ArmResult, candidate: ArmResult, dev: list[str], holdout: li
 
 async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 2, cycles: int = 2,
                           concurrency: int = 4, timeout_s: float = 300, promote: bool = False,
-                          learner_start: str = "hand_fixes") -> dict:
+                          learner_start: str = "hand_fixes", on_progress=None) -> dict:
     if learner_start not in ("hand_fixes", "baseline"):
         raise ValueError(f"learner_start must be hand_fixes or baseline, not {learner_start!r}")
     from self_improving_ai.agents.orchestrator.agent import set_context_fixes
@@ -299,12 +299,18 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 2,
             "case_pass": arm.case_pass(dev + holdout)}
         (out_dir / "improvement.json").write_text(json.dumps(log, indent=2, default=str), encoding="utf-8")
 
+    def _progress(event: dict):
+        if on_progress:
+            on_progress({"status": "running", **event})
+
     try:
+        _progress({"phase": "evaluating", "arm": "baseline", "cycle": 0})
         set_context_fixes(False)
         use_memory(OrchestratorMemory())
         baseline = await evaluate_arm("baseline", **args)
         record(baseline)
 
+        _progress({"phase": "evaluating", "arm": "hand_fixes", "cycle": 0})
         set_context_fixes(True)
         hand = await evaluate_arm("hand_fixes", **args)
         record(hand)
@@ -321,12 +327,26 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 2,
         feedback_by_case = _load_feedback_for_improvement()
 
         for cycle in range(1, cycles + 1):
+            _progress({"phase": "learning", "cycle": cycle, "arm": f"learner_cycle_{cycle}"})
             failed = incumbent.failed_traces(dev)
             entry = {"cycle": cycle, "dev_failures": [s["case_id"] for s in failed]}
             if not failed:
                 entry["decision"] = "nothing to learn: all dev cases pass"
                 log["cycles"].append(entry)
                 break
+
+            # Inline-judge the current cycle's failures for richer feedback
+            _progress({"phase": "judging_failures", "cycle": cycle})
+            try:
+                from self_improving_ai.evaluation.copilot.judge import judge_batch
+                judge_results = [{"case_id": s["case_id"], **s} for s in failed]
+                cycle_judgments = await judge_batch(judge_results, by_id)
+                for cid, j in cycle_judgments.items():
+                    feedback_by_case.setdefault(cid, {})["llm_judgment"] = j.to_dict()
+            except Exception:
+                log.warning("Inline judging of cycle failures failed", exc_info=True)
+
+            _progress({"phase": "proposing", "cycle": cycle})
             lessons = propose_lessons(failed, by_id, memory,
                                       feedback_by_case=feedback_by_case)
             blocked: list = []
@@ -336,9 +356,12 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 2,
                 entry["decision"] = "no usable lessons"
                 log["cycles"].append(entry)
                 continue
+            _progress({"phase": "evaluating", "cycle": cycle, "arm": f"learner_cycle_{cycle}",
+                        "lessons_applied": applied})
             use_memory(candidate_mem)
             cand = await evaluate_arm(f"learner_cycle_{cycle}", **args)
             record(cand)
+            _progress({"phase": "gating", "cycle": cycle})
             decision = gate(incumbent, cand, dev, holdout, groups=groups)
             entry["gate"] = decision.to_dict()
             if decision.adopt:
