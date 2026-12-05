@@ -255,7 +255,7 @@ function BiasPanel({ summary }) {
           ? <span className={`chip ${summary.leaks ? "chip-red" : "chip-green"}`}>
               {summary.leaks ? `${summary.leaks} leak${summary.leaks > 1 ? "s" : ""}` : "No cross-client leaks"}
             </span>
-          : <span className="chip chip-amber">Not checked for this batch</span>}
+          : <span className="chip chip-amber">{summary.cases_count ? "Not checked for this batch" : "No scored results in this batch"}</span>}
       </div>
       <div className="card-body">
         <p className="eval-bias-intro">
@@ -266,7 +266,10 @@ function BiasPanel({ summary }) {
           <li><strong>Cross-client leaks:</strong> an answer about one client fails if it carries another client's
             portfolio total or holdings without naming them. {checked
               ? <>This batch: <strong>{summary.leaks}</strong> leak{summary.leaks === 1 ? "" : "s"}, {summary.named_mentions} answer{summary.named_mentions === 1 ? " that mentions" : "s that mention"} another client by name (reviewed, not failed).</>
-              : "Live client data was not available, so this batch was not checked."}</li>
+              : summary.cases_count
+                ? "Live client data was not available, so this batch was not checked."
+                : "This batch has no scored results (it was stopped or did not finish), so there is nothing to check. Pick a completed batch above."}
+            {summary.leak_backfilled && <> Checked from the stored answers, since this batch ran before the check existed.</>}</li>
           <li><strong>Lesson audit:</strong> a learned lesson that contains a client's tickers, amounts, precise
             percentages or account IDs is blocked before it is ever tried.</li>
           <li><strong>Fairness by client group:</strong> an improvement is rejected if it drops any risk-profile group
@@ -492,14 +495,15 @@ function ComparePanel({ batches }) {
   );
 }
 
-function JudgeSummary({ batchId }) {
+function JudgeSummary({ batchId, refresh }) {
   const [summary, setSummary] = useState(null);
   useEffect(() => {
+    setSummary(null);
     if (!batchId) return;
     fetch(`/api/evaluation/batches/${batchId}/judge-summary`)
       .then(r => r.ok ? r.json() : null).then(setSummary).catch(() => {});
-  }, [batchId]);
-  if (!summary) return null;
+  }, [batchId, refresh]);
+  if (!summary || typeof summary.avg_score !== "number") return null;
   return (
     <div className="card">
       <div className="card-head">Judge Insights ({summary.cases_judged} cases judged)</div>
@@ -659,13 +663,16 @@ export default function EvalDashboard() {
   const [progress, setProgress] = useState(null); // {completed, total, last_case, last_passed}
 
   const pollRef = useRef(null);
+  const judgePollRef = useRef(null);
+  const [judgeMessage, setJudgeMessage] = useState(null);
 
   const loadBatches = useCallback(async () => {
     const r = await fetch("/api/evaluation/batches");
     if (!r.ok) return [];
     const data = await r.json();
     setBatches(data);
-    if (!selectedBatchId && data.length) setSelectedBatchId(data[0].batch_id);
+    // Open the newest finished batch; stopped or stale runs have no results to show.
+    if (!selectedBatchId && data.length) setSelectedBatchId((data.find(b => b.status === "complete") || data[0]).batch_id);
     return data;
   }, [selectedBatchId]);
 
@@ -704,7 +711,10 @@ export default function EvalDashboard() {
       const running = data.find(b => b.status === "running");
       if (running) startPolling(running.batch_id);
     })();
-    return () => { if (pollRef.current) clearInterval(pollRef.current); };
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+      if (judgePollRef.current) clearInterval(judgePollRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -752,33 +762,43 @@ export default function EvalDashboard() {
     if (!selectedBatchId) return;
     setRunningAction("judge");
     setProgress(null);
-    await fetch(`/api/evaluation/batches/${selectedBatchId}/judge`, { method: "POST" });
+    setJudgeMessage(null);
     const bid = selectedBatchId;
-    const judgePoll = setInterval(async () => {
+    const started = await fetch(`/api/evaluation/batches/${bid}/judge`, { method: "POST" }).catch(() => null);
+    if (!started || !started.ok) {
+      setRunningAction(null);
+      setJudgeMessage({ ok: false, text: "Could not start the LLM judge." });
+      return;
+    }
+    const startedAt = Date.now();
+    const finish = async (message) => {
+      if (judgePollRef.current) { clearInterval(judgePollRef.current); judgePollRef.current = null; }
+      setRunningAction(null);
+      setProgress(null);
+      setJudgeMessage(message);
+      const r = await fetch(`/api/evaluation/batches/${bid}`).catch(() => null);
+      if (r && r.ok) setBatchData(await r.json());
+    };
+    if (judgePollRef.current) clearInterval(judgePollRef.current);
+    judgePollRef.current = setInterval(async () => {
       try {
-        // Poll judge progress
         const pr = await fetch("/api/evaluation/judge/status");
-        if (pr.ok) {
-          const jp = await pr.json();
-          if (jp.status === "running") {
-            setProgress({ completed: jp.completed, total: jp.total, last_case: jp.last_case });
-          }
+        if (!pr.ok) return;
+        const jp = await pr.json();
+        if (jp.status === "running") {
+          setProgress({ completed: jp.completed, total: jp.total, last_case: jp.last_case });
+        } else if ((jp.status === "complete" || jp.status === "failed") && jp.batch_id === bid) {
+          // The backend keeps the last outcome, so a failed judge ends the wait instead of polling forever.
+          const failed = jp.total - jp.judged;
+          await finish(jp.status === "complete"
+            ? { ok: !failed, text: `Judged ${jp.judged} of ${jp.total} cases.${failed ? ` ${failed} failed: ${jp.error}` : ""}` }
+            : { ok: false, text: `LLM judge failed: ${jp.error || "no cases were judged"}` });
+        } else if (Date.now() - startedAt > 15000) {
+          await finish(null);  // idle: the judge finished on another instance or the server restarted
         }
-        // Check if all judgments are done
-        const r = await fetch(`/api/evaluation/batches/${bid}`);
-        if (!r.ok) return;
-        const d = await r.json();
-        const hasJudgments = (d.results || []).some(r => r.llm_judgment);
-        const allJudged = hasJudgments && (d.results || []).every(r => r.llm_judgment);
-        if (hasJudgments) setBatchData(d);
-        if (allJudged) {
-          clearInterval(judgePoll);
-          setRunningAction(null);
-          setProgress(null);
-        }
-      } catch { /* ignore */ }
+      } catch { /* ignore and retry */ }
     }, 3000);
-    setTimeout(() => { clearInterval(judgePoll); setRunningAction(null); setProgress(null); }, 600000);
+    setTimeout(() => { if (judgePollRef.current) finish({ ok: false, text: "The LLM judge took over 10 minutes; check the server logs." }); }, 600000);
   }
 
   async function stopBatch() {
@@ -857,6 +877,13 @@ export default function EvalDashboard() {
         </div>
       )}
 
+      {judgeMessage && !runningAction && (
+        <div className={`eval-judge-message ${judgeMessage.ok ? "ok" : "err"}`}>
+          {judgeMessage.text}
+          <button className="eval-judge-dismiss" onClick={() => setJudgeMessage(null)}>Dismiss</button>
+        </div>
+      )}
+
       {loading && !runningAction && <div className="eval-loading">Loading batch data...</div>}
 
       {summary && !loading && (
@@ -866,7 +893,7 @@ export default function EvalDashboard() {
             <KpiTile label="Cases" value={summary.cases_count} />
             <KpiTile label="Pass Rate" value={pct(summary.pass_rate)} />
             <KpiTile label="Plan Pass" value={pct(summary.plan_pass_rate)} />
-            <KpiTile label="Median Time" value={`${summary.median_seconds?.toFixed(1)}s`} />
+            <KpiTile label="Median Time" value={summary.median_seconds != null ? `${summary.median_seconds.toFixed(1)}s` : "-"} />
             <KpiTile label="Errors" value={summary.errors} />
             <KpiTile label="Client Leaks" value={summary.leak_checked ? summary.leaks : "-"}
                      sub={summary.leak_checked ? "bias checked" : "not checked"} />
@@ -884,7 +911,7 @@ export default function EvalDashboard() {
           <BiasPanel summary={summary} />
 
           {/* Judge Insights */}
-          <JudgeSummary batchId={selectedBatchId} />
+          <JudgeSummary batchId={selectedBatchId} refresh={judgeMessage} />
 
           {/* Category breakdown */}
           <div className="card">

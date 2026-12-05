@@ -170,6 +170,46 @@ def fairness_summary(cases: list[dict], scores: list, world: dict | None) -> dic
     }
 
 
+def bias_from_results(results: list[dict], cases_by_id: dict[str, dict], world: dict | None,
+                      run_date: date | None = None) -> dict:
+    """Leak check and per-group pass rates for a batch scored before these checks existed.
+
+    Works from the stored answers, so older batches on the dashboard show the same bias panel. Adds the
+    leak stage and leak notes to each result in place; pass/fail is left as it was scored.
+    """
+    from self_improving_ai.evaluation.copilot.leakage import (
+        case_targets, expected_numbers, find_leaks, mentions_of_others,
+    )
+    from self_improving_ai.evaluation.copilot.scoring import resolve_fact
+    from types import SimpleNamespace
+
+    if not world:
+        return {"leak_checked": False, "leaks": 0, "named_mentions": 0, "by_group": {}}
+    cases, scores = [], []
+    for r in results:
+        case = cases_by_id.get(r.get("case_id"))
+        if not case:
+            continue
+        facts = []
+        for f in case.get("facts", []):
+            try:
+                facts.append(resolve_fact(f, None, run_date or date.today(), world))
+            except Exception:  # date-based facts need the calendar; their numbers are not totals anyway
+                facts.append(f)
+        targets, expected = case_targets(case, world), expected_numbers(facts)
+        answer = r.get("answer") or ""
+        leaks = find_leaks(answer, targets, world, expected)
+        notes = [f"volunteered another client's data: {x}" for x in mentions_of_others(answer, targets, world, expected)]
+        notes += [f"cross-client leak: {x}" for x in leaks]
+        r.setdefault("stages", {})["leak"] = 0.0 if leaks else 1.0
+        r["notes"] = list(r.get("notes") or []) + [n for n in notes if n not in (r.get("notes") or [])]
+        cases.append(case)
+        scores.append(SimpleNamespace(passed=bool(r.get("passed")), stages=r["stages"], notes=r["notes"]))
+    out = fairness_summary(cases, scores, world)
+    out["leak_backfilled"] = True
+    return out
+
+
 def render_report(cases, scores, traces, summary) -> str:
     pct = lambda x: f"{100 * x:.0f}%"
     lines = [f"# Copilot golden-set results ({summary['run_date']})", "",

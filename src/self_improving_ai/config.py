@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     agent_model: str = "gemini-3.8-flash"
     agent_model_fallback: str = "gemini-3.5-flash-lite"
     judge_model: str = "gemini-3.8-flash"
-    eval_judge_model: str = "gemini-2.0-flash"
+    eval_judge_model: str = "gemini-3.8-flash"  # 2.0 Flash is no longer served on Vertex
     briefing_discovery: Literal["agent", "backend"] = "agent"
     workspace_store: Literal["local", "firestore"] = "local"
     briefing_news_source: Literal["auto", "fixture", "live"] = "auto"

@@ -137,6 +137,7 @@ async def judge_batch(
     model: str | None = None,
     concurrency: int = 5,
     on_progress=None,
+    errors: list[str] | None = None,
 ) -> dict[str, LLMJudgment]:
     client = _get_genai_client()
     sem = asyncio.Semaphore(concurrency)
@@ -153,8 +154,10 @@ async def judge_batch(
         async with sem:
             try:
                 judgments[case_id] = await judge_case(case, result, client=client, model=model)
-            except Exception:
+            except Exception as exc:
                 log.exception("Judge failed for %s", case_id)
+                if errors is not None:
+                    errors.append(f"{case_id}: {str(exc)[:300]}")
             completed += 1
             if on_progress:
                 on_progress(completed, total, case_id)

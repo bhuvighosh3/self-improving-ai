@@ -103,8 +103,54 @@ async def list_batches():
     return batches
 
 
+_world_cache: dict = {}
+_WORLD_TTL_S = 300
+
+
+def _cached_world() -> dict | None:
+    """Live client data for the bias panel, reloaded at most every five minutes."""
+    import time
+    from self_improving_ai.evaluation.copilot.runner import load_world
+    if _world_cache.get("at", 0) > time.time() - _WORLD_TTL_S:
+        return _world_cache["world"]
+    try:
+        world = load_world()
+    except Exception:
+        log.warning("Live client data unavailable for the bias panel", exc_info=True)
+        world = None
+    _world_cache.update(world=world, at=time.time())
+    return world
+
+
+def _with_bias_checks(data: dict) -> dict:
+    """Batches scored before the leak and fairness checks existed get them computed from stored answers."""
+    summary, results = data.get("summary") or {}, data.get("results") or []
+    if summary.get("leak_checked") or not results:
+        return data
+    from self_improving_ai.evaluation.copilot.runner import bias_from_results
+    try:
+        run_date = datetime.fromisoformat(str(summary.get("created_at", ""))[:19]).date()
+    except ValueError:
+        run_date = None
+    try:
+        bias = bias_from_results(results, {c["id"]: c for c in load_golden()}, _cached_world(), run_date)
+    except Exception:
+        log.warning("Bias backfill failed for %s", summary.get("batch_id"), exc_info=True)
+        return data
+    summary.update(bias)
+    if bias.get("leak_checked") and summary.get("stages") is not None:
+        checked = [r for r in results if "leak" in (r.get("stages") or {})]
+        if checked:
+            summary["stages"]["leak"] = sum(r["stages"]["leak"] for r in checked) / len(checked)
+    return data
+
+
 @router.get("/batches/{batch_id}")
 async def get_batch(batch_id: str):
+    return await asyncio.to_thread(_with_bias_checks, await _get_batch_raw(batch_id))
+
+
+async def _get_batch_raw(batch_id: str):
     store = _get_eval_store()
     data = None
 
@@ -304,7 +350,7 @@ async def run_judge(batch_id: str):
         except FileNotFoundError:
             raise HTTPException(404, f"Batch {batch_id} not found")
 
-    _judge_progress = {"status": "running", "completed": 0, "total": 0, "last_case": ""}
+    _judge_progress = {"status": "running", "batch_id": batch_id, "completed": 0, "total": 0, "last_case": ""}
 
     async def _judge():
         global _judge_progress
@@ -313,11 +359,17 @@ async def run_judge(batch_id: str):
 
         def _on_judge_progress(completed, total, case_id):
             global _judge_progress
-            _judge_progress = {"status": "running", "completed": completed, "total": total, "last_case": case_id}
+            _judge_progress = {"status": "running", "batch_id": batch_id, "completed": completed, "total": total,
+                               "last_case": case_id}
 
+        errors: list[str] = []
+        final = {"status": "failed", "batch_id": batch_id, "judged": 0, "total": 0, "error": ""}
         try:
             cases_by_id = {c["id"]: c for c in load_golden()}
-            judgments = await judge_batch(data["results"], cases_by_id, on_progress=_on_judge_progress)
+            judgments = await judge_batch(data["results"], cases_by_id, on_progress=_on_judge_progress, errors=errors)
+            total = sum(1 for r in data["results"] if r["case_id"] in cases_by_id)
+            final = {"status": "complete" if judgments else "failed", "batch_id": batch_id,
+                     "judged": len(judgments), "total": total, "error": errors[0] if errors else ""}
             out = {cid: j.to_dict() for cid, j in judgments.items()}
             # Save locally
             path = BATCHES_DIR / batch_id / "judgments.json"
@@ -330,10 +382,12 @@ async def run_judge(batch_id: str):
                     s.save_judgments(batch_id, out)
                 except Exception:
                     log.warning("Failed to persist judgments to Firestore", exc_info=True)
-        except Exception:
+        except Exception as exc:
             log.exception("Judge run failed")
+            final["error"] = str(exc)[:300]
         finally:
-            _judge_progress = None
+            # Keep the outcome (not None) so the page can stop polling and say what happened.
+            _judge_progress = final
 
     task = asyncio.create_task(_judge())
     _running_tasks.add(task)
