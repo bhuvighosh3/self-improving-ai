@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {englishText} from './displayLanguage';
 
-const show = score => Number.isFinite(score) ? score.toFixed(1) : '—';
+const show = score => Number.isFinite(score) ? score.toFixed(1) : '-';
 const signed = score => (score>0?'+':'')+show(score);
 const intensity = {mild:'mild',moderate:'explicit',strong:'strong'};
 

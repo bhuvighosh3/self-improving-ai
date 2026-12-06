@@ -152,9 +152,9 @@ export default function ConnectionSettings({onClose,onChanged}) {
     <select aria-label="Gemini model" value={model} onChange={event=>{
       setModel(event.target.value);setNotice("");setError("");setTest(null);
     }}>
-      {!selectedModel&&<option value={model} disabled>{model?`Current: ${model} — choose an option`:"Select a model"}</option>}
+      {!selectedModel&&<option value={model} disabled>{model?`Current: ${model} (choose an option)`:"Select a model"}</option>}
       {modelOptions.map(option=><option key={option.id} value={option.id}>
-        {option.label}{option.recommended?" — Recommended":""}{managedAgent?"":" · Free tier available"}
+        {option.label}{option.recommended?" (Recommended)":""}{managedAgent?"":" · Free tier available"}
       </option>)}
     </select>
   </label>;

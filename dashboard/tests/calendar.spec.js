@@ -18,7 +18,7 @@ for (const width of [1280, 390]) {
     await openCalendar(page);
     const calendar = page.getByRole("region", { name: "Client calendar" });
     await expect(calendar).toBeVisible();
-    await expect(page.locator(".cal-week-label")).toHaveText("Nov 9 – 15, 2026");
+    await expect(page.locator(".cal-week-label")).toHaveText("Nov 9 to 15, 2026");
     await expect(page.locator(".cal-day-heading")).toHaveCount(7);
     await expect(page.locator(".cal-event-entry")).toHaveCount(2);
     const notice = page.getByRole("dialog");
@@ -34,7 +34,7 @@ for (const width of [1280, 390]) {
     await expect(page.locator(".calendar-next-meeting")).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("shared-calendar.png"), fullPage: true });
     await page.getByRole("button", { name: "Next week", exact: true }).click();
-    await expect(page.locator(".cal-week-label")).toHaveText("Nov 16 – 22, 2026");
+    await expect(page.locator(".cal-week-label")).toHaveText("Nov 16 to 22, 2026");
     await page.getByRole("button", { name: "Friday, November 20", exact: true }).click();
     await page.getByRole("button", { name: "View meeting prep for Okafor Family on 2026-11-20", exact: true }).click();
     await expect(page.getByRole("article", { name: "Meeting briefing" })).toContainText("Okafor Family");
@@ -73,7 +73,7 @@ test("calendar editing validates dates and shares new meetings with preparation"
   const event = records.find(event => event.title === "Integration review meeting");
   expect(event).toBeTruthy();
   try {
-    await expect(page.locator(".cal-week-label")).toHaveText("Nov 16 – 22, 2026");
+    await expect(page.locator(".cal-week-label")).toHaveText("Nov 16 to 22, 2026");
     await page.getByRole("button", { name: "Saturday, November 21", exact: true }).click();
     await expect(page.getByRole("button", { name: "Edit event: Integration review meeting, 2026-11-21 at 16:00", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "View meeting prep for Okafor Family on 2026-11-21", exact: true }).click();
@@ -112,23 +112,23 @@ test("weekly navigation preserves every existing meeting and includes cross-mont
     }
   });
   await openCalendar(page);
-  await expect(page.locator(".cal-week-label")).toHaveText("Nov 9 – 15, 2026");
+  await expect(page.locator(".cal-week-label")).toHaveText("Nov 9 to 15, 2026");
   await expect(page.getByRole("button", { name: /Show weekends|Hide weekends|View weekend meetings/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Saturday, November 14", exact: true }).click();
   await expect(page.locator(".cal-day-heading")).toHaveCount(7);
   await expect(page.getByRole("button", { name: "Edit event: Bond Duration Follow-Up: Thompson Trust, 2026-11-14 at 10:00", exact: true })).toBeVisible();
   for (let step = 0; step < 3; step++) await page.getByRole("button", { name: "Next week", exact: true }).click();
-  await expect(page.locator(".cal-week-label")).toHaveText("Nov 30 – Dec 6, 2026");
+  await expect(page.locator(".cal-week-label")).toHaveText("Nov 30 to Dec 6, 2026");
   await expect.poll(() => monthRequests.has("11") && monthRequests.has("12")).toBe(true);
   await expect(page.getByRole("button", { name: "Edit event: Income Review: Patel, 2026-12-05 at 09:30", exact: true })).toBeVisible();
   for (let step = 0; step < 3; step++) await page.getByRole("button", { name: "Next week", exact: true }).click();
   await expect(page.locator(".cal-week-empty")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("empty-week.png"), fullPage: true });
   await page.getByRole("button", { name: "Next week", exact: true }).click();
-  await expect(page.locator(".cal-week-label")).toHaveText("Dec 28, 2026 – Jan 3, 2027");
+  await expect(page.locator(".cal-week-label")).toHaveText("Dec 28, 2026 to Jan 3, 2027");
   await expect.poll(() => monthRequests.has("1")).toBe(true);
   await page.getByRole("button", { name: "Today", exact: true }).click();
-  await expect(page.locator(".cal-week-label")).toHaveText("Nov 9 – 15, 2026");
+  await expect(page.locator(".cal-week-label")).toHaveText("Nov 9 to 15, 2026");
   expect(await allMeetings()).toEqual(before);
   expect(mutations).toBe(0);
 });
@@ -139,7 +139,7 @@ test("a weekend demo day opens its actual meeting on mobile", async ({ page, req
   const preparation = await state(request);
   await page.route("**/api/meeting-preparations", route => route.fulfill({ json:{...preparation,now:"2026-11-14T08:00:00-05:00",preparations:[],enabled:false} }));
   await openCalendar(page);
-  await expect(page.locator(".cal-week-label")).toHaveText("Nov 9 – 15, 2026");
+  await expect(page.locator(".cal-week-label")).toHaveText("Nov 9 to 15, 2026");
   await expect(page.locator(".cal-day-heading")).toHaveCount(7);
   await expect(page.getByRole("button", { name:"Saturday, November 14", exact:true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name:"Edit event: Bond Duration Follow-Up: Thompson Trust, 2026-11-14 at 10:00", exact:true })).toBeVisible();
