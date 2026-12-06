@@ -73,7 +73,7 @@ export default function CalendarPage({ clients, onOpenEvent, onReplay, preferred
 
   const weekEvents = (events || []).filter(event => weekDays.includes(event.date));
   const lastDay = days[days.length - 1];
-  const weekLabel = `${dayLabel(monday, { month: "short", day: "numeric", ...(monday.slice(0, 4) !== lastDay.slice(0, 4) ? { year: "numeric" } : {}) })} – ${dayLabel(lastDay, { day: "numeric", ...(monday.slice(0, 7) !== lastDay.slice(0, 7) ? { month: "short" } : {}) })}, ${lastDay.slice(0, 4)}`;
+  const weekLabel = `${dayLabel(monday, { month: "short", day: "numeric", ...(monday.slice(0, 4) !== lastDay.slice(0, 4) ? { year: "numeric" } : {}) })} to ${dayLabel(lastDay, { day: "numeric", ...(monday.slice(0, 7) !== lastDay.slice(0, 7) ? { month: "short" } : {}) })}, ${lastDay.slice(0, 4)}`;
   const normalized = evt => data?.events.find(event => event.id === evt.id);
   const upcoming = data && clientMeetings(data).find(event => new Date(event.starts_at) > new Date(data.now));
   const nextState = upcoming && preparationState(data, upcoming);

@@ -719,7 +719,7 @@ export default function EvalDashboard() {
 
   useEffect(() => {
     if (!selectedBatchId) return;
-    // Don't reload full data while polling — it doesn't have summary yet
+    // Don't reload full data while polling: it doesn't have summary yet
     if (runningAction === "batch") return;
     setLoading(true);
     fetch(`/api/evaluation/batches/${selectedBatchId}`)
@@ -834,7 +834,7 @@ export default function EvalDashboard() {
             {batches.length === 0 && <option value="">No batches yet</option>}
             {batches.map(b => (
               <option key={b.batch_id} value={b.batch_id}>
-                {b.batch_id} — {pct(b.pass_rate)} pass ({b.cases_count} cases)
+                {b.batch_id}: {pct(b.pass_rate)} pass ({b.cases_count} cases)
               </option>
             ))}
           </select>
@@ -950,7 +950,7 @@ export default function EvalDashboard() {
         </>
       )}
 
-      {/* Scenario Manager — always visible */}
+      {/* Scenario Manager, always visible */}
       <ScenarioManager />
 
       {!summary && !loading && !runningAction && batches.length === 0 && (

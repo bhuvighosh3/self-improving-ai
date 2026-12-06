@@ -12,13 +12,16 @@ import { CalendarSymbol } from "./calendarFormat";
 import { eventJob } from "./calendarWorkflow";
 
 const COLORS = ["#3563e9","#7c3aed","#16a34a","#ca8a04","#dc2626","#db2777","#0284c7","#ea580c"];
-const TICKER_C = {VTSAX:"#3563e9",VTIAX:"#7c3aed",BND:"#16a34a",AAPL:"#dc2626",QQQ:"#ca8a04",ARKK:"#db2777",TSLA:"#0284c7",MUB:"#ea580c",VYM:"#6d28d9",VTIP:"#0d9488"};
+const TICKER_C = {VTSAX:"#3563e9",VTIAX:"#7c3aed",BND:"#16a34a",AAPL:"#dc2626",QQQ:"#ca8a04",ARKK:"#db2777",TSLA:"#0284c7",MUB:"#ea580c",VYM:"#6d28d9",VTIP:"#0d9488",
+  VTI:"#1d4ed8",VXUS:"#9333ea",VGT:"#be123c",VGIT:"#15803d",VNQ:"#b45309",MSFT:"#0891b2",VGSTX:"#4f46e5",VMFXX:"#64748b"};
+const EXTRA_C = ["#2563eb","#c026d3","#059669","#d97706","#e11d48","#0e7490","#7c2d12","#4338ca"];
+function tickerColor(t){if(TICKER_C[t])return TICKER_C[t];let h=0;for(const ch of t)h=(h*31+ch.charCodeAt(0))>>>0;return EXTRA_C[h%EXTRA_C.length]}
 const RISK_CHIP = {conservative:"chip-green",moderate:"chip-accent",aggressive:"chip-red"};
 const INTENT_CHIP = {portfolio_projection:"chip-accent",meeting_briefing:"chip-violet",tax_estimation:"chip-amber",risk_analysis:"chip-green",income_planning:"chip-accent",compliance_check:"chip-red",general:"chip-teal"};
 const SECTOR_CHIP = {macro:"chip-accent",tech:"chip-violet",fixed_income:"chip-green",real_estate:"chip-amber",international:"chip-accent",tax:"chip-amber",equities:"chip-green",regulatory:"chip-red",auto:"chip-violet",lifestyle:"chip-red",entertainment:"chip-red",health:"chip-green"};
 const AGENT_DOT = {request_orchestrator:"#3563e9",portfolio_estimation_agent:"#16a34a",meeting_briefing_agent:"#7c3aed"};
 
-function fmt$(n){return n>=1e6?`$${(n/1e6).toFixed(1)}M`:n>=1e3?`$${(n/1e3).toFixed(0)}K`:`$${n}`}
+function fmt$(n){const v=Number(n)||0,a=Math.abs(v),s=v<0?"-":"";return a>=1e6?`${s}$${(a/1e6).toFixed(1)}M`:a>=1e3?`${s}$${(a/1e3).toFixed(0)}K`:`${s}$${Math.round(a)}`}
 function pct(v,t){return t?((v/t)*100).toFixed(1):0}
 
 function Ic({d,s=16}){return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{__html:d}}/>}
@@ -35,6 +38,8 @@ const ic={
   send:'<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
   calendar:'<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
   mail:'<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>',
+  doc:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
+  network:'<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><line x1="12" y1="7.5" x2="5" y2="16.5"/><line x1="12" y1="7.5" x2="19" y2="16.5"/>',
 };
 
 const PAGE_TITLE={calendar:"Calendar",email:"Inbox",portfolio:"Portfolio Analysis",copilot:"Copilot",meeting:"Meeting Prep",dashboard:"Overview",clients:"Clients",requests:"Requests",news:"News",agents:"Agents",eval:"Evaluation"};
@@ -50,7 +55,7 @@ function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief}){
     "Get me ready for my 2pm with the Garcias",
     "How much tax if we sold all AAPL for the Garcias?",
     "Sustainable monthly withdrawal for Priya Patel?",
-    "Meeting briefing for Wei Chen — ARKK tax-loss harvesting",
+    "Meeting briefing for Wei Chen: ARKK tax-loss harvesting",
     "Is the Garcia portfolio properly diversified?",
     "Quick summary of the Thompson Trust",
   ];
@@ -82,7 +87,7 @@ function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief}){
             <div className="co-empty">
               <div className="co-empty-icon"><Ic d={ic.copilot} s={24}/></div>
               <h3>How can I help?</h3>
-              <p>Ask about any client — portfolio projections, meeting prep, tax analysis, risk reviews. I'll route your request through the right agents.</p>
+              <p>Ask about any client: portfolio projections, meeting prep, tax analysis or risk reviews. I'll route your request through the right agents.</p>
               <div className="co-chips">
                 {hints.map((h,i)=><button key={i} className="co-chip" disabled={busy} onClick={()=>send(h)}>{h}</button>)}
               </div>
@@ -163,10 +168,10 @@ function Dashboard({stats,clients,requests,news}){
         <div className="card-head"><span>Portfolio Allocation</span></div>
         <div className="card-body">
           <div className="alloc-bar">
-            {sorted.map(([t,v])=><div key={t} className="alloc-seg" style={{flex:v/tot,background:TICKER_C[t]||"#666"}}>{v/tot>0.06?t:""}</div>)}
+            {sorted.map(([t,v])=><div key={t} className="alloc-seg" style={{flex:v/tot,background:tickerColor(t)}}>{v/tot>0.06?t:""}</div>)}
           </div>
           <div className="alloc-legend">
-            {sorted.map(([t,v])=><div key={t} className="alloc-legend-item"><div className="alloc-swatch" style={{background:TICKER_C[t]||"#666"}}/>{t} {pct(v,tot)}%</div>)}
+            {sorted.map(([t,v])=><div key={t} className="alloc-legend-item"><div className="alloc-swatch" style={{background:tickerColor(t)}}/>{t} {pct(v,tot)}%</div>)}
           </div>
         </div>
       </div>
@@ -267,8 +272,8 @@ function ClientDetail({client,onBack,onPrepare}){
       <div className="card">
         <div className="card-head"><span>Allocation</span><span style={{fontSize:12,color:"var(--text-3)"}}>{fmt$(tot)}</span></div>
         <div className="card-body">
-          <div className="alloc-bar">{sorted.map(([t,v])=><div key={t} className="alloc-seg" style={{flex:v/tot,background:TICKER_C[t]||"#666"}}>{v/tot>0.08?t:""}</div>)}</div>
-          <div className="alloc-legend">{sorted.map(([t,v])=><div key={t} className="alloc-legend-item"><div className="alloc-swatch" style={{background:TICKER_C[t]||"#666"}}/>{t} {fmt$(v)} ({pct(v,tot)}%)</div>)}</div>
+          <div className="alloc-bar">{sorted.map(([t,v])=><div key={t} className="alloc-seg" style={{flex:v/tot,background:tickerColor(t)}}>{v/tot>0.08?t:""}</div>)}</div>
+          <div className="alloc-legend">{sorted.map(([t,v])=><div key={t} className="alloc-legend-item"><div className="alloc-swatch" style={{background:tickerColor(t)}}/>{t} {fmt$(v)} ({pct(v,tot)}%)</div>)}</div>
         </div>
       </div>
 
@@ -281,7 +286,7 @@ function ClientDetail({client,onBack,onPrepare}){
                 <div className="acct-header"><span>{acct.account_id}</span><span className="chip chip-accent">{acct.type?.replace(/_/g," ")}</span></div>
                 <table><thead><tr><th>Ticker</th><th>Shares</th><th>Value</th><th>Basis</th><th>P/L</th></tr></thead>
                 <tbody>{acct.holdings?.map(h=>{const gl=h.market_value-h.cost_basis;return(
-                  <tr key={h.ticker}><td style={{fontWeight:600}}>{h.ticker}</td><td>{h.shares}</td><td>{fmt$(h.market_value)}</td><td className="mono">{fmt$(h.cost_basis)}</td><td className={gl>=0?"gain":"loss"}>{gl>=0?"+":""}{fmt$(gl)}</td></tr>
+                  <tr key={h.ticker}><td style={{fontWeight:600}}>{h.ticker}</td><td>{h.shares}</td><td>{fmt$(h.market_value)}</td><td className="mono">{fmt$(h.cost_basis)}</td><td className={gl>=0?"gain":"loss"}>{gl>0?"+":""}{fmt$(gl)}</td></tr>
                 )})}</tbody></table>
               </div>
             ))}
@@ -419,9 +424,13 @@ export default function App(){
     const controller=new AbortController();
     const load=()=>fetch("/api/meeting-preparations",{signal:controller.signal}).then(r=>r.ok?r.json():null)
       .then(state=>{if(state&&!controller.signal.aborted){setCalendarEvents(state.events);setReadyPreparations(state.events.filter(event=>new Date(event.starts_at)>new Date(state.now)).map(event=>eventJob(state,event)).filter(job=>job?.status==="ready").sort((a,b)=>new Date(state.events.find(event=>event.id===a.event_id).starts_at)-new Date(state.events.find(event=>event.id===b.event_id).starts_at)));}}).catch(()=>{});
-    load(); const timer=setInterval(load,1500);
-    return()=>{controller.abort();clearInterval(timer);};
-  },[]);
+    // Check often on pages that show prep state, rarely elsewhere, never while the tab is hidden.
+    const fast=page==="calendar"||page==="meeting";
+    const tick=()=>{if(!document.hidden)load();};
+    load(); const timer=setInterval(tick,fast?1500:15000);
+    document.addEventListener("visibilitychange",tick);
+    return()=>{controller.abort();clearInterval(timer);document.removeEventListener("visibilitychange",tick);};
+  },[page]);
 
   function acknowledgePreparations(briefId=null){
     setSeenPreparations(current=>{
@@ -464,9 +473,11 @@ export default function App(){
     {id:"dashboard",ic:ic.dash,label:"Overview"},
     {id:"clients",ic:ic.people,label:"Clients"},
     {id:"requests",ic:ic.inbox,label:"Requests"},
+    {id:"news",ic:ic.news,label:"News"},
     {id:"copilot",ic:ic.copilot,label:"Copilot"},
-    {id:"meeting",ic:ic.inbox,label:"Meeting Prep"},
+    {id:"meeting",ic:ic.doc,label:"Meeting Prep"},
     {id:"portfolio",ic:ic.wrench,label:"Portfolio Analysis"},
+    {id:"agents",ic:ic.network,label:"Agents"},
     {id:"eval",ic:ic.bot,label:"Evaluation"},
   ];
 
@@ -481,9 +492,9 @@ export default function App(){
           <div className="nav-group-label">Personal</div>
           {menu.slice(0,2).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
           <div className="nav-group-label">Data</div>
-          {menu.slice(2,5).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
+          {menu.slice(2,6).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
           <div className="nav-group-label">Advisor</div>
-          {menu.slice(5).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
+          {menu.slice(6).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
         </nav>
         <div className="sidebar-bottom">
           <div className={`pulse-dot ${health?.status==="ok"?"":"off"}`}/>

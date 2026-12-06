@@ -8,7 +8,7 @@ const criteria = {declared_attitude:'The advisor explicitly described the client
   stock_target_inquiry:'The advisor’s stated target matches the trial',no_direction:'No risk direction was stated'};
 const strengths = {explicit:'Explicit statement',medium:'Moderate signal',weak:'Weak signal',strong:'Strong signal'};
 const exploratory = new Set(['exploration_differs_from_declaration','opposing_equal_evidence']);
-const support = value => Number.isFinite(value) ? (100*value).toFixed(1)+'%' : '—';
+const support = value => Number.isFinite(value) ? (100*value).toFixed(1)+'%' : '-';
 
 export function scopeName(scope) {
   if (!scope) return 'Household';
@@ -51,7 +51,7 @@ export function RiskScore({scores, title, sourceNumbers, onOpenEvent}) {
             <p>{[strengths[row.strength], criteria[row.criterion] ||
               (row.legacy_text?'Older text classification':'Compared with stock exposure at the time')].filter(Boolean).join(' · ')}</p>
             {row.interpretation && <p>Interpretation: “{englishText(row.interpretation)}”</p>}
-            <p>Weights (conservative / balanced / higher risk): {row.multipliers?.map(v=>Number.isFinite(v) ? Number(v.toFixed(4)) : '—').join(' / ')}
+            <p>Weights (conservative / balanced / higher risk): {row.multipliers?.map(v=>Number.isFinite(v) ? Number(v.toFixed(4)) : '-').join(' / ')}
               {Number.isFinite(row.running_score) && <> · Score through this item: {row.running_score.toFixed(1)}</>}
             </p>
             {Number.isFinite(row.score_without_this_factor) && <p>Without this weight, the score would be {row.score_without_this_factor.toFixed(1)}, holding the other evidence fixed.</p>}

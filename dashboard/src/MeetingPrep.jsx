@@ -213,7 +213,7 @@ export default function MeetingPrep({ incomingBrief, calendarEvent, onBackToCale
               <p>{englishText(brief.contact)} · {brief.meeting_date} at {brief.meeting_time} · New York</p>
               <div className="meeting-objective">{englishText(brief.focus)}</div>
               <div className="meeting-sheet-meta">Data through {brief.data_as_of}{brief.previous_meeting && ` · Previous meeting ${brief.previous_meeting}`}</div>
-              <div className="meeting-print-status">{reviewedAt ? "Reviewed" : "DRAFT — NOT REVIEWED"} · Revision {revision}{edited ? " · Advisor edited" : ""}</div>
+              <div className="meeting-print-status">{reviewedAt ? "Reviewed" : "DRAFT, NOT REVIEWED"} · Revision {revision}{edited ? " · Advisor edited" : ""}</div>
             </header>
 
             <div className="meeting-sections">
