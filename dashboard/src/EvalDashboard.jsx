@@ -334,7 +334,7 @@ function CaseRow({ result, onFeedback }) {
   return (
     <>
       <tr className={`eval-case-row ${result.passed ? "" : "failed"}`} onClick={() => setExpanded(!expanded)}>
-        <td className="eval-case-id">{result.case_id}</td>
+        <td className="eval-case-id"><span className="eval-chevron" style={{display:"inline-block",transition:"transform .15s",transform:expanded?"rotate(90deg)":"rotate(0)",marginRight:4}}>&#9656;</span>{result.case_id}</td>
         <td>{result.category}</td>
         <td className="eval-question">{result.question}</td>
         <td className="eval-tools">{(result.expected_tools || []).join(", ") || "-"}</td>
@@ -368,8 +368,9 @@ function CaseRow({ result, onFeedback }) {
               {/* LLM Judgment */}
               {j && (
                 <div className="eval-detail-section">
-                  <h4>LLM Judge ({j.model})</h4>
+                  <h4>LLM Judge <span style={{fontWeight:400,fontSize:12,color:"var(--text-3)"}}>({j.model}{j.judged_at ? ` · ${j.judged_at}` : ""})</span></h4>
                   <div className="eval-judge-meta">
+                    <span>Score: <strong className={j.score >= 0.8 ? "c-green" : j.score >= 0.5 ? "c-amber" : "c-red"}>{j.score.toFixed(2)}</strong></span>
                     <span>Reasoning: <strong>{j.reasoning_quality}</strong></span>
                     <span>Tools: <strong>{j.tool_selection}</strong></span>
                     <span>Completeness: <strong>{j.completeness}</strong></span>
@@ -407,7 +408,7 @@ function CaseRow({ result, onFeedback }) {
               {result.answer && (
                 <div className="eval-detail-section">
                   <h4>Agent Response</h4>
-                  <div className="eval-answer">{result.answer.slice(0, 500)}{result.answer.length > 500 ? "..." : ""}</div>
+                  <div className="eval-answer" style={{maxHeight:300,overflowY:"auto",whiteSpace:"pre-wrap"}}>{result.answer}</div>
                 </div>
               )}
             </div>

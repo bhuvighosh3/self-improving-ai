@@ -25,7 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 from google.adk import Runner
-from google.adk.sessions import InMemorySessionService
+from google.adk.sessions import InMemorySessionService, VertexAiSessionService
 from google.genai import types
 from google.genai.errors import APIError
 
@@ -94,6 +94,9 @@ app.include_router(email_router)
 from self_improving_ai.dashboard.learning import router as learning_router
 app.include_router(learning_router)
 
+from self_improving_ai.dashboard.sessions import router as sessions_router
+app.include_router(sessions_router)
+
 from self_improving_ai.dashboard.evaluation import router as evaluation_router
 app.include_router(evaluation_router)
 
@@ -108,13 +111,19 @@ app.add_middleware(
 
 _DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 
-_session_service = InMemorySessionService()
+if settings.google_cloud_project:
+    _session_service = VertexAiSessionService(
+        project=settings.google_cloud_project,
+        location=settings.google_cloud_location,
+    )
+else:
+    _session_service = InMemorySessionService()
+
 _runner = Runner(
     app_name=orchestrator.name,
     agent=orchestrator,
     session_service=_session_service,
 )
-_sessions: dict[str, str] = {}
 
 _fallback_runner = None
 
@@ -153,24 +162,24 @@ def _get_fallback_runner():
     return _fallback_runner
 
 
-async def _get_or_create_session(user_id: str) -> str:
-    if user_id not in _sessions:
-        session = await _session_service.create_session(
-            app_name=orchestrator.name,
-            user_id=user_id,
-            state={
-                "intent_corrections": "",
-                "tool_notes": "",
-                "plan_templates": "",
-                "advisor_corrections": "",
-                "context_preferences": "",
-                "relevant_lessons": "",
-                "skill_procedures": "",
-                "tool_preferences": "",
-            },
-        )
-        _sessions[user_id] = session.id
-    return _sessions[user_id]
+async def _get_or_create_session(user_id: str, session_id: str | None = None) -> tuple[str, bool]:
+    """Return (session_id, is_new). If session_id is given, validate it; otherwise create one."""
+    from self_improving_ai.dashboard.sessions import _INITIAL_STATE
+    if session_id:
+        try:
+            existing = await _session_service.get_session(
+                app_name=orchestrator.name, user_id=user_id, session_id=session_id,
+            )
+            if existing:
+                return session_id, False
+        except Exception:
+            log.warning("Session %s not found, creating new", session_id)
+    session = await _session_service.create_session(
+        app_name=orchestrator.name,
+        user_id=user_id,
+        state=dict(_INITIAL_STATE),
+    )
+    return session.id, True
 
 
 def _load(relpath: str):
@@ -184,6 +193,7 @@ class ChatRequest(BaseModel):
     message: str
     client_id: str | None = None
     meeting: MeetingBriefRequest | None = None
+    session_id: str | None = None
 
 
 def _generation_error(exc: BaseException, status: int, detail: str) -> HTTPException:
@@ -486,7 +496,12 @@ async def chat(req: ChatRequest):
         }
 
     user_id = "advisor-001"
-    session_id = await _get_or_create_session(user_id)
+    session_id, is_new = await _get_or_create_session(user_id, req.session_id)
+
+    if is_new and not req.session_id:
+        from self_improving_ai.session_store import create_session_meta
+        title = req.message[:60].strip() or "New conversation"
+        await run_in_threadpool(create_session_meta, user_id, session_id, title)
 
     message = req.message
     if req.client_id:
@@ -505,8 +520,6 @@ async def chat(req: ChatRequest):
             response_parts = result["response_parts"]
         except Exception as exc:
             code = model_error_code(exc)
-            # B already owns its retries and fallback; do not regenerate it by
-            # restarting the parent after a delegated failure.
             if code in {"service_busy", "timeout"} and not isinstance(exc, BriefingPreparationError):
                 log.warning("Primary model unavailable or timed out, trying fallback model")
                 try:
@@ -538,6 +551,37 @@ async def chat(req: ChatRequest):
         if not prepared:
             error_code = "output_language_mismatch"
 
+    # Persist UI messages into ADK session state for reload
+    try:
+        adk_session = await _session_service.get_session(
+            app_name=orchestrator.name, user_id=user_id, session_id=session_id,
+        )
+        if adk_session:
+            ui_msgs = json.loads(adk_session.state.get("ui_messages", "[]"))
+            ui_msgs.append({"role": "user", "text": req.message})
+            ai_msg = {"role": "ai", "text": response_text, "intent": "meeting_briefing" if prepared else "gemini",
+                       "agents_used": agents_used, "steps": steps, "mode": "live"}
+            if prepared:
+                ai_msg["brief_id"] = prepared.get("id")
+            ui_msgs.append(ai_msg)
+            # Keep only last 200 messages to bound state size
+            ui_msgs = ui_msgs[-200:]
+            adk_session.state["ui_messages"] = json.dumps(ui_msgs)
+    except Exception:
+        log.warning("Failed to persist ui_messages", exc_info=True)
+
+    # Update Firestore session metadata
+    try:
+        from self_improving_ai.session_store import update_session_meta, get_session_meta
+        meta = await run_in_threadpool(get_session_meta, user_id, session_id)
+        if meta:
+            updates = {"last_message_preview": response_text[:100], "message_count": meta.get("message_count", 0) + 1}
+            if meta.get("message_count", 0) == 0:
+                updates["title"] = req.message[:60].strip()
+            await run_in_threadpool(update_session_meta, user_id, session_id, **updates)
+    except Exception:
+        log.warning("Failed to update session metadata", exc_info=True)
+
     return {
         "response": response_text,
         "intent": "meeting_briefing" if prepared else "gemini",
@@ -545,6 +589,7 @@ async def chat(req: ChatRequest):
         "client_id": req.client_id,
         "steps": steps,
         "mode": "live",
+        "session_id": session_id,
         **({"brief": prepared} if prepared else {}),
         **({"error_code": error_code} if error_code else {}),
     }

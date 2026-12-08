@@ -45,11 +45,54 @@ const ic={
 const PAGE_TITLE={calendar:"Calendar",email:"Inbox",portfolio:"Portfolio Analysis",copilot:"Copilot",meeting:"Meeting Prep",dashboard:"Overview",clients:"Clients",requests:"Requests",news:"News",eval:"Evaluation"};
 
 /* ════ Copilot ════ */
-function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief}){
+function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief,sessions,setSessions,activeSessionId,setActiveSessionId}){
   const [input,setInput]=useState("");
   const [cid,setCid]=useState("");
+  const [renamingId,setRenamingId]=useState(null);
+  const [renameText,setRenameText]=useState("");
+  const [sessionsLoading,setSessionsLoading]=useState(false);
   const conversationEnd=useRef(null);
   useEffect(()=>{conversationEnd.current?.scrollIntoView({behavior:"smooth",block:"end"})},[msgs,busy]);
+
+  useEffect(()=>{
+    setSessionsLoading(true);
+    fetch("/api/sessions").then(r=>r.json()).then(d=>{setSessions(d);setSessionsLoading(false);}).catch(()=>setSessionsLoading(false));
+  },[]);
+
+  async function loadSession(sid){
+    if(sid===activeSessionId)return;
+    setActiveSessionId(sid);
+    try{
+      const r=await fetch(`/api/sessions/${sid}`);
+      const d=await r.json();
+      setMsgs((d.messages||[]).map(m=>({...m,time:m.time||""})));
+    }catch{setMsgs([]);}
+  }
+
+  async function newChat(){
+    try{
+      const r=await fetch("/api/sessions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({})});
+      const d=await r.json();
+      setActiveSessionId(d.session_id);
+      setMsgs([]);
+      setSessions(p=>[d,...p]);
+    }catch{}
+  }
+
+  async function deleteSession(sid,e){
+    e.stopPropagation();
+    if(!confirm("Delete this conversation?"))return;
+    await fetch(`/api/sessions/${sid}`,{method:"DELETE"});
+    setSessions(p=>p.filter(s=>s.session_id!==sid));
+    if(activeSessionId===sid){setActiveSessionId(null);setMsgs([]);}
+  }
+
+  async function renameSession(sid){
+    if(!renameText.trim())return;
+    await fetch(`/api/sessions/${sid}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:renameText})});
+    setSessions(p=>p.map(s=>s.session_id===sid?{...s,title:renameText}:s));
+    setRenamingId(null);
+  }
 
   const hints=[
     "Get me ready for my 2pm with the Garcias",
@@ -67,9 +110,15 @@ function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief}){
     setMsgs(p=>[...p,{role:"user",text:t,time:ts()}]);
     setBusy(true);
     try{
-      const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:t,client_id:clientOverride||cid||null,meeting})});
+      const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:t,client_id:clientOverride||cid||null,meeting,session_id:activeSessionId})});
       const d=await r.json();
       if(!r.ok)throw new Error(typeof d.detail==="string"?d.detail:"Check the meeting details and try again.");
+      if(d.session_id&&d.session_id!==activeSessionId){
+        setActiveSessionId(d.session_id);
+        fetch("/api/sessions").then(r=>r.json()).then(setSessions).catch(()=>{});
+      }else{
+        setSessions(p=>p.map(s=>s.session_id===d.session_id?{...s,title:s.message_count===0?t.slice(0,60):s.title,last_message_preview:(d.response||"").slice(0,100),message_count:(s.message_count||0)+1}:s));
+      }
       setMsgs(p=>[...p.map((m,index)=>index===sourceIndex&&(d.brief||d.meeting_details)?{...m,meetingCompleted:true}:m),{role:"ai",text:d.response,intent:d.intent,agents:d.agents_used,steps:d.steps,client_id:d.client_id,mode:d.mode,brief:d.brief,meetingDetails:d.meeting_details,meetingResolution:d.meeting_resolution,meetingChoices:d.meeting_choices,time:ts()}]);
     }catch(error){
       setMsgs(p=>[...p,{role:"err",text:error.message==="Failed to fetch"?"Could not reach the server. Please try again.":error.message,time:ts()}]);
@@ -80,67 +129,91 @@ function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief}){
   function onKey(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}}
 
   return(
-    <div className="copilot">
-      <div className="copilot-scroll" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
-        <div className="copilot-inner">
-          {msgs.length===0&&(
-            <div className="co-empty">
-              <div className="co-empty-icon"><Ic d={ic.copilot} s={24}/></div>
-              <h3>How can I help?</h3>
-              <p>Ask about any client: portfolio projections, meeting prep, tax analysis or risk reviews. I'll route your request through the right agents.</p>
-              <div className="co-chips">
-                {hints.map((h,i)=><button key={i} className="co-chip" disabled={busy} onClick={()=>send(h)}>{h}</button>)}
+    <div className="copilot copilot-with-sidebar">
+      <div className="co-sidebar">
+        <button className="co-new-chat" onClick={newChat}><Ic d={ic.copilot} s={14}/> New Chat</button>
+        <div className="co-session-list">
+          {sessionsLoading&&<div className="co-session-loading">Loading...</div>}
+          {sessions.map(s=>(
+            <div key={s.session_id} className={`co-session-item ${activeSessionId===s.session_id?"active":""}`} onClick={()=>loadSession(s.session_id)}>
+              {renamingId===s.session_id?(
+                <input className="co-rename-input" value={renameText} onChange={e=>setRenameText(e.target.value)} onBlur={()=>renameSession(s.session_id)} onKeyDown={e=>{if(e.key==="Enter")renameSession(s.session_id);if(e.key==="Escape")setRenamingId(null);}} autoFocus onClick={e=>e.stopPropagation()}/>
+              ):(
+                <>
+                  <div className="co-session-title">{s.title||"New conversation"}</div>
+                  <div className="co-session-preview">{s.last_message_preview||""}</div>
+                </>
+              )}
+              <div className="co-session-actions">
+                <button title="Rename" onClick={e=>{e.stopPropagation();setRenamingId(s.session_id);setRenameText(s.title||"");}}>✎</button>
+                <button title="Delete" onClick={e=>deleteSession(s.session_id,e)}>✕</button>
               </div>
             </div>
-          )}
-
-          {msgs.map((m,i)=>(
-            <div key={i} className={`msg msg-${m.role}`}>
-              {m.role==="user"&&<div className="bubble bubble-user"><div className="bubble-text">{englishText(m.text)}</div><div className="bubble-time">{m.time}</div></div>}
-              {m.role==="ai"&&(
-                <div className="bubble bubble-ai">
-                  {m.steps?.length>0&&(
-                    <div className="trace">
-                      {m.steps.map((s,j)=>(
-                        <div key={j} className="trace-step">
-                          <div className="trace-dot" style={{background:AGENT_DOT[s.agent]||"#666"}}/>
-                          <div>
-                            <span className="trace-agent">{humanAgent(s.agent)}</span>{" "}
-                            <span className="trace-detail">{s.detail}</span>
-                            {s.tools_called?.length>0&&<div className="trace-tools">{s.tools_called.map(t=><span key={t} className="chip chip-accent">{t}</span>)}</div>}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <div className="bubble-text" dangerouslySetInnerHTML={{__html:renderMarkdown(englishText(m.text, "The model did not return an English answer. Please try again."))}}/>
-                  {m.meetingDetails&&!m.meetingCompleted&&<CopilotMeetingForm details={m.meetingDetails} clients={clients} busy={busy} resolution={m.meetingResolution} choices={m.meetingChoices} onLookup={clientId=>send("Prepare my next client meeting",null,i,clientId)} onGenerate={details=>send(`Prepare the meeting brief for ${clients.find(client=>client.client_id===details.client_id)?.profile.name||details.client_id} on ${details.meeting_date} at ${details.meeting_time}. Focus: ${details.focus}`,details,i)}/>}
-                  {m.meetingCompleted&&<p className="co-meeting-confirmed">Meeting request updated.</p>}
-                  {m.brief&&<button className="meeting-btn primary co-open-brief" onClick={()=>onOpenBrief(m.brief)}>Open Meeting Brief</button>}
-                  <div className="bubble-foot">
-                    {m.intent&&<span className={`chip ${INTENT_CHIP[m.intent]||"chip-accent"}`}>{m.intent.replace(/_/g," ")}</span>}
-                    <span className="bubble-time" style={{marginTop:0}}>{m.time}</span>
-                  </div>
-                </div>
-              )}
-              {m.role==="err"&&<div className="bubble bubble-err">{englishText(m.text)}</div>}
-            </div>
           ))}
-
-          {busy&&<div className="msg msg-ai"><div className="bubble bubble-ai"><div className="dots"><div className="dot"/><div className="dot"/><div className="dot"/></div></div></div>}
-          <div ref={conversationEnd}/>
         </div>
       </div>
+      <div className="co-main">
+        <div className="copilot-scroll" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
+          <div className="copilot-inner">
+            {msgs.length===0&&(
+              <div className="co-empty">
+                <div className="co-empty-icon"><Ic d={ic.copilot} s={24}/></div>
+                <h3>How can I help?</h3>
+                <p>Ask about any client: portfolio projections, meeting prep, tax analysis or risk reviews. I'll route your request through the right agents.</p>
+                <div className="co-chips">
+                  {hints.map((h,i)=><button key={i} className="co-chip" disabled={busy} onClick={()=>send(h)}>{h}</button>)}
+                </div>
+              </div>
+            )}
 
-      <div className="co-input-area">
-        <div className="co-input-inner">
-          <select className="co-select" value={cid} onChange={e=>setCid(e.target.value)}>
-            <option value="">Auto-detect client</option>
-            {(clients||[]).map(c=><option key={c.client_id} value={c.client_id}>{c.profile?.name}</option>)}
-          </select>
-          <div className="co-row">
-            <textarea className="co-textarea" value={input} onChange={e=>setInput(e.target.value)} onKeyDown={onKey} placeholder="Ask about a client..." rows={1} disabled={busy}/>
-            <button className="co-send" onClick={()=>send()} disabled={!input.trim()||busy}><Ic d={ic.send} s={16}/></button>
+            {msgs.map((m,i)=>(
+              <div key={i} className={`msg msg-${m.role}`}>
+                {m.role==="user"&&<div className="bubble bubble-user"><div className="bubble-text">{englishText(m.text)}</div><div className="bubble-time">{m.time}</div></div>}
+                {m.role==="ai"&&(
+                  <div className="bubble bubble-ai">
+                    {m.steps?.length>0&&(
+                      <div className="trace">
+                        {m.steps.map((s,j)=>(
+                          <div key={j} className="trace-step">
+                            <div className="trace-dot" style={{background:AGENT_DOT[s.agent]||"#666"}}/>
+                            <div>
+                              <span className="trace-agent">{humanAgent(s.agent)}</span>{" "}
+                              <span className="trace-detail">{s.detail}</span>
+                              {s.tools_called?.length>0&&<div className="trace-tools">{s.tools_called.map(t=><span key={t} className="chip chip-accent">{t}</span>)}</div>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="bubble-text" dangerouslySetInnerHTML={{__html:renderMarkdown(englishText(m.text, "The model did not return an English answer. Please try again."))}}/>
+                    {m.meetingDetails&&!m.meetingCompleted&&<CopilotMeetingForm details={m.meetingDetails} clients={clients} busy={busy} resolution={m.meetingResolution} choices={m.meetingChoices} onLookup={clientId=>send("Prepare my next client meeting",null,i,clientId)} onGenerate={details=>send(`Prepare the meeting brief for ${clients.find(client=>client.client_id===details.client_id)?.profile.name||details.client_id} on ${details.meeting_date} at ${details.meeting_time}. Focus: ${details.focus}`,details,i)}/>}
+                    {m.meetingCompleted&&<p className="co-meeting-confirmed">Meeting request updated.</p>}
+                    {m.brief&&<button className="meeting-btn primary co-open-brief" onClick={()=>onOpenBrief(m.brief)}>Open Meeting Brief</button>}
+                    <div className="bubble-foot">
+                      {m.intent&&<span className={`chip ${INTENT_CHIP[m.intent]||"chip-accent"}`}>{m.intent.replace(/_/g," ")}</span>}
+                      <span className="bubble-time" style={{marginTop:0}}>{m.time}</span>
+                    </div>
+                  </div>
+                )}
+                {m.role==="err"&&<div className="bubble bubble-err">{englishText(m.text)}</div>}
+              </div>
+            ))}
+
+            {busy&&<div className="msg msg-ai"><div className="bubble bubble-ai"><div className="dots"><div className="dot"/><div className="dot"/><div className="dot"/></div></div></div>}
+            <div ref={conversationEnd}/>
+          </div>
+        </div>
+
+        <div className="co-input-area">
+          <div className="co-input-inner">
+            <select className="co-select" value={cid} onChange={e=>setCid(e.target.value)}>
+              <option value="">Auto-detect client</option>
+              {(clients||[]).map(c=><option key={c.client_id} value={c.client_id}>{c.profile?.name}</option>)}
+            </select>
+            <div className="co-row">
+              <textarea className="co-textarea" value={input} onChange={e=>setInput(e.target.value)} onKeyDown={onKey} placeholder="Ask about a client..." rows={1} disabled={busy}/>
+              <button className="co-send" onClick={()=>send()} disabled={!input.trim()||busy}><Ic d={ic.send} s={16}/></button>
+            </div>
           </div>
         </div>
       </div>
@@ -410,6 +483,8 @@ export default function App(){
   const [incomingBrief,setIncomingBrief]=useState(null);
   const [chatMessages,setChatMessages]=useState([]);
   const [chatBusy,setChatBusy]=useState(false);
+  const [chatSessions,setChatSessions]=useState([]);
+  const [activeSessionId,setActiveSessionId]=useState(null);
   const [calendarMeeting,setCalendarMeeting]=useState(null);
   const autoNoticeShown=useRef(false);
   const [calendarEvents,setCalendarEvents]=useState([]);
@@ -510,7 +585,7 @@ export default function App(){
           </div>
         </div>
         <div className={page==="copilot"?"page-flush":"page"}>
-          {page==="copilot"&&<Copilot clients={clients} msgs={chatMessages} setMsgs={setChatMessages} busy={chatBusy} setBusy={setChatBusy} onOpenBrief={openMeetingBrief}/>}
+          {page==="copilot"&&<Copilot clients={clients} msgs={chatMessages} setMsgs={setChatMessages} busy={chatBusy} setBusy={setChatBusy} onOpenBrief={openMeetingBrief} sessions={chatSessions} setSessions={setChatSessions} activeSessionId={activeSessionId} setActiveSessionId={setActiveSessionId}/>}
           {page==="meeting"&&<MeetingPrepWorkspace key={incomingBrief?.id||meetingClient?.client_id||calendarMeeting?.id||"meeting-hub"} clients={clients} initialEvent={calendarMeeting} incomingBrief={incomingBrief} selectedClient={meetingClient} onBackToCalendar={event=>{if(event)setCalendarMeeting(event);setPage("calendar")}} onOpened={markPreparationSeen}/>}
           {page==="calendar"&&<CalendarPage clients={clients} onEditing={()=>{autoNoticeShown.current=true;}} onOpenEvent={openCalendarMeeting} onReplay={setActivePreparation} preferredDate={calendarMeeting?.starts_at} onOpenPreparations={()=>nav("meeting")}/>}
           {page==="email"&&<EmailPage clients={clients}/> }
