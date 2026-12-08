@@ -78,19 +78,12 @@ async def get_session(session_id: str, user_id: str = DEFAULT_USER):
     meta = await run_in_threadpool(get_session_meta, user_id, session_id)
     if not meta:
         raise HTTPException(404, "Session not found")
-    svc = _get_session_service()
-    app_name = _get_app_name()
-    try:
-        adk_session = await svc.get_session(app_name=app_name, user_id=user_id, session_id=session_id)
-    except Exception:
-        log.warning("Could not load ADK session %s", session_id, exc_info=True)
-        adk_session = None
-
     import json
     ui_messages = []
-    if adk_session and adk_session.state.get("ui_messages"):
+    raw = meta.pop("ui_messages", "[]")
+    if raw:
         try:
-            ui_messages = json.loads(adk_session.state["ui_messages"])
+            ui_messages = json.loads(raw) if isinstance(raw, str) else raw
         except (json.JSONDecodeError, TypeError):
             pass
     return {**meta, "messages": ui_messages}
@@ -109,11 +102,10 @@ async def rename_session(session_id: str, req: RenameSessionRequest):
 @router.delete("/{session_id}")
 async def delete_session(session_id: str):
     user_id = DEFAULT_USER
-    svc = _get_session_service()
-    app_name = _get_app_name()
     try:
-        await svc.delete_session(app_name=app_name, user_id=user_id, session_id=session_id)
+        svc = _get_session_service()
+        await svc.delete_session(app_name=_get_app_name(), user_id=user_id, session_id=session_id)
     except Exception:
-        log.warning("Could not delete ADK session %s", session_id, exc_info=True)
+        pass
     await run_in_threadpool(delete_session_meta, user_id, session_id)
     return {"ok": True}

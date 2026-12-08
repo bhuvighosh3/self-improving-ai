@@ -25,7 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 from google.adk import Runner
-from google.adk.sessions import InMemorySessionService, VertexAiSessionService
+from google.adk.sessions import InMemorySessionService
 from google.genai import types
 from google.genai.errors import APIError
 
@@ -111,13 +111,7 @@ app.add_middleware(
 
 _DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 
-if settings.google_cloud_project:
-    _session_service = VertexAiSessionService(
-        project=settings.google_cloud_project,
-        location=settings.google_cloud_location,
-    )
-else:
-    _session_service = InMemorySessionService()
+_session_service = InMemorySessionService()
 
 _runner = Runner(
     app_name=orchestrator.name,
@@ -163,7 +157,7 @@ def _get_fallback_runner():
 
 
 async def _get_or_create_session(user_id: str, session_id: str | None = None) -> tuple[str, bool]:
-    """Return (session_id, is_new). If session_id is given, validate it; otherwise create one."""
+    """Return (session_id, is_new). If session_id is given, reuse or recreate it; otherwise create new."""
     from self_improving_ai.dashboard.sessions import _INITIAL_STATE
     if session_id:
         try:
@@ -173,7 +167,13 @@ async def _get_or_create_session(user_id: str, session_id: str | None = None) ->
             if existing:
                 return session_id, False
         except Exception:
-            log.warning("Session %s not found, creating new", session_id)
+            pass
+        # ADK session lost (server restart) but Firestore metadata exists — recreate it
+        await _session_service.create_session(
+            app_name=orchestrator.name, user_id=user_id, session_id=session_id,
+            state=dict(_INITIAL_STATE),
+        )
+        return session_id, False
     session = await _session_service.create_session(
         app_name=orchestrator.name,
         user_id=user_id,
@@ -551,31 +551,25 @@ async def chat(req: ChatRequest):
         if not prepared:
             error_code = "output_language_mismatch"
 
-    # Persist UI messages into ADK session state for reload
-    try:
-        adk_session = await _session_service.get_session(
-            app_name=orchestrator.name, user_id=user_id, session_id=session_id,
-        )
-        if adk_session:
-            ui_msgs = json.loads(adk_session.state.get("ui_messages", "[]"))
-            ui_msgs.append({"role": "user", "text": req.message})
-            ai_msg = {"role": "ai", "text": response_text, "intent": "meeting_briefing" if prepared else "gemini",
-                       "agents_used": agents_used, "steps": steps, "mode": "live"}
-            if prepared:
-                ai_msg["brief_id"] = prepared.get("id")
-            ui_msgs.append(ai_msg)
-            # Keep only last 200 messages to bound state size
-            ui_msgs = ui_msgs[-200:]
-            adk_session.state["ui_messages"] = json.dumps(ui_msgs)
-    except Exception:
-        log.warning("Failed to persist ui_messages", exc_info=True)
-
-    # Update Firestore session metadata
+    # Persist UI messages and metadata to Firestore
     try:
         from self_improving_ai.session_store import update_session_meta, get_session_meta
         meta = await run_in_threadpool(get_session_meta, user_id, session_id)
         if meta:
-            updates = {"last_message_preview": response_text[:100], "message_count": meta.get("message_count", 0) + 1}
+            ui_msgs = json.loads(meta.get("ui_messages", "[]")) if isinstance(meta.get("ui_messages"), str) else (meta.get("ui_messages") or [])
+            ui_msgs.append({"role": "user", "text": req.message, "time": datetime.now(ZoneInfo("America/New_York")).strftime("%I:%M %p")})
+            ai_msg = {"role": "ai", "text": response_text, "intent": "meeting_briefing" if prepared else "gemini",
+                       "agents_used": agents_used, "steps": steps, "mode": "live",
+                       "time": datetime.now(ZoneInfo("America/New_York")).strftime("%I:%M %p")}
+            if prepared:
+                ai_msg["brief_id"] = prepared.get("id")
+            ui_msgs.append(ai_msg)
+            ui_msgs = ui_msgs[-200:]
+            updates = {
+                "last_message_preview": response_text[:100],
+                "message_count": meta.get("message_count", 0) + 1,
+                "ui_messages": json.dumps(ui_msgs),
+            }
             if meta.get("message_count", 0) == 0:
                 updates["title"] = req.message[:60].strip()
             await run_in_threadpool(update_session_meta, user_id, session_id, **updates)

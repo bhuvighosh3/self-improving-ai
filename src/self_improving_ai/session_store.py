@@ -29,6 +29,7 @@ def create_session_meta(user_id: str, session_id: str, title: str = "New convers
         "updated_at": now,
         "last_message_preview": "",
         "message_count": 0,
+        "ui_messages": "[]",
     }
     _doc_ref(user_id, session_id).set(doc)
     return doc
