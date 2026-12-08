@@ -42,7 +42,7 @@ const ic={
   network:'<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><line x1="12" y1="7.5" x2="5" y2="16.5"/><line x1="12" y1="7.5" x2="19" y2="16.5"/>',
 };
 
-const PAGE_TITLE={calendar:"Calendar",email:"Inbox",portfolio:"Portfolio Analysis",copilot:"Copilot",meeting:"Meeting Prep",dashboard:"Overview",clients:"Clients",requests:"Requests",news:"News",agents:"Agents",eval:"Evaluation"};
+const PAGE_TITLE={calendar:"Calendar",email:"Inbox",portfolio:"Portfolio Analysis",copilot:"Copilot",meeting:"Meeting Prep",dashboard:"Overview",clients:"Clients",requests:"Requests",news:"News",eval:"Evaluation"};
 
 /* ════ Copilot ════ */
 function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief}){
@@ -477,7 +477,6 @@ export default function App(){
     {id:"copilot",ic:ic.copilot,label:"Copilot"},
     {id:"meeting",ic:ic.doc,label:"Meeting Prep"},
     {id:"portfolio",ic:ic.wrench,label:"Portfolio Analysis"},
-    {id:"agents",ic:ic.network,label:"Agents"},
     {id:"eval",ic:ic.bot,label:"Evaluation"},
   ];
 
@@ -520,7 +519,6 @@ export default function App(){
           {page==="clients"&&selClient&&<ClientDetail client={selClient} onBack={()=>setSelClient(null)} onPrepare={prepareMeeting}/>}
           {page==="requests"&&<Requests requests={requests}/>}
           {page==="news"&&<News news={news}/>}
-          {page==="agents"&&<Agents stats={stats}/>}
           {page==="portfolio"&&<PortfolioPanel clients={clients}/>}
           {page==="eval"&&<EvalDashboard/>}
         </div>
