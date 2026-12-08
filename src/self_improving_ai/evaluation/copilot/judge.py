@@ -107,11 +107,20 @@ async def judge_case(
         notes="; ".join(result.get("notes", [])) or "none",
     )
 
-    resp = await client.aio.models.generate_content(
-        model=model,
-        contents=prompt,
-        config={"temperature": 0, "max_output_tokens": 600},
-    )
+    for attempt in range(1, 4):
+        try:
+            resp = await client.aio.models.generate_content(
+                model=model,
+                contents=prompt,
+                config={"temperature": 0, "max_output_tokens": 600},
+            )
+            break
+        except Exception as exc:
+            if "429" in str(exc) or "RESOURCE_EXHAUSTED" in str(exc):
+                if attempt < 3:
+                    await asyncio.sleep(2 ** attempt)
+                    continue
+            raise
 
     text = resp.text.strip()
     if text.startswith("```"):
@@ -135,7 +144,7 @@ async def judge_batch(
     cases_by_id: dict[str, dict],
     *,
     model: str | None = None,
-    concurrency: int = 5,
+    concurrency: int = 3,
     on_progress=None,
     errors: list[str] | None = None,
 ) -> dict[str, LLMJudgment]:
