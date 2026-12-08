@@ -18,7 +18,6 @@ const EXTRA_C = ["#2563eb","#c026d3","#059669","#d97706","#e11d48","#0e7490","#7
 function tickerColor(t){if(TICKER_C[t])return TICKER_C[t];let h=0;for(const ch of t)h=(h*31+ch.charCodeAt(0))>>>0;return EXTRA_C[h%EXTRA_C.length]}
 const RISK_CHIP = {conservative:"chip-green",moderate:"chip-accent",aggressive:"chip-red"};
 const INTENT_CHIP = {portfolio_projection:"chip-accent",meeting_briefing:"chip-violet",tax_estimation:"chip-amber",risk_analysis:"chip-green",income_planning:"chip-accent",compliance_check:"chip-red",general:"chip-teal"};
-const SECTOR_CHIP = {macro:"chip-accent",tech:"chip-violet",fixed_income:"chip-green",real_estate:"chip-amber",international:"chip-accent",tax:"chip-amber",equities:"chip-green",regulatory:"chip-red",auto:"chip-violet",lifestyle:"chip-red",entertainment:"chip-red",health:"chip-green"};
 const AGENT_DOT = {request_orchestrator:"#3563e9",portfolio_estimation_agent:"#16a34a",meeting_briefing_agent:"#7c3aed"};
 
 function fmt$(n){const v=Number(n)||0,a=Math.abs(v),s=v<0?"-":"";return a>=1e6?`${s}$${(a/1e6).toFixed(1)}M`:a>=1e3?`${s}$${(a/1e3).toFixed(0)}K`:`${s}$${Math.round(a)}`}
@@ -42,7 +41,7 @@ const ic={
   network:'<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><line x1="12" y1="7.5" x2="5" y2="16.5"/><line x1="12" y1="7.5" x2="19" y2="16.5"/>',
 };
 
-const PAGE_TITLE={calendar:"Calendar",email:"Inbox",portfolio:"Portfolio Analysis",copilot:"Copilot",meeting:"Meeting Prep",dashboard:"Overview",clients:"Clients",requests:"Requests",news:"News",eval:"Evaluation"};
+const PAGE_TITLE={calendar:"Calendar",email:"Inbox",portfolio:"Portfolio Analysis",copilot:"Copilot",meeting:"Meeting Prep",dashboard:"Overview",clients:"Clients",requests:"Requests",eval:"Evaluation"};
 
 /* ════ Copilot ════ */
 function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief,sessions,setSessions,activeSessionId,setActiveSessionId}){
@@ -222,7 +221,7 @@ function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief,sessions,setSess
 }
 
 /* ════ Dashboard ════ */
-function Dashboard({stats,clients,requests,news}){
+function Dashboard({stats,clients,requests}){
   const allH={};
   (clients||[]).forEach(c=>c.accounts?.forEach(a=>a.holdings?.forEach(h=>{allH[h.ticker]=(allH[h.ticker]||0)+h.market_value})));
   const tot=Object.values(allH).reduce((s,v)=>s+v,0)||1;
@@ -272,17 +271,6 @@ function Dashboard({stats,clients,requests,news}){
           <tbody>{(requests||[]).slice(0,5).map(r=>(
             <tr key={r.id}><td className="mono">{r.id}</td><td style={{maxWidth:260,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{r.request_text}</td><td><span className={`chip ${INTENT_CHIP[r.intent]||"chip-accent"}`}>{r.intent?.replace(/_/g," ")}</span></td></tr>
           ))}</tbody></table>
-        </div>
-      </div>
-      <div className="card">
-        <div className="card-head"><span>Latest News</span></div>
-        <div className="card-body">
-          {(news||[]).filter(n=>!["lifestyle","entertainment","health"].includes(n.sector)).slice(0,4).map(n=>(
-            <div key={n.id} style={{marginBottom:10,paddingBottom:10,borderBottom:"1px solid var(--border-subtle)"}}>
-              <div style={{fontSize:13,fontWeight:600}}>{n.headline}</div>
-              <div style={{display:"flex",gap:6,marginTop:3}}><span style={{fontSize:11,color:"var(--text-4)"}}>{n.date}</span><span className={`chip ${SECTOR_CHIP[n.sector]||"chip-accent"}`}>{n.sector}</span></div>
-            </div>
-          ))}
         </div>
       </div>
     </div>
@@ -404,23 +392,6 @@ function Requests({requests}){
   );
 }
 
-/* ════ News ════ */
-function News({news}){
-  return(
-    <div className="news-list">
-      {(news||[]).map(n=>(
-        <div key={n.id} className="news-row">
-          <div className="news-date">{n.date}</div>
-          <div className="news-main">
-            <div className="news-hl">{n.headline}</div>
-            <div className="news-txt">{n.text}</div>
-            <div className="news-foot"><span className={`chip ${SECTOR_CHIP[n.sector]||"chip-accent"}`}>{n.sector}</span></div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /* ════ Agents ════ */
 function Agents({stats}){
@@ -477,7 +448,6 @@ export default function App(){
   const [stats,setStats]=useState(null);
   const [clients,setClients]=useState([]);
   const [requests,setRequests]=useState([]);
-  const [news,setNews]=useState([]);
   const [selClient,setSelClient]=useState(null);
   const [meetingClient,setMeetingClient]=useState(null);
   const [incomingBrief,setIncomingBrief]=useState(null);
@@ -534,7 +504,6 @@ export default function App(){
     f("/api/stats",setStats);
     f("/api/clients",setClients);
     f("/api/requests",setRequests);
-    f("/api/news",setNews);
   },[]);
 
   const nav=(p)=>{setPage(p);setSelClient(null);setMeetingClient(null);setIncomingBrief(null);if(p!=="calendar")setCalendarMeeting(null)};
@@ -548,7 +517,6 @@ export default function App(){
     {id:"dashboard",ic:ic.dash,label:"Overview"},
     {id:"clients",ic:ic.people,label:"Clients"},
     {id:"requests",ic:ic.inbox,label:"Requests"},
-    {id:"news",ic:ic.news,label:"News"},
     {id:"copilot",ic:ic.copilot,label:"Copilot"},
     {id:"meeting",ic:ic.doc,label:"Meeting Prep"},
     {id:"portfolio",ic:ic.wrench,label:"Portfolio Analysis"},
@@ -566,9 +534,9 @@ export default function App(){
           <div className="nav-group-label">Personal</div>
           {menu.slice(0,2).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
           <div className="nav-group-label">Data</div>
-          {menu.slice(2,6).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
+          {menu.slice(2,5).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
           <div className="nav-group-label">Advisor</div>
-          {menu.slice(6).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
+          {menu.slice(5).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
         </nav>
         <div className="sidebar-bottom">
           <div className={`pulse-dot ${health?.status==="ok"?"":"off"}`}/>
@@ -589,11 +557,10 @@ export default function App(){
           {page==="meeting"&&<MeetingPrepWorkspace key={incomingBrief?.id||meetingClient?.client_id||calendarMeeting?.id||"meeting-hub"} clients={clients} initialEvent={calendarMeeting} incomingBrief={incomingBrief} selectedClient={meetingClient} onBackToCalendar={event=>{if(event)setCalendarMeeting(event);setPage("calendar")}} onOpened={markPreparationSeen}/>}
           {page==="calendar"&&<CalendarPage clients={clients} onEditing={()=>{autoNoticeShown.current=true;}} onOpenEvent={openCalendarMeeting} onReplay={setActivePreparation} preferredDate={calendarMeeting?.starts_at} onOpenPreparations={()=>nav("meeting")}/>}
           {page==="email"&&<EmailPage clients={clients}/> }
-          {page==="dashboard"&&<Dashboard stats={stats} clients={clients} requests={requests} news={news}/>}
+          {page==="dashboard"&&<Dashboard stats={stats} clients={clients} requests={requests}/>}
           {page==="clients"&&!selClient&&<Clients clients={clients} onSelect={setSelClient}/>}
           {page==="clients"&&selClient&&<ClientDetail client={selClient} onBack={()=>setSelClient(null)} onPrepare={prepareMeeting}/>}
           {page==="requests"&&<Requests requests={requests}/>}
-          {page==="news"&&<News news={news}/>}
           {page==="portfolio"&&<PortfolioPanel clients={clients}/>}
           {page==="eval"&&<EvalDashboard/>}
         </div>
