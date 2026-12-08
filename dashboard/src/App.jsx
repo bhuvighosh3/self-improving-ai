@@ -41,7 +41,7 @@ const ic={
   network:'<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><line x1="12" y1="7.5" x2="5" y2="16.5"/><line x1="12" y1="7.5" x2="19" y2="16.5"/>',
 };
 
-const PAGE_TITLE={calendar:"Calendar",email:"Inbox",portfolio:"Portfolio Analysis",copilot:"Copilot",meeting:"Meeting Prep",dashboard:"Overview",clients:"Clients",requests:"Requests",eval:"Evaluation"};
+const PAGE_TITLE={calendar:"Calendar",email:"Inbox",portfolio:"Portfolio Analysis",copilot:"Penny",meeting:"Meeting Prep",dashboard:"Overview",clients:"Clients",requests:"Requests",eval:"Evaluation"};
 
 /* ════ Copilot ════ */
 function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief,sessions,setSessions,activeSessionId,setActiveSessionId}){
@@ -157,7 +157,7 @@ function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief,sessions,setSess
             {msgs.length===0&&(
               <div className="co-empty">
                 <div className="co-empty-icon"><Ic d={ic.copilot} s={24}/></div>
-                <h3>How can I help?</h3>
+                <h3>Penny — Your Wealth Management Copilot</h3>
                 <p>Ask about any client: portfolio projections, meeting prep, tax analysis or risk reviews. I'll route your request through the right agents.</p>
                 <div className="co-chips">
                   {hints.map((h,i)=><button key={i} className="co-chip" disabled={busy} onClick={()=>send(h)}>{h}</button>)}
@@ -517,7 +517,7 @@ export default function App(){
     {id:"dashboard",ic:ic.dash,label:"Overview"},
     {id:"clients",ic:ic.people,label:"Clients"},
     {id:"requests",ic:ic.inbox,label:"Requests"},
-    {id:"copilot",ic:ic.copilot,label:"Copilot"},
+    {id:"copilot",ic:ic.copilot,label:"Penny"},
     {id:"meeting",ic:ic.doc,label:"Meeting Prep"},
     {id:"portfolio",ic:ic.wrench,label:"Portfolio Analysis"},
     {id:"eval",ic:ic.bot,label:"Evaluation"},
