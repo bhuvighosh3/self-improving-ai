@@ -303,7 +303,7 @@ have rich failure modes: wrong tools, wrong order, missing data, rounding errors
 
 <div style="font-size:0.65rem;font-weight:700;color:#5b2a86;border-bottom:2px solid #5b2a86;padding-bottom:2px">Self-improvement strategies</div>
 
-<div class="compact-table" style="margin-top:6px">
+<div style="margin-top:6px">
 
 | Strategy | What it stores | When it triggers |
 |----------|---------------|-----------------|
@@ -382,7 +382,7 @@ the orchestrator's context window on multi-step queries.
 
 <div style="font-size:0.65rem;font-weight:700;color:#0f2b46;border-bottom:2px solid #0f2b46;padding-bottom:2px">Self-improvement strategies</div>
 
-<div class="compact-table" style="margin-top:6px">
+<div style="margin-top:6px">
 
 | Strategy | What it stores | When it triggers |
 |----------|---------------|-----------------|
@@ -582,7 +582,7 @@ the failed traces, the current memory, and all judge + human feedback from Fires
 
 <div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Case structure (from golden_copilot.json)</div>
 
-<div class="compact-table" style="margin-top:6px">
+<div style="margin-top:6px">
 
 | Split | IDs | Count | Purpose |
 |-------|-----|------:|---------|
