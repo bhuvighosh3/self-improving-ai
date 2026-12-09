@@ -15,6 +15,7 @@
   "type": "commonjs",
   "dependencies": {
     "@slidev/cli": "^53.2.1",
+    "@slidev/theme-default": "^0.25.0",
     "@slidev/theme-seriph": "^0.25.0"
   },
   "devDependencies": {
