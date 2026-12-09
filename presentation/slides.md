@@ -434,9 +434,6 @@ The ReAct loop ensures multi-step queries are answered completely.
 
 | Agent | Strategy | What It Stores |
 |-------|----------|----------------|
-| <span style="color:#0f2b46">**C**</span> | Intent memory | Misread requests + corrections |
-| <span style="color:#0f2b46">**C**</span> | Tool-description notes | Outcome-based tool rewrites |
-| <span style="color:#0f2b46">**C**</span> | Plan templates | Successful multi-step plans |
 | <span style="color:#0d6e6e">**A**</span> | Reflective lessons | Failure-driven short lessons |
 | <span style="color:#0d6e6e">**A**</span> | Skill library | Multi-step reusable procedures |
 | <span style="color:#0d6e6e">**A**</span> | Tool preferences | Success/cost stats per tool |
@@ -445,6 +442,9 @@ The ReAct loop ensures multi-step queries are answered completely.
 | <span style="color:#5b2a86">**B**</span> | Writing lessons | Repaired draft procedures |
 | <span style="color:#5b2a86">**B**</span> | Advisor corrections | Feedback-driven personalization |
 | <span style="color:#5b2a86">**B**</span> | Retrospective learning | Follow-up prioritization |
+| <span style="color:#0f2b46">**C**</span> | Intent memory | Misread requests + corrections |
+| <span style="color:#0f2b46">**C**</span> | Tool-description notes | Outcome-based tool rewrites |
+| <span style="color:#0f2b46">**C**</span> | Plan templates | Successful multi-step plans |
 
 </div>
 
