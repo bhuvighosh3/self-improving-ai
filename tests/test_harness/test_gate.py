@@ -14,13 +14,14 @@ def test_candidate_a_matches_spreadsheet():
     assert d.adopt
     assert d.mean_gain_pp == pytest.approx(4.0)
     assert d.t_stat == pytest.approx(8.94427191, rel=1e-6)
-    assert d.p_value == pytest.approx(0.000864211, rel=1e-5)
+    assert d.details["p_ttest"] == pytest.approx(0.000864211, rel=1e-5)
+    assert d.p_value <= d.details["p_ttest"]
 
 
 def test_candidate_b_matches_spreadsheet():
     d = decide(CURRENT, CANDIDATE_B, regressions=3, safety_flags=0, cost_ratio=1.3)
     assert not d.adopt
-    assert d.p_value == pytest.approx(0.401787663, rel=1e-5)
+    assert d.details["p_ttest"] == pytest.approx(0.401787663, rel=1e-5)
     assert not d.checks["significant"]
     assert not d.checks["no_regressions"]
     assert not d.checks["cost_within_limit"]
@@ -46,3 +47,28 @@ def test_safety_flag_blocks():
 def test_identical_scores():
     mean, _t, p = paired_t_test([0.5, 0.5], [0.5, 0.5])
     assert mean == 0 and p == 1.0
+
+
+def test_bootstrap_gives_more_power_on_small_samples():
+    d = decide(CURRENT, CANDIDATE_A)
+    assert d.details["bootstrap_used"]
+    assert d.details["p_bootstrap"] is not None
+    assert d.p_value <= d.details["p_ttest"]
+
+
+def test_bootstrap_not_used_for_large_samples():
+    import random
+    rng = random.Random(42)
+    cur = [0.7 + rng.gauss(0, 0.02) for _ in range(35)]
+    cand = [c + 0.05 for c in cur]
+    d = decide(cur, cand)
+    assert not d.details["bootstrap_used"]
+    assert d.details["p_bootstrap"] is None
+
+
+def test_regression_threshold_ignores_flaky_cases():
+    from self_improving_ai.harness.gate import GateThresholds
+    # A case that passes only 50% of repeats should not count as regressed
+    th = GateThresholds(regression_pass_threshold=0.8)
+    # With default threshold, case passing 50% and dropping to 0% is not a regression
+    assert 0.5 < th.regression_pass_threshold

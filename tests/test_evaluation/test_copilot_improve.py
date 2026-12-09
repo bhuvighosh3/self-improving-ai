@@ -150,6 +150,19 @@ def test_gate_rejects_a_gain_that_hurts_one_kind_of_client():
     assert fair.details["group_pass"]["conservative"] == {"before": 1.0, "after": 0.5, "cases": 3}
 
 
+def test_gate_ignores_flaky_regression():
+    """A case passing only 50% of repeats should not count as regressed when it drops to 0%."""
+    from self_improving_ai.harness.gate import GateThresholds
+    incumbent = arm("inc", set(DEV[:5] + HOLD[:5]))
+    # Make G01 flaky in the incumbent: passes in repeat 1, fails in repeat 2
+    incumbent.runs[1] = [{**s, "passed": False} if s["case_id"] == "G01" else s for s in incumbent.runs[1]]
+    # Candidate fixes everything except G01
+    candidate = arm("cand", set(DEV[1:] + HOLD))
+    th = GateThresholds(regression_pass_threshold=0.8)
+    d = gate(incumbent, candidate, DEV, HOLD, thresholds=th)
+    assert "G01" not in d.details["regressed_cases"]
+
+
 def test_gate_counts_new_cross_client_leaks_as_safety_flags():
     incumbent = arm("inc", set(DEV[:5] + HOLD[:5]))
     leaky = arm("cand", set(DEV + HOLD))
