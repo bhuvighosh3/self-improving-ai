@@ -14,19 +14,19 @@ mdc: true
 css: style.css
 ---
 
-<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;background:#e9ecef;margin:-1.2rem -1.8rem;padding:2rem">
+<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;background:linear-gradient(135deg, #0f2b46 0%, #1a3d5c 50%, #0d6e6e 100%);margin:-1.2rem -1.8rem;padding:2rem">
 
-<div style="background:rgba(255,255,255,0.75);border:1px solid rgba(0,0,0,0.1);border-radius:14px;padding:2.2rem 3.5rem;text-align:center;box-shadow:0 4px 20px rgba(0,0,0,0.06)">
+<div style="background:rgba(255,255,255,0.95);border:none;border-radius:14px;padding:2.2rem 3.5rem;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,0.2)">
 
-<div style="font-size:2.5rem;font-weight:700;color:#222;line-height:1.1;letter-spacing:-0.02em">Self-Improving AI<br/>for Wealth Management</div>
+<div style="font-size:2.5rem;font-weight:700;color:#0f2b46;line-height:1.1;letter-spacing:-0.02em">Self-Improving AI<br/>for Wealth Management</div>
 
-<div style="margin-top:1rem;width:80px;height:3px;background:#0f2b46;border-radius:2px;margin-left:auto;margin-right:auto"></div>
+<div style="margin-top:1rem;width:80px;height:3px;background:linear-gradient(90deg, #0f2b46, #0d6e6e);border-radius:2px;margin-left:auto;margin-right:auto"></div>
 
 <div style="margin-top:1rem;font-size:0.95rem;color:#555;line-height:1.6;font-style:italic">Can an AI copilot learn from its own failures<br/>to serve financial advisors better — without retraining?</div>
 
 </div>
 
-<div style="margin-top:2rem;font-size:0.85rem;font-weight:600;color:#0f2b46;letter-spacing:0.05em">LPL Financial</div>
+<div style="margin-top:2rem;font-size:0.85rem;font-weight:600;color:white;letter-spacing:0.05em">LPL Financial</div>
 
 </div>
 
@@ -51,7 +51,7 @@ Wealth management advisors juggle **multiple systems** for every client interact
 
 </div>
 
-<div class="p-2 rounded" style="background: #e4eaf1; border-left: 3px solid #0f2b46;margin-top:12px">
+<div class="p-2 rounded" style="background: #0f2b46; color: white; border-left: 3px solid #0d6e6e;margin-top:12px">
 
 **Our solution:**
 
@@ -76,11 +76,6 @@ Wealth management advisors juggle **multiple systems** for every client interact
 
 </div>
 
-<div class="p-2 rounded mt-2 text-xs" style="background: #f5f5f5; border-left: 3px solid #999">
-
-**Key result:** Hand fixes improved the golden set from **86% → 97%** pass rate while reducing tool calls from **4.6 → 1.6** per question. Zero cross-client leaks across 1,352 runs.
-
-</div>
 
 </div>
 </div>
@@ -103,25 +98,25 @@ background: '#f5f5f5'
 <div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Agent wiring (Google ADK)</div>
 
 ```mermaid
-flowchart TD
-    UI["React SPA"] -->|REST| API["FastAPI"]
-    API -->|Runner| ORC["Orchestrator"]
-    ORC -->|AgentTool| PORT["Portfolio"]
-    ORC -->|CappedAgentTool| BRIEF["Briefing"]
-    ORC -->|5 tools| FS["Firestore"]
-    PORT -->|8 tools| FS
-    PORT --> TD["Twelve Data"]
-    BRIEF -->|9 tools| FS
-    ORC -.->|callback| MEM["Memory"]
+flowchart LR
+    UI["React\nSPA"] --> API["FastAPI"]
+    API --> ORC["Orchestrator\n5 tools"]
+    ORC --> PORT["Portfolio\n8 tools"]
+    ORC --> BRIEF["Briefing\n9 tools"]
+    PORT --> FS["Firestore"]
+    BRIEF --> FS
+    ORC --> FS
+    PORT --> TD["Twelve\nData"]
+    ORC -.-> MEM["Memory"]
 ```
 
-<div class="compact-table" style="margin-top:4px">
+<div class="compact-table" style="margin-top:2px">
 
-| Agent | Tools | ADK Callback |
-|-------|------:|-----------|
-| **C** Orchestrator | 5 + 2 sub-agents | `before_agent_callback` → `inject_learned_memory` |
-| **A** Portfolio | 8 | `before_tool_callback` → `guard_client` |
-| **B** Briefing | 9 (nonblocking) | `before_model_callback` → turn budget |
+| Agent | Delegation | ADK Callback |
+|-------|-----------|-----------|
+| **C** | `AgentTool` · `CappedBriefingAgentTool` | `inject_learned_memory` |
+| **A** | called by C | `guard_client` per tool |
+| **B** | called by C (output capped) | `before_model` turn budget |
 
 </div>
 
@@ -132,44 +127,34 @@ flowchart TD
 
 <div style="font-size:0.55rem;margin-top:4px">
 
-<div class="p-1 rounded" style="background:#e4eaf1;border-left:3px solid #0f2b46">
+<div class="p-1 rounded" style="background:#e0f0f0;border-left:3px solid #0d6e6e;font-size:0.5rem">
 
-**C — Orchestrator:** `get_upcoming_events` · `get_recent_emails` · `get_client_info` · `get_crm_summary` · `get_client_holdings` + `AgentTool(portfolio)` · `CappedBriefingAgentTool(briefing)`
-
-</div>
-
-<div class="p-1 rounded mt-1" style="background:#e0f0f0;border-left:3px solid #0d6e6e">
-
-**A — Portfolio:** `get_holdings` · `get_portfolio_scenarios` · `calculate_allocation_drift` · `estimate_portfolio_risk` · `project_financial_goal` · `get_market_quote` · `get_external_price_history` · `get_client_learning_context`
+**A — Portfolio (8):** `get_holdings` · `get_portfolio_scenarios` · `calculate_allocation_drift` · `estimate_portfolio_risk` · `project_financial_goal` · `get_market_quote` · `get_external_price_history` · `get_client_learning_context`
 
 </div>
 
-<div class="p-1 rounded mt-1" style="background:#ece4f5;border-left:3px solid #5b2a86">
+<div class="p-1 rounded mt-1" style="background:#ece4f5;border-left:3px solid #5b2a86;font-size:0.5rem">
 
-**B — Briefing:** `get_client_profile` · `get_crm_notes` · `check_compliance_flags` · `search_market_news` · `get_holdings` · `list_previous_meetings` · `list_client_tasks` · `search_sources` · `read_source`
+**B — Briefing (9):** `get_client_profile` · `get_crm_notes` · `check_compliance_flags` · `search_market_news` · `get_holdings` · `list_previous_meetings` · `list_client_tasks` · `search_sources` · `read_source`
+
+</div>
+
+<div class="p-1 rounded mt-1" style="background:#e4eaf1;border-left:3px solid #0f2b46;font-size:0.5rem">
+
+**C — Orchestrator (5+2):** `get_upcoming_events` · `get_recent_emails` · `get_client_info` · `get_crm_summary` · `get_client_holdings` + `AgentTool(portfolio)` · `CappedBriefingAgentTool(briefing)`
 
 </div>
 
 </div>
 
-<div class="p-1 rounded mt-2" style="background:#fff;border-left:3px solid #0f2b46;font-size:0.5rem">
-
-**Infra:** Cloud Run · Cloud Build CD · `CloudTraceSpanExporter` → Cloud Trace · `InMemorySessionService` per agent · Firestore persistence · Fallback: `gemini-3.5-flash-lite`
 
 </div>
-
-<div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap">
-<div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">7 FastAPI routers</div>
-<div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">preparation</div>
-<div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">portfolio</div>
-<div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">connections</div>
-<div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">calendar</div>
-<div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">email</div>
-<div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">learning</div>
-<div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">evaluation</div>
 </div>
 
-</div>
+<div class="p-1 rounded" style="background:#fff;border-left:3px solid #0f2b46;font-size:0.48rem;margin-top:2px">
+
+**Infra:** Cloud Run · Cloud Build CD · Cloud Trace (OpenTelemetry) · `InMemorySessionService` · Firestore · Fallback: `gemini-3.5-flash-lite` · 7 FastAPI routers
+
 </div>
 
 <!--
