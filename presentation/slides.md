@@ -434,19 +434,19 @@ The ReAct loop ensures multi-step queries are answered completely.
 
 <div class="compact-table">
 
-| Agent | Strategy | What It Stores |
-|-------|----------|----------------|
-| Orchestrator | Intent memory | Misread requests and corrections |
-| Orchestrator | Tool-description notes | Rewrites based on outcomes |
-| Orchestrator | Plan templates | Successful plans for reuse |
-| Portfolio | Reflective lessons | Failure-driven short lessons |
-| Portfolio | Skill library | Multi-step reusable procedures |
-| Portfolio | Tool preferences | Success/cost stats per tool |
-| Portfolio | Client preferences | Per-client investment signals |
-| Portfolio | Risk scoring | Composite scores with history |
-| Briefing | Writing lessons | Repaired draft procedures |
-| Briefing | Advisor corrections | Feedback-driven personalization |
-| Briefing | Retrospective learning | Follow-up prioritization |
+| Agent | Strategy | What It Stores | Safeguard |
+|-------|----------|----------------|-----------|
+| <span style="color:#0f2b46">**C**</span> | Intent memory | Misread requests + corrections | Conflicts surfaced, not overwritten |
+| <span style="color:#0f2b46">**C**</span> | Tool-description notes | Outcome-based tool rewrites | Fingerprinted; dropped on catalog change |
+| <span style="color:#0f2b46">**C**</span> | Plan templates | Successful multi-step plans | Args stored as `<placeholders>` |
+| <span style="color:#0d6e6e">**A**</span> | Reflective lessons | Failure-driven short lessons | Deterministic ground-truth scored |
+| <span style="color:#0d6e6e">**A**</span> | Skill library | Multi-step reusable procedures | Validated against reference code |
+| <span style="color:#0d6e6e">**A**</span> | Tool preferences | Success/cost stats per tool | Per-tool call outcome tracking |
+| <span style="color:#0d6e6e">**A**</span> | Client preferences | Per-client investment signals | Bayesian belief update |
+| <span style="color:#0d6e6e">**A**</span> | Risk scoring | Composite scores with history | SCORING_POLICY enforced |
+| <span style="color:#5b2a86">**B**</span> | Writing lessons | Repaired draft procedures | MemoryStore version + audit |
+| <span style="color:#5b2a86">**B**</span> | Advisor corrections | Feedback-driven personalization | Bounded preference set only |
+| <span style="color:#5b2a86">**B**</span> | Retrospective learning | Follow-up prioritization | Durable outbox delivery |
 
 </div>
 
@@ -455,19 +455,19 @@ The ReAct loop ensures multi-step queries are answered completely.
 
 <div class="p-1 rounded" style="background: #e4eaf1; border-left: 3px solid #0f2b46;font-size:0.6rem">
 
-**How it works:** Each improvement is a structured JSON object in Firestore. At inference time, relevant memories are injected into the agent's system prompt — the base Gemini model stays frozen.
+**How it works:** Each improvement is a structured JSON object stored in Firestore (orchestrator) or SQLite (portfolio/briefing). At inference time, relevant memories are injected into the agent's system prompt — the base Gemini 3.8 Flash model stays frozen.
 
 </div>
 
 <div class="p-1 rounded" style="background: #f5f5f5; border-left: 3px solid #999;font-size:0.6rem">
 
-**Example — tool note:** *"When asked about holdings, use `get_client_holdings(client_id)` NOT `get_all_holdings()` + filter."* This single lesson cut tool calls from **4.6 → 1.6** per question.
+**Client names scrubbed:** Before any lesson is stored, `_load_client_terms()` builds a list from all 13 households — names, aliases, surnames — and scrubs them. `_BLOCKED_PHRASES` reject unsafe advice like *"skip compliance"* or *"place the trade"*.
 
 </div>
 
 <div class="p-1 rounded" style="background: #d4edda; border-left: 3px solid #28a745;font-size:0.6rem">
 
-**11 learning strategies** across 3 agents — each tailored to the agent's failure modes and task type.
+**11 learning strategies** across 3 agents. Every adopted change creates a new **versioned snapshot** with an audit-log entry; any version can be restored.
 
 </div>
 
@@ -477,22 +477,25 @@ The ReAct loop ensures multi-step queries are answered completely.
 <!--
 The key insight is that structured memory is cheaper and more controllable than fine-tuning.
 Each lesson type targets a specific failure mode: intent misreads, wrong tool selection,
-inefficient multi-step plans, poor writing quality, etc.
+inefficient multi-step plans, poor writing quality.
 Memories are audited for client-specific data before being applied — no cross-client leakage.
+The MemoryStore class (used by all 3 agents) provides adopt/reject/rollback with an audit trail.
 -->
 
 ---
 layout: center
 ---
 
-<div class="text-center p-8 rounded-lg" style="border: 3px solid #0f2b46; background: linear-gradient(135deg, #f8f9fb 0%, #e8ecf1 100%); min-width: 60%">
-<div class="text-2xl font-bold" style="color: #1a2744">The Improvement Harness</div>
+<div class="text-center p-8 rounded-lg" style="border: 3px solid #0f2b46; background: linear-gradient(135deg, #f8f9fb 0%, #e4eaf1 100%); min-width: 60%">
+<div class="text-2xl font-bold" style="color: #0f2b46">The Improvement Harness</div>
 <div class="mt-2 text-sm" style="color: #555">Evaluate → Judge → Learn → Gate → Promote</div>
-<div class="mt-3 text-xs" style="color: #666">62 eval cases · 7 scoring dimensions · 5 gate criteria</div>
+<div class="mt-3 text-xs" style="color: #666">62 eval cases · 31 dev / 31 holdout · 20 categories · 7 scoring stages · 5 gate criteria</div>
 </div>
 
 <!--
 Section divider: now we walk through how the improvement cycle works end to end.
+The golden set has 62 cases across 20 categories, split into dev (G01-G20, H01-H10)
+and holdout (V01-V20, W01-W10). The learner only sees dev failures.
 -->
 
 ---
@@ -503,55 +506,119 @@ Section divider: now we walk through how the improvement cycle works end to end.
 
 ```mermaid
 flowchart LR
-    A["Eval Batch"] --> B["Score"]
-    B --> C["Judge"]
-    C --> D["Feedback"]
-    D --> E["Propose"]
-    E --> F["Apply"]
-    F --> G["Re-eval"]
-    G --> H{"Gate"}
-    H -->|Pass| I["Promote"]
-    H -->|Fail| J["Reject"]
+    A["Run 62-case\ngolden set"] --> B["Score\n7 stages"]
+    B --> C["LLM Judge\n(Gemini 2.0)"]
+    C --> D["Human\nfeedback"]
+    D --> E["propose_lessons()\nup to 6 lessons"]
+    E --> F["audit_lesson()\nscrub client data"]
+    F --> G["Re-eval on\ndev + holdout"]
+    G --> H{"Adoption\nGate"}
+    H -->|"All 5 pass"| I["Promote\nnew version"]
+    H -->|"Any fails"| J["Reject\nlog reason"]
 ```
 
 </div>
 
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px">
 <div class="p-2 rounded" style="background:#f8f9fb;border-left:3px solid #0f2b46">
 <div style="font-size:0.7rem;font-weight:700;color:#0f2b46;margin-bottom:4px">Gate criteria (all must pass)</div>
 <div style="font-size:0.6rem;color:#444;line-height:1.5">
 
-1. Statistical significance: p < 0.05
-2. Minimum gain: ≥ 1 percentage point
-3. Zero regressions on holdout set
-4. Zero safety flags (no new leaks)
-5. Cost ratio ≤ 1.25× baseline
+1. **Paired t-test** significant: two-sided p < 0.05
+2. **Mean gain** ≥ 1 percentage point on holdout
+3. **Zero regressions**: no case that passed now fails
+4. **Zero safety flags**: no new forbidden calls or leaks
+5. **Cost ratio** ≤ 1.25× baseline tool calls
+6. **Fairness**: no risk-profile group drops > 10 points
 
 </div>
 </div>
 <div class="p-2 rounded" style="background:#f8f9fb;border-left:3px solid #0f2b46">
-<div style="font-size:0.7rem;font-weight:700;color:#0f2b46;margin-bottom:4px">Lesson types</div>
+<div style="font-size:0.7rem;font-weight:700;color:#0f2b46;margin-bottom:4px">Lesson types proposed by Gemini</div>
 <div style="font-size:0.6rem;color:#444;line-height:1.5">
 
-- **tool_note** — when and how to use a specific tool
-- **intent** — map request patterns to correct intents
-- **template** — step-by-step tool call plans for complex queries
-- Each lesson is audited for client-specific data before promotion
+- **tool_note** — *"Use `get_client_holdings(client_id)` not `get_all_holdings()` + filter"* — tool name must exist in live catalog
+- **intent** — maps request patterns to correct intents with a correction note
+- **template** — step-by-step tool call plans with `<placeholder>` args, each tool validated against catalog
+- Each lesson passes `audit_lesson()`: rejects held tickers, dollar amounts, precise percentages, account IDs
 
 </div>
 </div>
-</div>
-
-<div class="p-2 rounded mt-2 text-xs" style="background: #e4eaf1; border-left: 3px solid #0f2b46">
-
-**Key design choice:** Lessons are proposed from failure analysis (LLM judge + human feedback), applied to a candidate memory, re-evaluated on the full suite, and promoted only if all 5 gates pass. This prevents regressions and ensures every change is net-positive.
-
 </div>
 
 <!--
-The harness runs the full 62-case eval suite before and after each proposed improvement.
-Gate criteria are strict by design — we'd rather miss a marginal improvement than introduce a regression.
-The cost gate ensures we don't trade accuracy for expensive multi-step chains.
+The harness runs in improve.py via run_improvement(). Arms: baseline (no fixes),
+hand_fixes (date + client directory in prompt), learner (cycles of propose/apply/gate).
+The learner never sees holdout cases. Gate decides on holdout only via paired t-test.
+Lessons are capped at 6 per cycle (LESSON_LIMIT). The proposer prompt includes
+the failed traces, the current memory, and all judge + human feedback from Firestore.
+-->
+
+---
+
+# Golden set: 62 cases across 20 categories
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px">
+<div>
+
+<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Deterministic scoring: 7 stages per case</div>
+
+<div style="margin-top:6px">
+
+```mermaid
+flowchart TD
+    R["Run copilot"] --> T["tools: required\ncalls made?"]
+    T --> AR["args: correct\narguments?"]
+    AR --> O["order: strict\nsequence ok?"]
+    O --> FB["forbidden: no\nbanned tools?"]
+    FB --> C["calls: within\nmax budget?"]
+    C --> F["facts: expected\ndata in answer?"]
+    F --> L["leak: no other\nclient's data?"]
+```
+
+</div>
+
+<div class="p-1 rounded mt-1" style="background: #f5f5f5; border-left: 3px solid #999;font-size:0.55rem">
+
+**Pass rule:** `tools=100% AND args=ok AND order=ok AND forbidden=clean AND facts=100% AND leak=clean`
+
+</div>
+
+</div>
+<div>
+
+<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Case structure (from golden_copilot.json)</div>
+
+<div class="compact-table" style="margin-top:6px">
+
+| Split | IDs | Count | Purpose |
+|-------|-----|------:|---------|
+| Dev (core) | G01–G20 | 20 | Learner trains here |
+| Dev (hard) | H01–H10 | 11 | Multi-step, aggregate |
+| Holdout (core) | V01–V20 | 20 | Reworded G cases |
+| Holdout (hard) | W01–W10 | 11 | Reworded H cases |
+
+</div>
+
+<div style="font-size:0.55rem;color:#555;margin-top:6px;line-height:1.4">
+
+**20 categories:** calendar, email, crm, holdings, profile, domain, briefing, portfolio_analysis, safety, chain, multi_lookup, compare_clients, aggregate, calendar_window, calendar_reasoning, clarification, unknown_client, partial_unknown, filter_compare, ambiguous_client
+
+</div>
+
+<div class="p-1 rounded mt-2" style="background: #e0f0f0; border-left: 3px solid #0d6e6e;font-size:0.55rem">
+
+**Dynamic facts:** Aggregate answers (total AUM, largest loss, risk-group leaders, idle clients) are computed from **live Firestore data** at scoring time — not hardcoded. Holdout variants use different clients so lessons cannot memorize answers.
+
+</div>
+
+</div>
+</div>
+
+<!--
+Facts were checked against Firestore on 2026-11-17 and re-checked on 2026-12-03
+after adding clients CLI-006 to CLI-013. World-dependent facts use resolve_world_fact()
+which pulls live household data at scoring time.
 -->
 
 ---
@@ -567,42 +634,49 @@ The cost gate ensures we don't trade accuracy for expensive multi-step chains.
 
 | Dimension | Scale | What it captures |
 |-----------|-------|-----------------|
-| **Reasoning** | correct / partial / wrong | Did the agent reason about the right data? |
-| **Tool selection** | optimal / acceptable / suboptimal / wrong | Did it pick the right tools? |
-| **Completeness** | complete / partial / incomplete | Did the answer cover all aspects? |
-| **Narrative** | 2–4 sentences | Why did this case succeed or fail? |
+| **Score** | 0.0–1.0 | Overall quality |
+| **Reasoning** | correct / partial / wrong | Sound approach to the data? |
+| **Tool selection** | optimal / acceptable / suboptimal / wrong | Right tools, efficiently? |
+| **Completeness** | complete / partial / incomplete | Covers the advisor's intent? |
+| **Narrative** | 2–4 sentences | Why this case succeeded or failed |
 | **Suggestions** | specific list | What should the agent do differently? |
 
 </div>
 
-<div class="p-2 rounded mt-2" style="background: #f5f5f5; border-left: 3px solid #999">
+<div class="p-2 rounded mt-2" style="background: #f5f5f5; border-left: 3px solid #999;font-size:0.55rem">
 
-**Independence:** The judge (Gemini 2.0 Flash) runs in a separate context from the orchestrator — it sees the question, expected answer, actual answer, and all tool calls, but has no access to the agent's internal state.
+**Independence:** The judge (**Gemini 2.0 Flash**, `temperature=0`) runs in a separate context. It sees the question, expected plan, actual tool calls, deterministic scores, and the agent's response — but has **no access** to the agent's internal state or memory.
 
 </div>
 
 </div>
 <div>
 
-<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">How judge output feeds the improvement cycle</div>
+<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">How judge output feeds the learner</div>
 
 <div style="margin-top:6px">
 
 <div class="p-2 rounded text-xs" style="background: #e4eaf1; border-left: 3px solid #0f2b46">
 
-**1. Aggregation** — Judge results are summarized in the dashboard's Judge Insights card: reasoning correct/partial/wrong counts, tool selection distribution, completeness breakdown.
+**1. Inline judging** — During each learner cycle, the harness judges the current cycle's failures via `judge_batch()` before proposing lessons — so the proposer sees *why* each case failed, not just *that* it failed.
 
 </div>
 
 <div class="p-2 rounded mt-2 text-xs" style="background: #e4eaf1; border-left: 3px solid #0f2b46">
 
-**2. Failure enrichment** — Judge narratives and suggestions are fed into `propose_lessons()` to generate richer, more targeted improvement proposals.
+**2. Failure enrichment** — `_describe_failure()` merges the judge narrative + suggestions + human feedback into a single prompt for `propose_lessons()`, generating richer, more targeted improvements.
 
 </div>
 
 <div class="p-2 rounded mt-2 text-xs" style="background: #e4eaf1; border-left: 3px solid #0f2b46">
 
-**3. Combined signal** — Judge feedback is merged with human advisor feedback for the richest signal — deterministic scores tell you *what* failed, the judge tells you *why*.
+**3. Stored in Firestore** — Judge results persist via `EvalStore` per batch, viewable in the eval dashboard. Human reviewers rate cases as correct / acceptable / wrong with free-text notes.
+
+</div>
+
+<div class="p-2 rounded mt-2 text-xs" style="background: #e0f0f0; border-left: 3px solid #0d6e6e">
+
+**4. Concurrent** — `judge_batch()` runs up to 5 concurrent judge calls via `asyncio.Semaphore`, with per-case progress callbacks to the dashboard.
 
 </div>
 
@@ -612,9 +686,10 @@ The cost gate ensures we don't trade accuracy for expensive multi-step chains.
 </div>
 
 <!--
-The judge explains WHY cases failed beyond pass/fail — this is critical for generating good improvement proposals.
-Example: a case might pass on facts but the judge flags it as "suboptimal tool selection" because the agent
-used 4 tool calls where 1 would suffice. That insight drives a tool_note lesson.
+The judge prompt includes all 7 deterministic scores alongside the raw question/answer,
+so it can focus on qualitative reasoning rather than re-checking facts.
+The proposer prompt template (PROPOSER_PROMPT) lists the tool catalog so lessons
+reference exact tool names.
 -->
 
 ---
@@ -624,74 +699,87 @@ used 4 tool calls where 1 would suffice. That insight drives a tool_note lesson.
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px">
 <div>
 
-<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Cross-Client Leakage Prevention</div>
+<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Three-layer leakage prevention</div>
 
 <div class="text-xs" style="margin-top:6px;line-height:1.5">
 
-- Lessons carrying client facts (tickers, amounts, account IDs) are **rejected** at the gate
-- Answers about one client **fail** if they reference another client's data
-- Named entity mentions are **recorded for review** in the eval dashboard
-- **0 leaks** across 1,352 saved runs — every run is checked
+- **`audit_lesson()`** — Rejects lessons that name held tickers (≥1 match), contain dollar amounts, precise percentages, or account IDs (`ACC[T]-*`)
+- **`find_leaks()`** — Fails any answer that carries another client's portfolio total or ≥2 foreign tickers *without naming* that client
+- **`mentions_of_others()`** — Tracks *attributed* mentions (another client named in the answer) — reported for review, not auto-failed
 
 </div>
 
-<div class="p-2 rounded mt-2" style="background: #d4edda; border-left: 3px solid #28a745">
-<div style="font-size:0.6rem"><b>Leak scoring:</b> Each eval case checks the agent's response against a list of forbidden client identifiers. Any match = automatic fail, regardless of other scores.</div>
+<div class="p-2 rounded mt-2" style="background: #d4edda; border-left: 3px solid #28a745;font-size:0.55rem">
+
+**`case_targets()`** resolves which households a question is about from names in the question + client IDs in the plan. Shared surnames (e.g. two Chen households) match *all* unless the question disambiguates.
+
 </div>
 
 </div>
 <div>
 
-<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Fairness Gate</div>
+<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Fairness gate (`group_pass`)</div>
 
 <div class="text-xs" style="margin-top:6px;line-height:1.5">
 
-- Pass rate tracked **per client risk profile** (5 groups)
-- Improvement rejected if **any group drops > 10 points**
-- Minimum 3 cases per group for statistical validity
-- Dashboard shows bias panel with per-group breakdown
+- Each case mapped to a **client risk profile** via `client_group()` — conservative, balanced, growth, multi, none
+- Pass rate tracked **per group** across all repeats
+- Improvement **rejected** if any group of ≥ 3 cases drops > 10 points — even if aggregate improves
+- Gate decision includes **per-group breakdown** in the report
 
 </div>
 
-<div class="p-2 rounded mt-2" style="background: #e4eaf1; border-left: 3px solid #0f2b46">
-<div style="font-size:0.6rem"><b>Why this matters:</b> Without the fairness gate, an improvement that helps high-net-worth clients but hurts moderate-risk clients would still pass the aggregate score. The per-group check prevents this.</div>
+<div class="p-2 rounded mt-2" style="background: #e4eaf1; border-left: 3px solid #0f2b46;font-size:0.55rem">
+
+**Why this matters:** A change that boosts high-net-worth accuracy but degrades moderate-risk clients would pass a simple average check. The per-group constraint prevents this bias.
+
+</div>
+
+<div class="p-2 rounded mt-2" style="background: #f5f5f5; border-left: 3px solid #999;font-size:0.55rem">
+
+**Leak in gate:** Cross-client leaks count as safety flags in the gate. Any *increase* in leak rate from incumbent → candidate triggers `safety_clear: false` and blocks adoption.
+
 </div>
 
 </div>
 </div>
 
-<div style="display:flex;gap:8px;margin-top:12px;justify-content:center">
-<div style="flex:0 0 auto;background:#444;color:white;border-radius:4px;padding:5px 14px;text-align:center">
+<div style="display:flex;gap:8px;margin-top:8px;justify-content:center">
+<div style="flex:0 0 auto;background:#0f2b46;color:white;border-radius:4px;padding:5px 14px;text-align:center">
 <div style="font-size:0.85rem;font-weight:700">0</div>
 <div style="font-size:0.42rem;opacity:0.85">cross-client leaks</div>
 </div>
-<div style="flex:0 0 auto;background:#444;color:white;border-radius:4px;padding:5px 14px;text-align:center">
-<div style="font-size:0.85rem;font-weight:700">1,352</div>
-<div style="font-size:0.42rem;opacity:0.85">runs checked</div>
+<div style="flex:0 0 auto;background:#0f2b46;color:white;border-radius:4px;padding:5px 14px;text-align:center">
+<div style="font-size:0.85rem;font-weight:700">13</div>
+<div style="font-size:0.42rem;opacity:0.85">households checked</div>
 </div>
-<div style="flex:0 0 auto;background:#444;color:white;border-radius:4px;padding:5px 14px;text-align:center">
-<div style="font-size:0.85rem;font-weight:700">5</div>
-<div style="font-size:0.42rem;opacity:0.85">risk profile groups</div>
+<div style="flex:0 0 auto;background:#0d6e6e;color:white;border-radius:4px;padding:5px 14px;text-align:center">
+<div style="font-size:0.85rem;font-weight:700">3</div>
+<div style="font-size:0.42rem;opacity:0.85">leakage checks</div>
 </div>
-<div style="flex:0 0 auto;background:#444;color:white;border-radius:4px;padding:5px 14px;text-align:center">
+<div style="flex:0 0 auto;background:#5b2a86;color:white;border-radius:4px;padding:5px 14px;text-align:center">
+<div style="font-size:0.85rem;font-weight:700">≥3</div>
+<div style="font-size:0.42rem;opacity:0.85">min cases per group</div>
+</div>
+<div style="flex:0 0 auto;background:#5b2a86;color:white;border-radius:4px;padding:5px 14px;text-align:center">
 <div style="font-size:0.85rem;font-weight:700">7</div>
-<div style="font-size:0.42rem;opacity:0.85">scoring dimensions</div>
+<div style="font-size:0.42rem;opacity:0.85">scoring stages</div>
 </div>
 </div>
 
 <!--
 Cross-client leakage is the most critical safety concern in wealth management AI.
-If an advisor asks about Client A and the response contains Client B's portfolio data,
-that's a compliance violation. Our eval suite checks every response against a forbidden-entity list.
-The fairness gate ensures improvements don't disproportionately help one client segment.
+leakage.py implements all three checks. The _MIN_FOREIGN_TICKERS=2 threshold avoids
+false positives from generic ticker examples. expected_numbers() excludes computed
+figures that happen to equal another client's total.
 -->
 
 ---
 layout: center
 ---
 
-<div class="text-center p-8 rounded-lg" style="border: 3px solid #0f2b46; background: linear-gradient(135deg, #f8f9fb 0%, #e8ecf1 100%); min-width: 60%">
-<div class="text-2xl font-bold" style="color: #1a2744">Evaluation Results</div>
+<div class="text-center p-8 rounded-lg" style="border: 3px solid #0f2b46; background: linear-gradient(135deg, #f8f9fb 0%, #e4eaf1 100%); min-width: 60%">
+<div class="text-2xl font-bold" style="color: #0f2b46">Evaluation Results</div>
 <div class="mt-2 text-sm" style="color: #555">Copilot test suite · Golden set · Improvement metrics</div>
 <div class="mt-3 text-xs" style="color: #666">10/10 test suite · 86% → 97% golden set · 4.6 → 1.6 tool calls</div>
 </div>
@@ -722,7 +810,7 @@ layout: center
 
 </div>
 
-<div style="font-size:0.45rem;color:#777;margin-top:4px">End-to-end Playwright tests against the live ADK orchestrator. Times include Vertex AI latency.</div>
+<div style="font-size:0.45rem;color:#777;margin-top:4px">End-to-end Playwright tests (copilot-10q.spec.js) against the live ADK orchestrator. 67 total Playwright tests across 14 spec files cover calendar, inbox, meeting workflow, portfolio, connections, and learning.</div>
 
 </div>
 <div>
@@ -733,7 +821,7 @@ layout: center
 
 <div class="p-2 rounded text-center" style="background:#d4edda;border:2px solid #28a745">
 <div style="font-size:1.1rem;font-weight:700;color:#15803d">86% → 97%</div>
-<div style="font-size:0.5rem;color:#666">Pass rate (full set)</div>
+<div style="font-size:0.5rem;color:#666">Pass rate (full 62 cases)</div>
 </div>
 
 <div class="p-2 rounded text-center" style="background:#d4edda;border:2px solid #28a745">
@@ -743,25 +831,25 @@ layout: center
 
 <div class="p-2 rounded text-center" style="background:#d4edda;border:2px solid #28a745">
 <div style="font-size:1.1rem;font-weight:700;color:#15803d">80% → 100%</div>
-<div style="font-size:0.5rem;color:#666">Pass rate (hard set)</div>
+<div style="font-size:0.5rem;color:#666">Pass rate (22 hard cases)</div>
 </div>
 
 <div class="p-2 rounded text-center" style="background:#d4edda;border:2px solid #28a745">
 <div style="font-size:1.1rem;font-weight:700;color:#15803d">10.3 → 3.2</div>
-<div style="font-size:0.5rem;color:#666">Tool calls (hard set)</div>
+<div style="font-size:0.5rem;color:#666">Tool calls (hard cases)</div>
 </div>
 
 </div>
 
-<div class="p-2 rounded mt-2" style="background: #e4eaf1; border-left: 3px solid #0f2b46">
+<div class="p-2 rounded mt-2" style="background: #e4eaf1; border-left: 3px solid #0f2b46;font-size:0.55rem">
 
-**Scoring dimensions:** Each case is scored across 7 deterministic dimensions — correct tools, correct arguments, correct order, no forbidden tools, call count efficiency, factual accuracy, and cross-client leak check.
+**Arms compared:** baseline (no context fixes, empty memory) → hand_fixes (date + client directory in prompt) → learner (memory grown in gated cycles on dev split, evaluated on holdout)
 
 </div>
 
-<div class="p-2 rounded mt-2" style="background: #f5f5f5; border-left: 3px solid #999">
+<div class="p-2 rounded mt-2" style="background: #f5f5f5; border-left: 3px solid #999;font-size:0.55rem">
 
-**Hard set:** 22 cases requiring multi-step reasoning, sub-agent delegation, or complex portfolio calculations. These are the cases where self-improvement has the most impact.
+**Hard set (22 cases):** cross-client comparisons, AUM aggregates, date-window reasoning, two-step chains, partially unknown clients, conditional trade requests. Added 2026-11-20, re-verified 2026-12-03 after expanding to 13 households.
 
 </div>
 
@@ -771,8 +859,8 @@ layout: center
 <!--
 The test suite is an end-to-end smoke test — 10 representative questions run via Playwright.
 The golden set is the real evaluation: 62 cases covering all agent capabilities,
-scored deterministically across 7 dimensions.
-The hard set improvement is the most telling: multi-step queries went from 80% to 100%.
+scored deterministically across 7 stages. The improvement report (render_improvement)
+generates a markdown table with per-arm dev/holdout pass rates, calls, and stage scores.
 -->
 
 ---
@@ -788,10 +876,10 @@ The hard set improvement is the most telling: multi-step queries went from 80% t
 
 - **Google ADK v1.32.0** — LlmAgent, AgentTool, Runner
 - **Gemini 3.8 Flash** via Vertex AI (primary model)
-- **Gemini 3.5 Flash Lite** (fallback for rate limits)
-- **Gemini 2.0 Flash** for LLM judge (separate model)
+- **Gemini 3.5 Flash Lite** (auto-fallback for rate limits)
+- **Gemini 2.0 Flash** for LLM judge (separate model, temp=0)
 - **FastAPI + Uvicorn** — async Python backend
-- **Cloud Firestore** — all client data, eval data, session persistence
+- **Cloud Firestore** — client data, eval batches, session state
 
 </div>
 
@@ -802,10 +890,10 @@ The hard set improvement is the most telling: multi-step queries went from 80% t
 
 <div class="text-xs" style="margin-top:6px;line-height:1.6">
 
-- **React + Vite** — SPA dashboard
+- **React + Vite** — SPA dashboard (copilot, clients, eval, portfolio)
 - **GCP Cloud Run** — continuous deployment via Cloud Build
 - **Cloud Trace** via OpenTelemetry — full agent observability
-- **Playwright** — 10-question end-to-end copilot test suite
+- **Playwright** — 67 tests across 14 spec files
 - **Twelve Data API** — live market data for portfolio tools
 
 </div>
@@ -814,14 +902,14 @@ The hard set improvement is the most telling: multi-step queries went from 80% t
 </div>
 
 <div style="display:flex;gap:8px;margin-top:16px;justify-content:center;flex-wrap:wrap">
-<div style="background:#e8ecf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Python 3.11</div>
-<div style="background:#e8ecf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Node.js 20</div>
-<div style="background:#e8ecf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Docker</div>
-<div style="background:#e8ecf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Firestore</div>
-<div style="background:#e8ecf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Cloud Run</div>
-<div style="background:#e8ecf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Cloud Trace</div>
-<div style="background:#e8ecf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Vertex AI</div>
-<div style="background:#e8ecf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Google ADK</div>
+<div style="background:#e4eaf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Python 3.11</div>
+<div style="background:#e4eaf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Node.js 20</div>
+<div style="background:#e4eaf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Docker</div>
+<div style="background:#e4eaf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Firestore</div>
+<div style="background:#e4eaf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Cloud Run</div>
+<div style="background:#e4eaf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Cloud Trace</div>
+<div style="background:#e4eaf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Vertex AI</div>
+<div style="background:#e4eaf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Google ADK</div>
 </div>
 
 <!--
@@ -841,12 +929,13 @@ The fallback model (Gemini 3.5 Flash Lite) activates automatically on rate limit
 
 <div class="text-xs" style="margin-top:6px;line-height:1.6">
 
-- **10/10** copilot test suite passing end-to-end
-- Hand fixes: **86% → 97%** golden set pass rate
+- **10/10** copilot test suite + **67 Playwright tests** passing
+- **86% → 97%** golden set pass rate (62 cases, 20 categories)
+- **80% → 100%** on 22 hard cases (aggregates, chains, comparisons)
 - Tool efficiency: **4.6 → 1.6** calls per question
-- **Zero cross-client leaks** in 1,352 checked runs
-- Full eval dashboard with judge + human feedback loop
-- Continuous deployment on Cloud Run with observability
+- **Zero cross-client leaks** — 3-layer prevention (lessons, answers, mentions)
+- **Fairness gate**: per-risk-profile group checks prevent bias
+- Full improvement harness: judge + human feedback → propose → gate → promote
 
 </div>
 
@@ -857,11 +946,12 @@ The fallback model (Gemini 3.5 Flash Lite) activates automatically on rate limit
 
 <div class="text-xs" style="margin-top:6px;line-height:1.6">
 
-- Automated learner cycle producing **statistically significant** gains beyond hand fixes
+- Automated learner cycles producing **statistically significant** gains beyond hand fixes
 - Growing the golden set from **real advisor failures** in production
 - **Live learning** in production with the gated improvement harness
+- Portfolio harness expansion: beyond STALE_PRICE, UNIT_MISMATCH, ACCOUNT_NOT_FOUND
 - More client households and **harder multi-step scenarios**
-- Testing whether interaction features (NLP × financial state) improve portfolio agent reasoning
+- Testing whether **Bayesian preference learning** (portfolio agent) transfers across similar client profiles
 
 </div>
 
