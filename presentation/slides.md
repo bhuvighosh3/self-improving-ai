@@ -14,7 +14,7 @@ mdc: true
 css: style.css
 ---
 
-<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;background:linear-gradient(135deg, #0f2b46 0%, #1a3d5c 50%, #0d6e6e 100%);margin:-1.2rem -1.8rem;padding:2rem">
+<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg, #0f2b46 0%, #1a3d5c 50%, #0d6e6e 100%);padding:2rem">
 
 <div style="background:rgba(255,255,255,0.95);border:none;border-radius:14px;padding:2.2rem 3.5rem;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,0.2)">
 
@@ -115,77 +115,104 @@ background: '#f5f5f5'
 
 # How Penny works — from advisor to answer
 
-<div style="display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0;font-size:0.65rem">
-<div style="background:#e4eaf1;border:2px solid #0f2b46;border-radius:6px;padding:8px 16px;text-align:center">
-<div style="font-weight:700;color:#0f2b46">Advisor</div>
-<div style="font-size:0.45rem;color:#666">asks a question</div>
-</div>
-<div style="font-size:1.2rem;color:#0f2b46">→</div>
-<div style="background:#0f2b46;color:white;border-radius:6px;padding:8px 16px;text-align:center">
-<div style="font-weight:700">Penny</div>
-<div style="font-size:0.45rem;opacity:0.8">orchestrator</div>
-</div>
-<div style="font-size:1.2rem;color:#0f2b46">→</div>
-<div style="display:flex;flex-direction:column;gap:4px">
-<div style="background:#e4eaf1;border-left:3px solid #0f2b46;border-radius:4px;padding:4px 12px;font-size:0.5rem"><b>Calendar · Email · CRM · Holdings</b></div>
-<div style="background:#e0f0f0;border-left:3px solid #0d6e6e;border-radius:4px;padding:4px 12px;font-size:0.5rem"><b>Portfolio Agent</b> — 8 tools</div>
-<div style="background:#ece4f5;border-left:3px solid #5b2a86;border-radius:4px;padding:4px 12px;font-size:0.5rem"><b>Briefing Agent</b> — 9 tools</div>
-</div>
-<div style="font-size:1.2rem;color:#0f2b46">→</div>
-<div style="background:#dcfce7;border:2px solid #15803d;border-radius:6px;padding:8px 16px;text-align:center">
-<div style="font-weight:700;color:#15803d">Answer</div>
-<div style="font-size:0.45rem;color:#666">back to advisor</div>
-</div>
+<div style="display:grid;grid-template-columns:80px 1fr 80px;gap:0;margin-top:2px;align-items:start">
+
+<!-- Left labels column -->
+<div style="display:flex;flex-direction:column;gap:0">
+<div style="height:52px;display:flex;align-items:center;justify-content:right;padding-right:6px"><span style="font-size:0.48rem;font-weight:700;color:#94a3b8;letter-spacing:0.08em">USER</span></div>
+<div style="height:10px"></div>
+<div style="height:62px;display:flex;align-items:center;justify-content:right;padding-right:6px"><span style="font-size:0.48rem;font-weight:700;color:#94a3b8;letter-spacing:0.08em">ROUTING</span></div>
+<div style="height:10px"></div>
+<div style="height:155px;display:flex;align-items:center;justify-content:right;padding-right:6px"><span style="font-size:0.48rem;font-weight:700;color:#94a3b8;letter-spacing:0.08em">AGENTS</span></div>
+<div style="height:10px"></div>
+<div style="height:44px;display:flex;align-items:center;justify-content:right;padding-right:6px"><span style="font-size:0.48rem;font-weight:700;color:#94a3b8;letter-spacing:0.08em">DATA</span></div>
+<div style="height:10px"></div>
+<div style="height:52px;display:flex;align-items:center;justify-content:right;padding-right:6px"><span style="font-size:0.48rem;font-weight:700;color:#94a3b8;letter-spacing:0.08em">RESPONSE</span></div>
 </div>
 
-<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:4px">
+<!-- Center content column -->
+<div style="display:flex;flex-direction:column;gap:0">
 
-<div class="p-2 rounded" style="background:#e4eaf1;border-top:3px solid #0f2b46">
-<div style="font-size:0.65rem;font-weight:700;color:#0f2b46">Ask anything</div>
-<div style="font-size:0.5rem;color:#444;margin-top:2px;line-height:1.4">
-
-*"Garcia's next meeting?"* → calendar
-*"Thompson's emails"* → email search
-*"What is a Roth IRA?"* → knowledge
-
-</div>
+<!-- User layer -->
+<div style="height:52px;display:flex;align-items:center;background:#f1f5f9;border:2px solid #cbd5e1;border-radius:8px;padding:0 16px;gap:12px">
+<div style="font-size:0.7rem;color:#0f2b46;font-weight:700">Financial Advisor</div>
+<div style="font-size:0.9rem;color:#94a3b8">→</div>
+<div style="font-size:0.55rem;color:#555;font-style:italic">"Brief for Thompson" · "Tax-loss harvest for Garcia" · "What's on my calendar?"</div>
 </div>
 
-<div class="p-2 rounded" style="background:#e0f0f0;border-top:3px solid #0d6e6e">
-<div style="font-size:0.65rem;font-weight:700;color:#0d6e6e">Portfolio analysis</div>
-<div style="font-size:0.5rem;color:#444;margin-top:2px;line-height:1.4">
+<div style="text-align:center;font-size:0.7rem;color:#94a3b8;height:10px;line-height:10px">▼</div>
 
-*"Tax-loss harvest for Garcia"* → delegates to Portfolio Agent: market data, risk, drift
-
+<!-- Orchestrator layer -->
+<div style="height:62px;background:#0f2b46;border-radius:8px;padding:0 16px;display:flex;align-items:center;justify-content:space-between">
+<div>
+<div style="font-size:0.8rem;font-weight:700;color:white">Penny — Orchestrator Agent (C)</div>
+<div style="font-size:0.5rem;color:rgba(255,255,255,0.65);margin-top:3px">Routes requests · injects learned memory · delegates to sub-agents</div>
+</div>
+<div style="display:flex;gap:6px">
+<div style="background:rgba(255,255,255,0.15);border-radius:4px;padding:4px 10px;font-size:0.42rem;color:rgba(255,255,255,0.8)">Gemini 3.8 Flash</div>
+<div style="background:rgba(255,255,255,0.15);border-radius:4px;padding:4px 10px;font-size:0.42rem;color:rgba(255,255,255,0.8)">Google ADK</div>
 </div>
 </div>
 
-<div class="p-2 rounded" style="background:#ece4f5;border-top:3px solid #5b2a86">
-<div style="font-size:0.65rem;font-weight:700;color:#5b2a86">Meeting prep</div>
-<div style="font-size:0.5rem;color:#444;margin-top:2px;line-height:1.4">
+<div style="text-align:center;font-size:0.7rem;color:#94a3b8;height:10px;line-height:10px">▼</div>
 
-*"Brief for Thompson"* → delegates to Briefing Agent: 6-section brief, compliance flags
+<!-- Agent cards -->
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;height:155px">
 
+<div style="background:#e4eaf1;border-top:3px solid #0f2b46;border-radius:6px;padding:12px 14px;display:flex;flex-direction:column">
+<div style="font-size:0.7rem;font-weight:700;color:#0f2b46">Direct Tools (5)</div>
+<div style="font-size:0.48rem;color:#555;margin-top:6px;line-height:1.5">Calendar · Email · CRM · Client info · Holdings</div>
+<div style="font-size:0.38rem;color:#0f2b46;margin-top:4px;background:rgba(15,43,70,0.08);border-radius:3px;padding:3px 6px">Callback: <b>guard_client</b> — enforces client scope</div>
+<div style="margin-top:auto;font-size:0.42rem;color:#0f2b46;font-style:italic;border-top:1px solid #c5d2e0;padding-top:5px">"Garcia's next meeting?" → calendar lookup</div>
+</div>
+
+<div style="background:#e0f0f0;border-top:3px solid #0d6e6e;border-radius:6px;padding:12px 14px;display:flex;flex-direction:column">
+<div style="font-size:0.7rem;font-weight:700;color:#0d6e6e">Portfolio Agent — A (8)</div>
+<div style="font-size:0.48rem;color:#555;margin-top:6px;line-height:1.5">Risk · Drift · Scenarios · Market data · Projections · Holdings</div>
+<div style="font-size:0.38rem;color:#0d6e6e;margin-top:4px;background:rgba(13,110,110,0.08);border-radius:3px;padding:3px 6px">Callback: <b>guard_client</b> per tool · live Twelve Data</div>
+<div style="margin-top:auto;font-size:0.42rem;color:#0d6e6e;font-style:italic;border-top:1px solid #b0d8d8;padding-top:5px">"Tax-loss harvest for Garcia" → risk + drift</div>
+</div>
+
+<div style="background:#ece4f5;border-top:3px solid #5b2a86;border-radius:6px;padding:12px 14px;display:flex;flex-direction:column">
+<div style="font-size:0.7rem;font-weight:700;color:#5b2a86">Briefing Agent — B (9)</div>
+<div style="font-size:0.48rem;color:#555;margin-top:6px;line-height:1.5">Profile · CRM · Compliance · News · Meetings · Tasks · Sources</div>
+<div style="font-size:0.38rem;color:#5b2a86;margin-top:4px;background:rgba(91,42,134,0.08);border-radius:3px;padding:3px 6px">Callback: <b>turn budget</b> · output capped via CappedAgentTool</div>
+<div style="margin-top:auto;font-size:0.42rem;color:#5b2a86;font-style:italic;border-top:1px solid #cdb8e4;padding-top:5px">"Brief for Thompson" → 6-section meeting prep</div>
+</div>
+
+</div>
+
+<div style="text-align:center;font-size:0.7rem;color:#94a3b8;height:10px;line-height:10px">▼</div>
+
+<!-- Data layer -->
+<div style="height:44px;background:#f8f9fb;border:1px solid #e2e8f0;border-radius:8px;padding:0 16px;display:flex;align-items:center;justify-content:space-between">
+<div style="display:flex;gap:18px;font-size:0.5rem;color:#555">
+<span><b style="color:#0f2b46">Firestore</b> — 13 households</span>
+<span><b style="color:#0f2b46">Twelve Data</b> — live market</span>
+<span><b style="color:#0f2b46">Cloud Run</b> — FastAPI</span>
+<span><b style="color:#0f2b46">Cloud Trace</b> — observability</span>
 </div>
 </div>
 
+<div style="text-align:center;font-size:0.7rem;color:#94a3b8;height:10px;line-height:10px">▼</div>
+
+<!-- Response layer -->
+<div style="height:52px;display:flex;align-items:center;background:#dcfce7;border:2px solid #86efac;border-radius:8px;padding:0 16px;gap:12px">
+<div style="font-size:0.7rem;color:#15803d;font-weight:700">Answer delivered to advisor</div>
+<div style="font-size:0.5rem;color:#555">Consolidated response with tool results, analysis, or meeting brief</div>
 </div>
 
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px">
-<div class="p-1 rounded" style="background:#fff;border-left:3px solid #0f2b46;font-size:0.5rem">
-
-**Under the hood:** 3 ADK agents · 22 tools · Gemini 3.8 Flash · learned memory injected each turn
-
 </div>
-<div class="p-1 rounded" style="background:#fff;border-left:3px solid #0f2b46;font-size:0.5rem">
 
-**Infra:** FastAPI on Cloud Run · Firestore · Cloud Trace · 7 routers · fallback to Flash Lite
-
+<!-- Right side: feedback loop -->
+<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding-left:4px">
+<div style="writing-mode:vertical-rl;text-orientation:mixed;font-size:0.42rem;color:#0d6e6e;font-weight:700;letter-spacing:0.05em;padding:4px;background:rgba(13,110,110,0.08);border-radius:4px;height:380px;display:flex;align-items:center;justify-content:center;border:1px dashed #0d6e6e">SELF-IMPROVEMENT LOOP — learns from failures</div>
 </div>
+
 </div>
 
 <!--
-The advisor sees a single chat interface. Penny routes simple lookups directly (80% of queries)
+The advisor sees a single chat interface. Penny routes simple lookups directly
 and delegates complex tasks to sub-agents. The orchestrator injects learned memory before each turn
 so the system improves without retraining. All 13 synthetic client households are in Firestore.
 -->
@@ -516,8 +543,8 @@ flowchart LR
     E --> F["Audit"]
     F --> G["Re-eval"]
     G --> H{"Gate"}
-    H -->|✓| I["Promote"]
-    H -->|✗| J["Reject"]
+    H --> I["Pass: Promote"]
+    H --> J["Fail: Reject"]
 ```
 
 </div>
@@ -837,49 +864,67 @@ generates a markdown table with per-arm dev/holdout pass rates, calls, and stage
 
 # Tech stack
 
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px">
-<div>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:8px">
 
-<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">AI & Backend</div>
+<div class="p-2 rounded" style="background:#e4eaf1;border-top:3px solid #0f2b46">
+<div style="font-size:0.7rem;font-weight:700;color:#0f2b46;margin-bottom:6px">AI Models</div>
+<div style="font-size:0.55rem;color:#333;line-height:1.6">
 
-<div class="text-xs" style="margin-top:6px;line-height:1.6">
+- **Gemini 3.8 Flash** — primary agent model (Vertex AI)
+- **Gemini 3.5 Flash Lite** — auto-fallback on rate limits
+- **Gemini 2.0 Flash** — LLM judge (temp=0)
 
-- **Google ADK v1.32.0** — LlmAgent, AgentTool, Runner
-- **Gemini 3.8 Flash** via Vertex AI (primary model)
-- **Gemini 3.5 Flash Lite** (auto-fallback for rate limits)
-- **Gemini 2.0 Flash** for LLM judge (separate model, temp=0)
+</div>
+</div>
+
+<div class="p-2 rounded" style="background:#e0f0f0;border-top:3px solid #0d6e6e">
+<div style="font-size:0.7rem;font-weight:700;color:#0d6e6e;margin-bottom:6px">Agent Framework</div>
+<div style="font-size:0.55rem;color:#333;line-height:1.6">
+
+- **Google ADK v1.32.0** — Agent, AgentTool, Runner
 - **FastAPI + Uvicorn** — async Python backend
-- **Cloud Firestore** — client data, eval batches, session state
+- **Cloud Firestore** — data, eval batches, sessions
 
+</div>
+</div>
+
+<div class="p-2 rounded" style="background:#ece4f5;border-top:3px solid #5b2a86">
+<div style="font-size:0.7rem;font-weight:700;color:#5b2a86;margin-bottom:6px">Frontend & Ops</div>
+<div style="font-size:0.55rem;color:#333;line-height:1.6">
+
+- **React + Vite** — SPA dashboard
+- **GCP Cloud Run** — CD via Cloud Build
+- **Cloud Trace** — OpenTelemetry observability
+
+</div>
 </div>
 
 </div>
-<div>
 
-<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Frontend & Operations</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px">
 
-<div class="text-xs" style="margin-top:6px;line-height:1.6">
+<div class="p-2 rounded" style="background:#f8f9fb;border-left:3px solid #0f2b46">
+<div style="font-size:0.65rem;font-weight:700;color:#0f2b46;margin-bottom:4px">Testing & Quality</div>
+<div style="font-size:0.55rem;color:#333;line-height:1.6">
 
-- **React + Vite** — SPA dashboard (copilot, clients, eval, portfolio)
-- **GCP Cloud Run** — continuous deployment via Cloud Build
-- **Cloud Trace** via OpenTelemetry — full agent observability
 - **Playwright** — 67 tests across 14 spec files
+- **62-case golden set** — deterministic + LLM-as-judge scoring
 - **Twelve Data API** — live market data for portfolio tools
 
 </div>
+</div>
+
+<div class="p-2 rounded" style="background:#f8f9fb;border-left:3px solid #0f2b46">
+<div style="font-size:0.65rem;font-weight:700;color:#0f2b46;margin-bottom:4px">Infrastructure</div>
+<div style="font-size:0.55rem;color:#333;line-height:1.6">
+
+- **Python 3.11** + **Node.js 20** + **Docker**
+- **Vertex AI** for model serving · **Firestore** for all data
+- **7 FastAPI routers** · continuous deployment on push
 
 </div>
 </div>
 
-<div style="display:flex;gap:8px;margin-top:16px;justify-content:center;flex-wrap:wrap">
-<div style="background:#e4eaf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Python 3.11</div>
-<div style="background:#e4eaf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Node.js 20</div>
-<div style="background:#e4eaf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Docker</div>
-<div style="background:#e4eaf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Firestore</div>
-<div style="background:#e4eaf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Cloud Run</div>
-<div style="background:#e4eaf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Cloud Trace</div>
-<div style="background:#e4eaf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Vertex AI</div>
-<div style="background:#e4eaf1;border-radius:4px;padding:4px 10px;font-size:0.55rem;color:#0f2b46;font-weight:600">Google ADK</div>
 </div>
 
 <!--
