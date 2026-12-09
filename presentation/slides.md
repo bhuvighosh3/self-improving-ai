@@ -97,89 +97,92 @@ background: '#f5f5f5'
 
 # System architecture
 
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:4px;height:85%">
-<div style="display:flex;flex-direction:column;gap:8px">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:2px">
+<div>
 
-<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Agent System Flow</div>
+<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Agent wiring (Google ADK)</div>
 
 ```mermaid
 flowchart TD
-    A["Advisor UI"] --> B["FastAPI"]
-    B --> C["Orchestrator"]
-    C --> D["Portfolio Agent"]
-    C --> E["Briefing Agent"]
-    C --> F["Calendar · Email · CRM · Holdings · Client Info"]
-    F --> G["Firestore"]
-    D --> G
-    D --> H["Twelve Data"]
-    E --> G
-    C --> I["Memory"]
+    UI["React SPA"] -->|REST| API["FastAPI + Uvicorn"]
+    API -->|"Runner(agent=orchestrator)"| ORC["request_orchestrator\nAgent · Gemini 3.8 Flash"]
+    ORC -->|"AgentTool"| PORT["portfolio_agent\nAgent · Gemini 3.8 Flash"]
+    ORC -->|"CappedBriefingAgentTool"| BRIEF["briefing_discovery\nAgent · Gemini 3.8 Flash"]
+    ORC -->|"5 FunctionTools"| FS["Firestore"]
+    PORT -->|"8 FunctionTools"| FS
+    PORT -->|"get_market_quote\nget_external_price_history"| TD["Twelve Data API"]
+    BRIEF -->|"9 FunctionTools"| FS
+    ORC -.->|"before_agent_callback"| MEM["Memory\n(inject_learned_memory)"]
 ```
 
-<div class="p-2 rounded" style="background:#fff;border-left:3px solid #0f2b46;font-size:0.55rem;margin-top:auto">
-<b>Runtime:</b> All agents run <b>Gemini 3.8 Flash</b> via Vertex AI. The orchestrator delegates via ADK's <code>AgentTool</code>. Briefing agent output is capped to prevent context overflow.
-</div>
+<div class="compact-table" style="margin-top:4px">
 
-</div>
-<div style="display:flex;flex-direction:column;gap:8px">
-
-<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Data Layer: 13 Synthetic Client Households</div>
-
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">
-
-<div style="background:#fff;border-radius:6px;padding:10px;border-left:3px solid #0f2b46;box-shadow:0 1px 3px rgba(0,0,0,0.06)">
-<div style="font-size:0.65rem;font-weight:700;color:#0f2b46">CRM & Clients</div>
-<div style="font-size:0.55rem;color:#555;margin-top:3px">13 households · goals, risk profiles, notes, relationships</div>
-</div>
-
-<div style="background:#fff;border-radius:6px;padding:10px;border-left:3px solid #0f2b46;box-shadow:0 1px 3px rgba(0,0,0,0.06)">
-<div style="font-size:0.65rem;font-weight:700;color:#0f2b46">Holdings & Portfolio</div>
-<div style="font-size:0.55rem;color:#555;margin-top:3px">Positions, allocations, live prices via Twelve Data API</div>
-</div>
-
-<div style="background:#fff;border-radius:6px;padding:10px;border-left:3px solid #0f2b46;box-shadow:0 1px 3px rgba(0,0,0,0.06)">
-<div style="font-size:0.65rem;font-weight:700;color:#0f2b46">Calendar & Email</div>
-<div style="font-size:0.55rem;color:#555;margin-top:3px">Meetings, inbox with compose/reply, week calendar</div>
-</div>
-
-<div style="background:#fff;border-radius:6px;padding:10px;border-left:3px solid #0f2b46;box-shadow:0 1px 3px rgba(0,0,0,0.06)">
-<div style="font-size:0.65rem;font-weight:700;color:#0f2b46">Memory & Eval</div>
-<div style="font-size:0.55rem;color:#555;margin-top:3px">Structured lessons, session history, 62-case eval suite</div>
-</div>
+| Agent | ADK class | Tools | Callbacks |
+|-------|-----------|------:|-----------|
+| **C** Orchestrator | `Agent` | 5 + 2 sub-agents | `before_agent_callback` → inject memory |
+| **A** Portfolio | `Agent` | 8 | `before_tool_callback` → `guard_client` |
+| **B** Briefing | `Agent` | 9 (nonblocking) | `before_model_callback` → turn budget |
 
 </div>
 
-<div style="display:flex;gap:8px;margin-top:auto">
-<div style="flex:1;background:#444;color:white;border-radius:4px;padding:8px;text-align:center">
-<div style="font-size:0.85rem;font-weight:700">3</div>
-<div style="font-size:0.45rem;opacity:0.85">specialized agents</div>
 </div>
-<div style="flex:1;background:#444;color:white;border-radius:4px;padding:8px;text-align:center">
-<div style="font-size:0.85rem;font-weight:700">5</div>
-<div style="font-size:0.45rem;opacity:0.85">workspace tools</div>
-</div>
-<div style="flex:1;background:#444;color:white;border-radius:4px;padding:8px;text-align:center">
-<div style="font-size:0.85rem;font-weight:700">13</div>
-<div style="font-size:0.45rem;opacity:0.85">client households</div>
-</div>
+<div>
+
+<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Tool registry per agent</div>
+
+<div style="font-size:0.55rem;margin-top:4px">
+
+<div class="p-1 rounded" style="background:#e4eaf1;border-left:3px solid #0f2b46">
+
+**C — Orchestrator** (5 workspace + 2 sub-agents)
+`get_upcoming_events` · `get_recent_emails` · `get_client_info` · `get_crm_summary` · `get_client_holdings` · `AgentTool(portfolio)` · `CappedBriefingAgentTool(briefing)`
+
 </div>
 
-<div style="display:flex;gap:6px;margin-top:6px">
-<div style="flex:1;background:#e8ecf1;border-radius:4px;padding:4px 8px;text-align:center;font-size:0.5rem;font-weight:600;color:#0f2b46">Cloud Run</div>
-<div style="flex:1;background:#e8ecf1;border-radius:4px;padding:4px 8px;text-align:center;font-size:0.5rem;font-weight:600;color:#0f2b46">Cloud Trace</div>
-<div style="flex:1;background:#e8ecf1;border-radius:4px;padding:4px 8px;text-align:center;font-size:0.5rem;font-weight:600;color:#0f2b46">Vertex AI</div>
-<div style="flex:1;background:#e8ecf1;border-radius:4px;padding:4px 8px;text-align:center;font-size:0.5rem;font-weight:600;color:#0f2b46">Google ADK</div>
+<div class="p-1 rounded mt-1" style="background:#e0f0f0;border-left:3px solid #0d6e6e">
+
+**A — Portfolio** (8 tools, `guard_client` enforces `client_id`)
+`get_holdings` · `get_portfolio_scenarios` · `calculate_allocation_drift` · `estimate_portfolio_risk` · `project_financial_goal` · `get_market_quote` · `get_external_price_history` · `get_client_learning_context`
+
+</div>
+
+<div class="p-1 rounded mt-1" style="background:#ece4f5;border-left:3px solid #5b2a86">
+
+**B — Briefing** (9 tools, all wrapped with `nonblocking_tool`)
+`get_client_profile` · `get_crm_notes` · `check_compliance_flags` · `search_market_news` · `get_holdings` · `list_previous_meetings` · `list_client_tasks` · `search_sources` · `read_source`
+
+</div>
+
+</div>
+
+<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px;margin-top:6px">FastAPI routers (7 modules)</div>
+
+<div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap">
+<div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">preparation</div>
+<div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">portfolio</div>
+<div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">connections</div>
+<div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">calendar</div>
+<div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">email</div>
+<div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">learning</div>
+<div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">evaluation</div>
+</div>
+
+<div class="p-1 rounded mt-2" style="background:#fff;border-left:3px solid #0f2b46;font-size:0.5rem">
+
+**Infra:** Cloud Run (continuous deploy via Cloud Build) · `CloudTraceSpanExporter` → Cloud Trace via OpenTelemetry · `InMemorySessionService` per agent · Firestore for all persistent state · Fallback model: `gemini-3.5-flash-lite` on rate limits
+
 </div>
 
 </div>
 </div>
 
 <!--
-The system runs entirely on GCP. The orchestrator is the entry point — it handles 80% of queries
-directly with its 5 workspace tools, and delegates complex tasks to the portfolio and briefing agents.
-The briefing agent uses a CappedAgentTool wrapper to prevent context overflow.
-All data lives in Firestore. Market data comes from Twelve Data API.
-Cloud Trace gives full observability into every agent turn via OpenTelemetry.
+The orchestrator (agent.py) uses before_agent_callback=inject_learned_memory to load
+intent_corrections, tool_notes, plan_templates + today_line + client_directory into state
+before each turn. Portfolio uses before_tool_callback=guard_client to enforce client_id
+on account-scoped tools. Briefing wraps all tools with nonblocking_tool and uses
+before_model_callback to enforce a MAX_TURNS budget on the discovery loop.
+CappedBriefingAgentTool extends AgentTool to truncate the brief before the orchestrator sees it.
 -->
 
 ---
