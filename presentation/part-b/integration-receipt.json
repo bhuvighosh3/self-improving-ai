@@ -1,0 +1,16 @@
+{
+  "original_source_sha256": "6ee9375c1f2838bd3fe5d0d42ecb7e80ffe27326d4095be4d2386164b0e24759",
+  "all_non_B_original_pages_unchanged": false,
+  "B_original_text_preserved": true,
+  "B_change": "only insert workflow diagram and scoped reflow",
+  "our_extra_pages": "framework and B pilot after original B",
+  "total_pages": 19,
+  "B_pages": [
+    6,
+    7,
+    8
+  ],
+  "product_changes": false,
+  "non_B_exception": "Slide 3: only Mermaid SVG label rendering and line-break syntax; all remaining slide content unchanged",
+  "other_non_B_original_pages_unchanged": 15
+}
