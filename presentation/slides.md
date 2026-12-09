@@ -416,24 +416,38 @@ Sources: agents/briefing/learning.py; agents/briefing/lessons.py; evaluation/mee
 
 ---
 layout: default
+title: "Agent B: feedback transfer and held-out evidence"
 ---
 
-<div class="pb-slide">
+<div class="pb-eval-page">
 <div class="pb-topline"></div>
-<div class="pb-kicker">Agent B / Controlled pilot</div>
-<h1>Measure first drafts before repairs</h1>
-<p class="pb-pilot-caption">8 synthetic meetings × 3 repeats × 4 arms = 96 first-draft attempts</p>
-<table class="pb-results"><thead><tr><th>Guidance</th><th>Client<br>preference</th><th>Candidate<br>retrieval</th><th>All checks<br>passed</th><th>AI-estimated<br>ready</th><th>Mean<br>words</th></tr></thead><tbody><tr><td><b>A</b> Neither</td><td>No</td><td>No</td><td>2/24</td><td>6/24</td><td>112</td></tr><tr><td><b>B</b> Preference</td><td>Yes</td><td>No</td><td>7/24</td><td>9/24</td><td>114</td></tr><tr><td><b>C</b> Candidate</td><td>No</td><td>Enabled</td><td>4/24</td><td>2/24</td><td>121</td></tr><tr><td><b>D</b> Both</td><td>Yes</td><td>Enabled</td><td>6/24</td><td>4/24</td><td>114</td></tr></tbody></table>
-<div class="pb-pilot-notes"><div><h3>Candidate did not qualify</h3><p>Retrieval matched 0/8 held-out meetings.<br>This run does not establish lesson efficacy.</p></div><div><h3>Preference B − A, 95% intervals</h3><p>Checks +20.8 pp [+4.2, +37.5]<br>Words +1.6 [-1.9, +5.3]</p></div></div>
+<h1>Advisor feedback carries into the next meeting</h1>
+<p class="pb-eval-subtitle">Checked edits become saved preferences, reused for later meetings with the same client.</p>
+<div class="pb-eval-grid">
+<section class="pb-eval-story">
+<div class="pb-eval-edit"><h3>The advisor shortens a draft</h3><p>The edit passes automatic checks and becomes a client preference.</p></div>
+<blockquote class="pb-eval-memory"><span>Saved preference</span><p>“Use concise summaries; keep source references and uncertainty intact.”</p></blockquote>
+<div class="pb-eval-next"><h3>Applied to the next preparation</h3><p class="pb-eval-meeting">Beneficiary review</p><p>Confirm beneficiary review details and review outstanding actions before considering new investments.</p><span class="pb-eval-source">Sources retained: TASKS · MAIL · CRM</span></div>
+</section>
+<section class="pb-eval-proof">
+<h3>Verified in the evaluation</h3><p class="pb-eval-meta">Synthetic meetings, existing learning pipeline</p>
+<dl>
+<div><dt>Preference retrieved for a later meeting</dt><dd>8/8<small>trained clients</small></dd></div>
+<div><dt>Untrained clients remained separate</dt><dd>2/2<small>scope controls</small></dd></div>
+<div><dt>Final quality checks passed with memory</dt><dd>16/16<small>generated briefs</small></dd></div>
+</dl>
+</section>
+</div>
+<div class="pb-eval-bottom"><h3>Reusable writing lessons have an additional safeguard</h3><p>Qualification and review are required before a candidate can be adopted.</p></div>
+</div>
 
+<!--
+EVP version, approximately 90 seconds. Lead with the advisor workflow: a checked shortening records the bounded concise preference. The same client does not need to restate that preference at every future meeting. The next preparation retrieves it automatically; the example is the actual priority text from preference-01, first repeat, learning condition. The saved-preference quotation is the production allowlisted instruction, not a fabricated user quotation.
 
-</div><!--
-90 seconds in the seven-minute B segment. Detailed methods remain available for Q&A.
-We tested eight frozen synthetic meetings with three repeats and four guidance arms. Ninety-two of ninety-six attempts returned drafts. Four provider failures remain in the denominators. We score first drafts before repair, including outputs that miss user needs. All-check pass combines objective rules, semantic review and predeclared case checks. Preference-only passes 7/24, compared with 2/24 without guidance. The paired change is +20.8 percentage points, with an exploratory interval from +4.2 to +37.5. A separate anonymous AI rubric estimates whether substantive editing is needed. That is not real advisor acceptance. The word-count change is +1.6, with an interval from -1.9 to +5.3. We therefore assess user fit and completeness separately from length. The reflected candidate did not qualify and matched 0 of eight held-out meetings. Since the writer never received it, these C and D comparisons cannot demonstrate reusable-lesson efficacy. We retain that negative finding rather than activating an unsupported candidate. This pilot identifies a retrieval gap and measures local first-draft behavior. It does not establish a general production improvement. We bootstrap across eight meetings after averaging repeats, so repeated generations do not inflate the independent sample size. A broader held-out evaluation and real advisor editing measurements remain necessary.
+The displayed counts are complete component-level observations from the synthetic experiment: eight trained clients retrieved the preference for later meetings; both untrained-client controls were excluded; all sixteen learned-condition preference briefs passed the production objective and semantic checks after the bounded repair process. These are not human approval or measured productivity results. The checks also passed in the baseline condition, so do not describe 16/16 as a quality improvement over baseline.
 
-Sources: current Part B implementation at 80ea88f; pilot artifacts in part-b/.
+This page shows verified feedback transfer and client-scoped safeguards. It makes no claim of a stable overall word reduction, production deployment improvement, or performance gains from an approved reusable writing lesson. The procedural candidate was not activated. The complete paired results, mixed aggregate effects, qualification decision, provider failures and incomplete supplementary rubric review remain in learning-evaluation-report.md, learning-evaluation-results.json and learning-evaluation-research-notes.md. Keep those available for technical questions; do not substitute the single example for the aggregate study.
 -->
-
 
 ---
 

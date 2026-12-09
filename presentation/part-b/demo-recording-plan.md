@@ -9,7 +9,7 @@ Target: 90-second product video inside a seven-minute Part B presentation. Deskt
 | 0:00–1:00 | Slide 6 | Functionality and the calendar-to-brief workflow |
 | 1:00–2:30 | 90-second video | Show preparation, evidence, editing, and remembered preference |
 | 2:30–5:30 | Slide 7 | Explain the two learning paths in one complete framework |
-| 5:30–7:00 | Slide 8 | Explain B's actual controlled pilot and limits |
+| 5:30–7:00 | Slide 8 | Verified feedback transfer, client-scoped reuse, and quality safeguards |
 
 ## Prepare before recording
 

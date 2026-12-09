@@ -6,7 +6,7 @@
   "other_non_B_original_pages_unchanged": 21,
   "B_original_text_preserved": true,
   "B_change": "only insert workflow diagram and scoped reflow",
-  "our_extra_pages": "framework and B pilot after original B",
+  "our_extra_pages": "self-improvement framework and revised evaluation evidence after original B",
   "total_pages": 24,
   "B_pages": [
     6,
@@ -15,5 +15,7 @@
   ],
   "product_changes_authored": false,
   "upstream_pdf_pages": 22,
-  "integrated_pdf_reexported": false
+  "integrated_pdf_reexported": false,
+  "pilot_slide_removed": true,
+  "new_evaluation": "EVP-facing verified feedback transfer and safeguards; complete comparative findings retained in research backup materials; no comparative improvement claim"
 }
