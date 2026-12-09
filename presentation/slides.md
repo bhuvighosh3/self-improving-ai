@@ -42,44 +42,65 @@ for financial advisors — and critically, it learns from its own failures witho
 
 # Executive summary & project objectives
 
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px;height:90%">
-<div style="display:flex;flex-direction:column">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px">
 
-**The problem:**
+<div>
+<div style="font-size:0.75rem;font-weight:700;color:#0f2b46;border-bottom:2px solid #0f2b46;padding-bottom:3px;margin-bottom:8px">The Problem</div>
+<div style="font-size:0.6rem;color:#333;line-height:1.6">
 
-<div style="margin-top:6px">
+- Advisors juggle **multiple systems** — CRM, calendar, email, holdings, market data
+- Manual meeting prep takes **30–60 minutes** per client
+- Portfolio analysis requires **separate tools** and manual data gathering
+- **No institutional memory** across client sessions
 
-Wealth management advisors juggle **multiple systems** for every client interaction — CRM, calendar, email, holdings, market data. Manual meeting prep takes 30–60 minutes. Portfolio analysis requires separate tools. There is no institutional memory across sessions.
+</div>
+</div>
+
+<div>
+<div style="font-size:0.75rem;font-weight:700;color:#0f2b46;border-bottom:2px solid #0f2b46;padding-bottom:3px;margin-bottom:8px">Our Solution — Penny</div>
+<div style="font-size:0.6rem;color:#333;line-height:1.6">
+
+- **One copilot** that orchestrates all advisor tools via natural language
+- **Self-improving** — learns from failures & advisor feedback without retraining
+- **Safety-gated** — every improvement is leak-checked, fairness-audited & statistically validated
+- **Built on Google ADK** with 3 specialized agents and 22 tools
+
+</div>
+</div>
 
 </div>
 
-<div class="p-2 rounded" style="background: #0f2b46; color: white; border-left: 3px solid #0d6e6e;margin-top:12px">
+<div style="font-size:0.75rem;font-weight:700;color:#0f2b46;border-bottom:2px solid #0f2b46;padding-bottom:3px;margin-top:14px;margin-bottom:8px">Project Objectives</div>
 
-**Our solution:**
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
 
-1. **One copilot** that orchestrates all advisor tools via natural language
-2. **Self-improving** — learns from failures and advisor feedback without retraining
-3. **Safety-gated** — every improvement is leak-checked, fairness-audited, and statistically validated
+<div class="p-2 rounded" style="background:#e4eaf1;border-left:3px solid #0f2b46">
+<div style="font-size:0.6rem;font-weight:700;color:#0f2b46;margin-bottom:3px">1. Build a multi-agent copilot</div>
+<div style="font-size:0.5rem;color:#444;line-height:1.5">
 
-</div>
-
-</div>
-<div style="display:flex;flex-direction:column">
-
-**What we built:**
-
-<div class="p-2 rounded mt-1 text-xs" style="background: #e4eaf1; border-left: 3px solid #0f2b46">
-
-- **Multi-agent system** — 3 specialized agents (orchestrator, portfolio, briefing) on Google ADK
-- **13 synthetic client households** with full CRM, holdings, calendar, and email data in Firestore
-- **62-case evaluation suite** — deterministic scoring across 7 dimensions (tools, args, order, forbidden, calls, facts, leak)
-- **LLM-as-judge** — Gemini evaluates reasoning, tool selection, and completeness independently
-- **Improvement harness** — propose → apply → evaluate → gate → promote cycle
+3 agents (orchestrator, portfolio, briefing) with 22 tools covering calendar, email, CRM, holdings & portfolio analysis
 
 </div>
+</div>
 
+<div class="p-2 rounded" style="background:#e0f0f0;border-left:3px solid #0d6e6e">
+<div style="font-size:0.6rem;font-weight:700;color:#0d6e6e;margin-bottom:3px">2. Enable self-improvement</div>
+<div style="font-size:0.5rem;color:#444;line-height:1.5">
+
+11 learning strategies with structured memory injected at runtime — no model retraining required
 
 </div>
+</div>
+
+<div class="p-2 rounded" style="background:#ece4f5;border-left:3px solid #5b2a86">
+<div style="font-size:0.6rem;font-weight:700;color:#5b2a86;margin-bottom:3px">3. Validate with rigorous eval</div>
+<div style="font-size:0.5rem;color:#444;line-height:1.5">
+
+62-case golden set, 7-stage deterministic scoring, LLM-as-judge, and a 6-criteria safety gate
+
+</div>
+</div>
+
 </div>
 
 <!--
@@ -92,79 +113,81 @@ All improvements are stored as structured memory injected into prompts at runtim
 background: '#f5f5f5'
 ---
 
-# System architecture
+# How Penny works — from advisor to answer
 
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:2px">
-<div>
-
-<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Agent wiring (Google ADK)</div>
-
-```mermaid
-flowchart LR
-    UI["React\nSPA"] --> API["FastAPI"]
-    API --> ORC["Orchestrator\n5 tools"]
-    ORC --> PORT["Portfolio\n8 tools"]
-    ORC --> BRIEF["Briefing\n9 tools"]
-    PORT --> FS["Firestore"]
-    BRIEF --> FS
-    ORC --> FS
-    PORT --> TD["Twelve\nData"]
-    ORC -.-> MEM["Memory"]
-```
-
-<div class="compact-table" style="margin-top:2px">
-
-| Agent | Delegation | ADK Callback |
-|-------|-----------|-----------|
-| **C** | `AgentTool` · `CappedBriefingAgentTool` | `inject_learned_memory` |
-| **A** | called by C | `guard_client` per tool |
-| **B** | called by C (output capped) | `before_model` turn budget |
-
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0;font-size:0.65rem">
+<div style="background:#e4eaf1;border:2px solid #0f2b46;border-radius:6px;padding:8px 16px;text-align:center">
+<div style="font-weight:700;color:#0f2b46">Advisor</div>
+<div style="font-size:0.45rem;color:#666">asks a question</div>
+</div>
+<div style="font-size:1.2rem;color:#0f2b46">→</div>
+<div style="background:#0f2b46;color:white;border-radius:6px;padding:8px 16px;text-align:center">
+<div style="font-weight:700">Penny</div>
+<div style="font-size:0.45rem;opacity:0.8">orchestrator</div>
+</div>
+<div style="font-size:1.2rem;color:#0f2b46">→</div>
+<div style="display:flex;flex-direction:column;gap:4px">
+<div style="background:#e4eaf1;border-left:3px solid #0f2b46;border-radius:4px;padding:4px 12px;font-size:0.5rem"><b>Calendar · Email · CRM · Holdings</b></div>
+<div style="background:#e0f0f0;border-left:3px solid #0d6e6e;border-radius:4px;padding:4px 12px;font-size:0.5rem"><b>Portfolio Agent</b> — 8 tools</div>
+<div style="background:#ece4f5;border-left:3px solid #5b2a86;border-radius:4px;padding:4px 12px;font-size:0.5rem"><b>Briefing Agent</b> — 9 tools</div>
+</div>
+<div style="font-size:1.2rem;color:#0f2b46">→</div>
+<div style="background:#dcfce7;border:2px solid #15803d;border-radius:6px;padding:8px 16px;text-align:center">
+<div style="font-weight:700;color:#15803d">Answer</div>
+<div style="font-size:0.45rem;color:#666">back to advisor</div>
+</div>
 </div>
 
-</div>
-<div>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:4px">
 
-<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Tool registry per agent</div>
+<div class="p-2 rounded" style="background:#e4eaf1;border-top:3px solid #0f2b46">
+<div style="font-size:0.65rem;font-weight:700;color:#0f2b46">Ask anything</div>
+<div style="font-size:0.5rem;color:#444;margin-top:2px;line-height:1.4">
 
-<div style="font-size:0.55rem;margin-top:4px">
-
-<div class="p-1 rounded" style="background:#e0f0f0;border-left:3px solid #0d6e6e;font-size:0.5rem">
-
-**A — Portfolio (8):** `get_holdings` · `get_portfolio_scenarios` · `calculate_allocation_drift` · `estimate_portfolio_risk` · `project_financial_goal` · `get_market_quote` · `get_external_price_history` · `get_client_learning_context`
-
-</div>
-
-<div class="p-1 rounded mt-1" style="background:#ece4f5;border-left:3px solid #5b2a86;font-size:0.5rem">
-
-**B — Briefing (9):** `get_client_profile` · `get_crm_notes` · `check_compliance_flags` · `search_market_news` · `get_holdings` · `list_previous_meetings` · `list_client_tasks` · `search_sources` · `read_source`
-
-</div>
-
-<div class="p-1 rounded mt-1" style="background:#e4eaf1;border-left:3px solid #0f2b46;font-size:0.5rem">
-
-**C — Orchestrator (5+2):** `get_upcoming_events` · `get_recent_emails` · `get_client_info` · `get_crm_summary` · `get_client_holdings` + `AgentTool(portfolio)` · `CappedBriefingAgentTool(briefing)`
-
-</div>
-
-</div>
-
+*"Garcia's next meeting?"* → calendar
+*"Thompson's emails"* → email search
+*"What is a Roth IRA?"* → knowledge
 
 </div>
 </div>
 
-<div class="p-1 rounded" style="background:#fff;border-left:3px solid #0f2b46;font-size:0.48rem;margin-top:2px">
+<div class="p-2 rounded" style="background:#e0f0f0;border-top:3px solid #0d6e6e">
+<div style="font-size:0.65rem;font-weight:700;color:#0d6e6e">Portfolio analysis</div>
+<div style="font-size:0.5rem;color:#444;margin-top:2px;line-height:1.4">
 
-**Infra:** Cloud Run · Cloud Build CD · Cloud Trace (OpenTelemetry) · `InMemorySessionService` · Firestore · Fallback: `gemini-3.5-flash-lite` · 7 FastAPI routers
+*"Tax-loss harvest for Garcia"* → delegates to Portfolio Agent: market data, risk, drift
 
+</div>
+</div>
+
+<div class="p-2 rounded" style="background:#ece4f5;border-top:3px solid #5b2a86">
+<div style="font-size:0.65rem;font-weight:700;color:#5b2a86">Meeting prep</div>
+<div style="font-size:0.5rem;color:#444;margin-top:2px;line-height:1.4">
+
+*"Brief for Thompson"* → delegates to Briefing Agent: 6-section brief, compliance flags
+
+</div>
+</div>
+
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px">
+<div class="p-1 rounded" style="background:#fff;border-left:3px solid #0f2b46;font-size:0.5rem">
+
+**Under the hood:** 3 ADK agents · 22 tools · Gemini 3.8 Flash · learned memory injected each turn
+
+</div>
+<div class="p-1 rounded" style="background:#fff;border-left:3px solid #0f2b46;font-size:0.5rem">
+
+**Infra:** FastAPI on Cloud Run · Firestore · Cloud Trace · 7 routers · fallback to Flash Lite
+
+</div>
 </div>
 
 <!--
-The orchestrator uses before_agent_callback=inject_learned_memory to load
-intent_corrections, tool_notes, plan_templates + today_line + client_directory.
-Portfolio uses before_tool_callback=guard_client to enforce client_id.
-Briefing wraps all tools with nonblocking_tool and enforces MAX_TURNS budget.
-CappedBriefingAgentTool extends AgentTool to truncate the brief.
+The advisor sees a single chat interface. Penny routes simple lookups directly (80% of queries)
+and delegates complex tasks to sub-agents. The orchestrator injects learned memory before each turn
+so the system improves without retraining. All 13 synthetic client households are in Firestore.
 -->
 
 ---
@@ -485,15 +508,16 @@ and holdout (V01-V20, W01-W10). The learner only sees dev failures.
 
 ```mermaid
 flowchart LR
-    A["Run 62 cases"] --> B["Score"]
+    A["Run 62"] --> B["Score"]
     B --> C["LLM Judge"]
-    C --> D["Feedback"]
-    D --> E["Propose"]
+    B --> D["Human FB"]
+    C --> E["Propose"]
+    D --> E
     E --> F["Audit"]
     F --> G["Re-eval"]
     G --> H{"Gate"}
-    H -->|Pass| I["Promote"]
-    H -->|Fail| J["Reject"]
+    H -->|✓| I["Promote"]
+    H -->|✗| J["Reject"]
 ```
 
 </div>
