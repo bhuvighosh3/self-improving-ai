@@ -12,7 +12,7 @@ from self_improving_ai.agents.portfolio.answer_validation import unsupported_cur
 from self_improving_ai.agents.portfolio.model_errors import (
     classify_model_error, model_failure, provider_transient_failure, transient_provider_status,
 )
-from self_improving_ai.agents.portfolio.model_settings import portfolio_api_key
+from self_improving_ai.agents.portfolio.model_settings import VERTEX_PROJECT_MISSING, portfolio_connection
 from self_improving_ai.agents.portfolio.preference_learning.provider_backoff import active_wait, remember_wait
 from self_improving_ai.agents.portfolio.provenance import run_metadata
 from self_improving_ai.config import settings
@@ -68,21 +68,24 @@ async def run_portfolio_agent(message: str, *, model=None, lessons: str = "", cl
            "response": "", "model_tokens": 0, "metadata": run_metadata(lessons),
            "model_responses": 0, "elapsed_seconds": 0.,
            "task_outcome": "not_scored"}
-    key = portfolio_api_key() if model is None else ""
-    if model is None and not key:
-        run["result"] = model_failure("MISSING_MODEL_CONFIGURATION", "Configure Gemini in Connections before running the Agent.")
+    connection = portfolio_connection() if model is None else None
+    managed = bool(connection and connection.managed)
+    if connection and not connection.configured:
+        message = VERTEX_PROJECT_MISSING if managed else "Configure Gemini in Connections before running the Agent."
+        run["result"] = model_failure("MISSING_MODEL_CONFIGURATION", message)
         run["elapsed_seconds"] = time.perf_counter() - started
         return run
-    if key and (wait := active_wait(key, settings.portfolio_model)):
+    retry_identity = connection.retry_identity if connection else ""
+    if retry_identity and (wait := active_wait(retry_identity, settings.portfolio_model)):
         run["result"] = provider_transient_failure(wait.status, retry_at=wait.retry_at)
         run["elapsed_seconds"] = time.perf_counter() - started
         return run
 
     def transient_failure(status, exc=None):
         wait = None
-        if key:
+        if retry_identity:
             response = getattr(exc, "response", None)
-            wait = remember_wait(key, run["model"] or settings.portfolio_model, status,
+            wait = remember_wait(retry_identity, run["model"] or settings.portfolio_model, status,
                                  headers=getattr(response, "headers", None),
                                  payload=getattr(exc, "details", None))
         return provider_transient_failure(status, retry_at=wait.retry_at if wait else None)
@@ -94,6 +97,8 @@ async def run_portfolio_agent(message: str, *, model=None, lessons: str = "", cl
         status = transient_provider_status(getattr(error, "code", None), getattr(error, "message", ""))
         if status:
             provider_failure = transient_failure(status, error)
+        elif managed:
+            provider_failure = classify_model_error(error, managed=True)
         # Let ADK finish reporting the failed invocation.
         return None
     try:
@@ -104,9 +109,10 @@ async def run_portfolio_agent(message: str, *, model=None, lessons: str = "", cl
 
         from self_improving_ai.agents.portfolio.agent import create_portfolio_agent
 
-        agent = (create_portfolio_agent(model, client_id=client_id, learning_context=learning_context,
-                                        account_id=account_id)
-                 if client_id else create_portfolio_agent(model))
+        options = {"connection": connection} if connection else {}
+        if client_id:
+            options.update(client_id=client_id, learning_context=learning_context, account_id=account_id)
+        agent = create_portfolio_agent(model, **options)
         run["model"] = agent.model.model if model is None else type(model).__name__
         agent.on_model_error_callback = capture_model_error
         sessions = InMemorySessionService()
@@ -165,6 +171,7 @@ async def run_portfolio_agent(message: str, *, model=None, lessons: str = "", cl
         # SDK exceptions may contain request details or credentials.
         run["status"] = "error"
         status = transient_provider_status(getattr(exc, "code", None), getattr(exc, "message", ""))
-        run["result"] = provider_failure or (transient_failure(status, exc) if status else classify_model_error(exc))
+        run["result"] = provider_failure or (transient_failure(status, exc) if status
+                                            else classify_model_error(exc, managed=managed))
     run["elapsed_seconds"] = time.perf_counter() - started
     return run

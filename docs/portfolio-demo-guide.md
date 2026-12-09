@@ -6,7 +6,7 @@ In about seven minutes, show how routine portfolio work updates a client-specifi
 
 - Open the dashboard and select **Portfolio Analysis**. The [checkout setup](#start-with-a-fresh-local-learning-store) serves it at [localhost:8000](http://localhost:8000/). Use a fresh learning store for the example scores, or note the starting score if the household already has records.
 - In **Client preference learning**, check that **Learning module connected** is visible and pending records have finished. The main demonstration uses **Portfolio calculations** and a clean queue. These calculations and the learning from allocation trials can run without a Gemini answer.
-- For the optional agent and client-note examples, open **Connections**, check the configured Gemini model, and test it before the presentation. Leave keys out of the screen share.
+- The hosted **Connections** panel shows the managed Gemini model. Before the presentation, run a synthetic Portfolio Agent question and confirm the client-note example leaves the pending queue. A local connection can also be checked with **Test Gemini**. [Team deployment setup](usage.md#team-deployment)
 - Use the demo's synthetic holdings and the stated stock and bond assumptions throughout.
 
 ## Live walkthrough
@@ -72,6 +72,7 @@ $env:SIA_GOOGLE_CLOUD_PROJECT = 'demo-self-improving-ai-local'
 $env:GOOGLE_CLOUD_PROJECT = $env:SIA_GOOGLE_CLOUD_PROJECT
 $env:SIA_WORKSPACE_STORE = 'local'
 $env:GOOGLE_GENAI_USE_VERTEXAI = 'FALSE'
+$env:SIA_PORTFOLIO_AUTH_MODE = 'developer_api'
 $env:SIA_OTEL_EXPORTER = 'console'
 $env:SIA_PORTFOLIO_LEARNER_FACTORY = 'self_improving_ai.agents.portfolio.preference_learning.adapter:create_adapter'
 $demoDirectory = Join-Path $PWD ('.local-settings/portfolio-demo-' + [guid]::NewGuid())

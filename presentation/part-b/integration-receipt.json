@@ -1,16 +1,19 @@
 {
-  "original_source_sha256": "6ee9375c1f2838bd3fe5d0d42ecb7e80ffe27326d4095be4d2386164b0e24759",
-  "all_non_B_original_pages_unchanged": false,
+  "upstream_ref": "feat/presentation",
+  "upstream_commit": "1018101820e2fd95393960cf41ed72e7da2bb1a6",
+  "original_source_sha256": "4011b011733704842f401170a98041a960677f6600a2b83ad3f92efa5bd96060",
+  "all_non_B_original_pages_unchanged": true,
+  "other_non_B_original_pages_unchanged": 21,
   "B_original_text_preserved": true,
   "B_change": "only insert workflow diagram and scoped reflow",
   "our_extra_pages": "framework and B pilot after original B",
-  "total_pages": 19,
+  "total_pages": 24,
   "B_pages": [
     6,
     7,
     8
   ],
-  "product_changes": false,
-  "non_B_exception": "Slide 3: only Mermaid SVG label rendering and line-break syntax; all remaining slide content unchanged",
-  "other_non_B_original_pages_unchanged": 15
+  "product_changes_authored": false,
+  "upstream_pdf_pages": 22,
+  "integrated_pdf_reexported": false
 }

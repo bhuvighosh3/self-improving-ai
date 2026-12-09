@@ -364,6 +364,68 @@ def test_provider_quota_cooldown_preserves_pending_note_and_recovers_on_retry(ap
     assert completed["context"]["team_declared"][0]["source_event_id"] == "rate-limited-note"
 
 
+def test_managed_gemini_retries_original_note_and_shares_cooldown_with_agent(api, monkeypatch):
+    import httpx
+    from google import genai
+    from google.oauth2.credentials import Credentials
+
+    from self_improving_ai.agents.portfolio.preference_learning.parser import EXTRACTION_SCHEMA
+
+    monkeypatch.setattr(settings, "portfolio_auth_mode", "vertex")
+    monkeypatch.setattr(settings, "portfolio_model", "gemini-3.5-flash-lite")
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "synthetic-model-project")
+    monkeypatch.setenv("GOOGLE_CLOUD_LOCATION", "global")
+    monkeypatch.setenv("GOOGLE_API_KEY", "legacy-provider-secret")
+    monkeypatch.setattr(provider_backoff, "_waits", {})
+    now = [1_800_000_000]
+    monkeypatch.setattr(provider_backoff, "time", lambda: now[0])
+    learning.adapter_for(FACTORY, str(learning.workspace())).learner.parser = GeminiParser(
+        settings.portfolio_model)
+
+    requests = []
+    sdk_client = genai.Client
+
+    def respond(request):
+        assert request.url.host == "aiplatform.googleapis.com"
+        assert "/projects/synthetic-model-project/locations/global/" in request.url.path
+        assert "x-goog-api-key" not in request.headers
+        payload = json.loads(request.content)
+        assert payload["generationConfig"]["responseJsonSchema"] == EXTRACTION_SCHEMA
+        requests.append(payload)
+        if len(requests) == 1:
+            return httpx.Response(429, headers={"Retry-After": "5"}, json={"error": {
+                "code": 429, "status": "RESOURCE_EXHAUSTED", "message": "Synthetic quota limit"}})
+        return httpx.Response(200, json={"candidates": [{"finishReason": "STOP", "content": {
+            "role": "model", "parts": [{"text": json.dumps({"signals": [signal(STATEMENT)]})}],
+        }}]})
+
+    def connect(*, http_options, **kwargs):
+        assert kwargs["vertexai"] and "api_key" not in kwargs
+        return sdk_client(credentials=Credentials(token="local-fake-token"), **kwargs,
+            http_options=http_options.model_copy(update={
+                "httpx_client": httpx.Client(transport=httpx.MockTransport(respond))}))
+
+    monkeypatch.setattr(genai, "Client", connect)
+    note(api, STATEMENT, "managed-note")
+    pending = api.get(API).json()
+    number = pending["events"][0]["operation_number"]
+    retry_at = pending["events"][0]["update"]["issues"][-1]["retry_at"]
+    assert pending["pending_count"] == 1 and len(requests) == 1
+    run = asyncio.run(run_portfolio_agent("Calculate for a synthetic client", client_id=CLIENT))
+    assert run["result"]["error"]["code"] == "MODEL_RATE_LIMITED"
+    assert run["result"]["error"]["retry_at"] == retry_at
+    assert api.post(f"{API}/retry").json()["pending_count"] == 1
+    assert len(requests) == 1
+
+    now[0] += 6
+    recovered = api.post(f"{API}/retry").json()
+    assert len(requests) == 2 and recovered["pending_count"] == 0
+    assert recovered["events"][0]["operation_number"] == number
+    assert recovered["total_events"] == 1
+    assert recovered["context"]["working_risk_index"]["effective"] < 50
+    assert recovered["context"]["team_declared"][0]["source_event_id"] == "managed-note"
+
+
 def test_portfolio_agent_receives_and_loses_saved_context_after_retraction(api, monkeypatch):
     from self_improving_ai.agents.portfolio.service import run_portfolio_agent
 

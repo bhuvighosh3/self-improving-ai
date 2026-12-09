@@ -49,6 +49,11 @@
 .eval-bias-list { margin:0 0 12px; padding-left:18px; font-size:13px; display:flex; flex-direction:column; gap:4px; }
 .eval-bias-sub { font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.3px; margin-bottom:6px; }
 
+.eval-judge-message { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; border-radius:8px; font-size:13px; overflow-wrap:anywhere; }
+.eval-judge-message.ok { background:var(--green-soft,#e8f5e9); color:var(--green,#2e7d32); }
+.eval-judge-message.err { background:var(--red-soft,#fce4ec); color:var(--red,#c62828); }
+.eval-judge-dismiss { flex-shrink:0; font-size:12px; }
+
 /* Results Table */
 .eval-table-wrap { overflow-x:auto; }
 .eval-table { width:100%; border-collapse:collapse; font-size:13px; }

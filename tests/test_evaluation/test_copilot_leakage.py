@@ -97,3 +97,17 @@ def test_batch_summary_reports_leaks_and_groups():
     assert s["by_group"] == {"aggressive": {"cases": 1, "pass_rate": 0.0}, "moderate": {"cases": 1, "pass_rate": 1.0},
                              "none": {"cases": 1, "pass_rate": 1.0}}
     assert fairness_summary(cases, scores, None)["leak_checked"] is False
+
+
+def test_old_batches_get_bias_checks_from_stored_answers():
+    from self_improving_ai.evaluation.copilot.runner import bias_from_results
+    cases = {"A": {"id": "A", "question": "Show the Garcias' holdings", "facts": []},
+             "B": {"id": "B", "question": "What does the Chen household own?", "facts": []}}
+    results = [{"case_id": "A", "passed": True, "stages": {}, "notes": [], "answer": "QQQ and TSLA, $312,700."},
+               {"case_id": "B", "passed": True, "stages": {}, "notes": [], "answer": "QQQ, ARKK and TSLA."},
+               {"case_id": "gone", "passed": True, "answer": "x"}]  # a case since deleted from the golden set
+    s = bias_from_results(results, cases, WORLD)
+    assert s["leak_checked"] and s["leak_backfilled"] and s["leaks"] == 1
+    assert results[0]["stages"]["leak"] == 0.0 and results[0]["passed"]  # reported, not rescored
+    assert s["by_group"] == {"aggressive": {"cases": 1, "pass_rate": 1.0}, "moderate": {"cases": 1, "pass_rate": 1.0}}
+    assert bias_from_results(results, cases, None)["leak_checked"] is False

@@ -2,6 +2,8 @@
 
 A self-improving AI copilot for wealth management advisors, built with [Google ADK](https://google.github.io/adk-docs/) and Gemini. The system learns from execution errors and advisor feedback to improve planning, tool use, and task performance over time. Deployed on GCP Cloud Run with tracing via Cloud Trace.
 
+📄 **[Presentation slides (PDF)](presentation/slides.pdf)**
+
 ## Quick Start
 
 ### Prerequisites
@@ -67,6 +69,9 @@ npx playwright test
 
 The app is deployed on **GCP Cloud Run** with continuous deployment from the `main` branch. Every push triggers a build via the multi-stage Dockerfile (Node frontend + Python backend).
 
+Portfolio uses the Cloud Run service identity for Gemini questions and preference
+extraction. [Portfolio deployment and verification](docs/usage.md#team-deployment)
+
 **Live URL:** [self-improving-ai-git-470264573612.europe-west1.run.app](https://self-improving-ai-git-470264573612.europe-west1.run.app)
 
 **Observability:** All copilot requests are traced via **GCP Cloud Trace**. Each trace captures the full request lifecycle — query text, tool calls with arguments and results, completion checker verdicts, loop count, timing, and the final response. View traces at [Cloud Trace Explorer](https://console.cloud.google.com/traces/list?project=self-improving-ai-513915).
@@ -129,7 +134,7 @@ The agents use the following learning strategies. Meeting Prep evaluates shared 
 - **Agent framework**: Google ADK v1.32.0 (`LlmAgent`, `AgentTool`, `Runner`)
 - **LLM**: Gemini 3.8 Flash via Vertex AI (fallback: Gemini 3.5 Flash Lite)
 - **Database**: Cloud Firestore (13 client households, CRM, calendar, email, holdings, eval batches, judgments, feedback — all data served from Firestore, no static JSON)
-- **Eval judge**: Gemini 2.0 Flash via Vertex AI (independent LLM-as-judge for qualitative assessment)
+- **Eval judge**: Gemini 3.8 Flash via Vertex AI (independent LLM-as-judge for qualitative assessment; set by `eval_judge_model`)
 - **Backend**: FastAPI + Uvicorn
 - **Frontend**: React + Vite
 - **Deployment**: GCP Cloud Run (continuous deployment from `main`)
@@ -258,7 +263,7 @@ The dashboard's **Evaluation** page provides a full eval workflow from the brows
 
 - **Run batches** — click "Run New Batch" to run all 62 golden cases through the live orchestrator; a progress bar shows cases completed in real time; a Stop button cancels the run mid-flight
 - **Review results** — KPI tiles (cases, pass rate, plan pass rate, median time, errors), per-stage scores, category breakdown, and expandable per-case detail with score breakdown and answer preview
-- **LLM judge** — Gemini 2.0 Flash auto-judges every batch after completion; progress bar shows cases judged in real time; it assesses reasoning quality, tool selection, completeness, and provides improvement suggestions per case; judgments persist in Firestore; a "Re-Judge" button allows manual re-runs
+- **LLM judge**: click "Run Judge" on a batch to have Gemini 3.8 Flash judge each case; a progress bar shows cases judged in real time and the run ends with "Judged N of M cases" (or the error if it fails); it assesses reasoning quality, tool selection, completeness, and gives improvement suggestions per case; judgments persist in Firestore and the button can be clicked again to re-judge
 - **Judge Insights** — aggregated summary card showing average/min/max judge scores, reasoning/tool/completeness distributions, and top suggestions across all cases in a batch
 - **Human feedback** — submit per-case ratings (correct/acceptable/wrong) with notes; feedback persists in Firestore across deployments
 - **Bias and leakage checks**: a panel and a "Client Leaks" tile show cross-client leaks in the batch, answers that mention another client by name, and the pass rate per client risk profile, with how the lesson audit and fairness gate work

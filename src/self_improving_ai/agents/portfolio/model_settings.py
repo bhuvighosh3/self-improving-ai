@@ -1,10 +1,16 @@
-"""Portfolio-specific Developer API configuration without changing shared settings."""
+"""Resolve Portfolio credentials without changing the team's runtime settings."""
 import os
+from dataclasses import dataclass, field
 from functools import cached_property
 
 from google.adk.models.google_llm import Gemini
-from google.genai import Client, types
+from google import genai
+from google.genai import types
 from pydantic import Field, SecretStr
+
+from self_improving_ai.config import settings
+
+VERTEX_PROJECT_MISSING = "Set GOOGLE_CLOUD_PROJECT for the managed Gemini connection."
 
 
 def portfolio_api_key() -> str:
@@ -14,15 +20,45 @@ def portfolio_api_key() -> str:
     return (os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY") or "").strip()
 
 
+@dataclass(frozen=True)
+class PortfolioConnection:
+    managed: bool = False
+    api_key: SecretStr = field(default_factory=lambda: SecretStr(""), repr=False)
+    project: str = ""
+    location: str = "global"
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.project if self.managed else self.api_key.get_secret_value())
+
+    @property
+    def retry_identity(self) -> str:
+        if self.managed:
+            return f"vertex:{self.project}:{self.location}"
+        return self.api_key.get_secret_value()
+
+    def client(self, http_options: types.HttpOptions) -> genai.Client:
+        if self.managed:
+            return genai.Client(vertexai=True, project=self.project, location=self.location,
+                                http_options=http_options)
+        return genai.Client(vertexai=False, api_key=self.api_key.get_secret_value(),
+                            http_options=http_options)
+
+
+def portfolio_connection(api_key: str | None = None) -> PortfolioConnection:
+    mode = settings.portfolio_auth_mode
+    if mode != "vertex":
+        key = portfolio_api_key() if api_key is None else api_key.strip()
+        vertex_flag = os.getenv("GOOGLE_GENAI_USE_ENTERPRISE", os.getenv("GOOGLE_GENAI_USE_VERTEXAI", ""))
+        if mode == "developer_api" or key or vertex_flag.lower() not in {"true", "1"}:
+            return PortfolioConnection(api_key=SecretStr(key))
+    return PortfolioConnection(managed=True, project=os.getenv("GOOGLE_CLOUD_PROJECT", "").strip(),
+                               location=os.getenv("GOOGLE_CLOUD_LOCATION", "").strip() or "global")
+
+
 class PortfolioGemini(Gemini):
-    api_key: SecretStr = Field(exclude=True, repr=False)
+    connection: PortfolioConnection = Field(exclude=True, repr=False)
 
     @cached_property
-    def api_client(self) -> Client:
-        # ADK documents overriding this property for explicit Client settings.
-        # No mutation of GOOGLE_API_KEY or the team's Vertex AI mode is needed.
-        http = types.HttpOptions(timeout=60000, retry_options=self.retry_options)
-        key = self.api_key.get_secret_value()
-        if not key and os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "").upper() == "TRUE":
-            return Client(http_options=http)  # no key: use the team's Vertex AI project
-        return Client(vertexai=False, api_key=key, http_options=http)
+    def api_client(self) -> genai.Client:
+        return self.connection.client(types.HttpOptions(timeout=60000, retry_options=self.retry_options))

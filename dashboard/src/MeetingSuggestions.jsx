@@ -29,7 +29,7 @@ export default function MeetingSuggestions({ onChoose, clientId = null, compact 
     {!items && !error && <p role="status">Looking for follow-ups…</p>}
     {items && !visible.length && <p className="meeting-muted">No follow-ups suggested yet. Mark “A follow-up meeting is needed” in a brief’s feedback to give the agent a starting point.</p>}
     {visible.slice(0, compact ? 2 : 5).map(item => <div className="meeting-suggestion" key={item.id}>
-      <div><strong>{item.event.title}</strong><p>{item.reason}</p><small>{item.event.date} · {item.event.start_time}–{item.event.end_time} · New York</small></div>
+      <div><strong>{item.event.title}</strong><p>{item.reason}</p><small>{item.event.date} · {item.event.start_time} to {item.event.end_time} · New York</small></div>
       <div className="meeting-actions"><button type="button" className="meeting-btn primary" disabled={busy === item.id} onClick={() => onChoose(item)}>Review suggestion</button><button type="button" className="meeting-btn" disabled={busy === item.id} onClick={() => dismiss(item.id)}>Dismiss</button></div>
     </div>)}
   </section>;

@@ -1,11 +1,17 @@
-"""Opt-in Gemini Developer API and explicit offline fixture adapters."""
+"""Gemini text extraction with a shared Vertex connection or a local Developer API key."""
 from __future__ import annotations
 from dataclasses import dataclass
 import json
 import os
 import re
 from urllib import request, error
+import httpx
+from google.auth.exceptions import DefaultCredentialsError, RefreshError
+from google.genai import errors, types
+
 from self_improving_ai.agents.portfolio.model_catalog import HYDROGEN_MODEL
+from self_improving_ai.agents.portfolio.model_errors import classify_model_error
+from self_improving_ai.agents.portfolio.model_settings import VERTEX_PROJECT_MISSING, portfolio_connection
 from .prompts import SYSTEM_PROMPT, PROMPT_VERSION
 from .provider_backoff import active_wait, remember_wait
 
@@ -109,7 +115,7 @@ class GeminiParser:
     def __init__(self, model=None, *, timeout=20, api_key=None):
         self.model = model or os.environ.get("PORTFOLIO_LEARNING_GEMINI_MODEL", "")
         if self.model and not re.fullmatch(r"gemini-[a-zA-Z0-9.-]+", self.model):
-            raise ValueError("Provide a Gemini Developer API model ID.")
+            raise ValueError("Provide a Gemini model ID.")
 
         # Credentials are loaded for the explicit live call, never stored in output.
         self.timeout = timeout
@@ -119,13 +125,14 @@ class GeminiParser:
         return self.parse_scoped(text, None)
 
     def parse_scoped(self, text, scope, *, prior_notes=()):
-        key = self._api_key
-        if key is None:
-            key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or ""
-        key = key.strip()
-        if not key or not self.model:
-            raise ParseError("model_configuration_missing", "Set a Gemini key and model ID.")
-        if wait := active_wait(key, self.model):
+        connection = portfolio_connection(self._api_key)
+        if not self.model:
+            raise ParseError("model_configuration_missing", "Set a Gemini model ID.")
+        if not connection.configured:
+            raise ParseError("model_configuration_missing",
+                             VERTEX_PROJECT_MISSING if connection.managed else "Set a Gemini API key.")
+        retry_identity = connection.retry_identity
+        if wait := active_wait(retry_identity, self.model):
             raise _provider_parse_error(wait)
         bindings = {field: scope[field] for field in ("account_id", "goal_id")
                     if scope and field in scope}
@@ -142,19 +149,56 @@ class GeminiParser:
                              "responseJsonSchema":EXTRACTION_SCHEMA,"maxOutputTokens":2048}
         if self.model == HYDROGEN_MODEL:
             generation_config.update(thinkingConfig={"thinkingLevel":"LOW"}, maxOutputTokens=8192)
-        payload = {"systemInstruction":{"parts":[{"text":instruction}]},
-                   "contents":[{"role":"user","parts":parts}], "generationConfig":generation_config}
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
-        req = request.Request(url, data=json.dumps(payload).encode(), headers={
-            "x-goog-api-key":key, "Content-Type":"application/json"}, method="POST")
         try:
-            with request.build_opener(_NoRedirect()).open(req, timeout=self.timeout) as resp:
-                result = json.loads(resp.read(256_000))
-            first = result["candidates"][0]
-            if first.get("finishReason") != "STOP":
+            if connection.managed:
+                with connection.client(types.HttpOptions(api_version="v1", timeout=int(self.timeout * 1000),
+                        retry_options=types.HttpRetryOptions(attempts=1))) as client:
+                    result = client.models.generate_content(model=self.model,
+                        contents=types.Content(role="user", parts=[types.Part(text=part["text"]) for part in parts]),
+                        config=types.GenerateContentConfig(system_instruction=instruction,
+                            response_mime_type=generation_config["responseMimeType"],
+                            response_json_schema=EXTRACTION_SCHEMA,
+                            max_output_tokens=generation_config["maxOutputTokens"],
+                            thinking_config=(types.ThinkingConfig(thinking_level="LOW")
+                                             if self.model == HYDROGEN_MODEL else None)))
+                first = result.candidates[0]
+                finish = first.finish_reason
+                response_parts = (first.content.parts or []) if first.content else []
+                raw = "".join(part.text or "" for part in response_parts if not part.thought)
+            else:
+                key = connection.api_key.get_secret_value()
+                payload = {"systemInstruction":{"parts":[{"text":instruction}]},
+                           "contents":[{"role":"user","parts":parts}], "generationConfig":generation_config}
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
+                req = request.Request(url, data=json.dumps(payload).encode(), headers={
+                    "x-goog-api-key":key, "Content-Type":"application/json"}, method="POST")
+                with request.build_opener(_NoRedirect()).open(req, timeout=self.timeout) as resp:
+                    result = json.loads(resp.read(256_000))
+                first = result["candidates"][0]
+                finish = first.get("finishReason")
+                raw = "".join(p.get("text", "") for p in first.get("content", {}).get("parts", [])
+                              if not p.get("thought"))
+                raw = raw.replace(key, "[REDACTED]")
+            if finish != "STOP":
                 raise ParseError("model_output_incomplete", "Model output was blocked or incomplete.")
-            raw = "".join(p.get("text", "") for p in first["content"]["parts"] if not p.get("thought"))
-            return ParsePacket(raw.replace(key, "[REDACTED]"), "gemini_live", self.model, PROMPT_VERSION)
+            return ParsePacket(raw, "gemini_live", self.model, PROMPT_VERSION)
+        except errors.APIError as exc:
+            if exc.code in {429, 503}:
+                wait = remember_wait(retry_identity, self.model, exc.code,
+                                     headers=getattr(exc.response, "headers", None), payload=exc.details)
+                raise _provider_parse_error(wait) from None
+            if exc.code == 403:
+                detail = classify_model_error(exc, managed=True)["error"]
+                raise ParseError("model_access_denied", detail["message"]) from None
+            if exc.code == 401:
+                raise ParseError("model_authentication_failed",
+                                 "Check the application's Google Cloud credentials.") from None
+            if exc.code == 404:
+                raise ParseError("model_not_found",
+                                 "The Gemini model is unavailable in the shared project or location.") from None
+            raise ParseError("model_http_error", f"Provider HTTP status: {exc.code}.") from None
+        except (DefaultCredentialsError, RefreshError):
+            raise ParseError("model_authentication_failed", "Check the application's Google Cloud credentials.") from None
         except error.HTTPError as exc:
             if exc.code in {429, 503}:
                 try:
@@ -163,11 +207,13 @@ class GeminiParser:
                     payload = None
                 finally:
                     exc.close()
-                wait = remember_wait(key, self.model, exc.code, headers=exc.headers, payload=payload)
+                wait = remember_wait(retry_identity, self.model, exc.code, headers=exc.headers, payload=payload)
                 raise _provider_parse_error(wait) from None
             raise ParseError("model_http_error", f"Provider HTTP status: {exc.code}.") from None
-        except TimeoutError:
+        except (TimeoutError, httpx.TimeoutException):
             raise ParseError("model_timeout", "Model call timed out.") from None
+        except httpx.TransportError:
+            raise ParseError("model_network_error", "Model endpoint did not respond successfully.") from None
         except error.URLError as exc:
             code = "model_timeout" if isinstance(exc.reason, TimeoutError) else "model_network_error"
             raise ParseError(code, "Model endpoint did not respond successfully.") from None

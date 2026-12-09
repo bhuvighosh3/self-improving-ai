@@ -261,7 +261,7 @@ export default function CustomerLearning({client,clientName,group,refresh,disabl
         <span className={'learning-badge '+(view?.status==='connected'?'is-ready':'')}>
           {view ? labels[view.status]||view.status : error?'Could not load client records. Please retry.':'Loading client records…'}
         </span>
-        <span>Pending <b>{pendingCount??'—'}</b>{reviewCount>0 && <> · Needs review <b>{reviewCount}</b></>}</span>
+        <span>Pending <b>{pendingCount??'-'}</b>{reviewCount>0 && <> · Needs review <b>{reviewCount}</b></>}</span>
       </div>
     </header>
     {providerIssue && <p className="learning-notice" role="status">

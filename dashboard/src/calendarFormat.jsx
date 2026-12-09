@@ -22,7 +22,7 @@ export function timeRange(event) {
   const format = value => new Intl.DateTimeFormat("en-US", {
     timeZone: CALENDAR_ZONE, hour: "numeric", minute: "2-digit",
   }).format(new Date(value));
-  return `${format(event.starts_at)} – ${format(new Date(event.starts_at).getTime() + (event.duration_minutes || 60) * 60000)}`;
+  return `${format(event.starts_at)} to ${format(new Date(event.starts_at).getTime() + (event.duration_minutes || 60) * 60000)}`;
 }
 export function meetingLabel(event) {
   return `${dayLabel(dateKey(event.starts_at), { weekday: "long", month: "short", day: "numeric" })} · ${timeRange(event)} · New York`;

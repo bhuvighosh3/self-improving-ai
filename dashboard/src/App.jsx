@@ -12,13 +12,15 @@ import { CalendarSymbol } from "./calendarFormat";
 import { eventJob } from "./calendarWorkflow";
 
 const COLORS = ["#3563e9","#7c3aed","#16a34a","#ca8a04","#dc2626","#db2777","#0284c7","#ea580c"];
-const TICKER_C = {VTSAX:"#3563e9",VTIAX:"#7c3aed",BND:"#16a34a",AAPL:"#dc2626",QQQ:"#ca8a04",ARKK:"#db2777",TSLA:"#0284c7",MUB:"#ea580c",VYM:"#6d28d9",VTIP:"#0d9488"};
+const TICKER_C = {VTSAX:"#3563e9",VTIAX:"#7c3aed",BND:"#16a34a",AAPL:"#dc2626",QQQ:"#ca8a04",ARKK:"#db2777",TSLA:"#0284c7",MUB:"#ea580c",VYM:"#6d28d9",VTIP:"#0d9488",
+  VTI:"#1d4ed8",VXUS:"#9333ea",VGT:"#be123c",VGIT:"#15803d",VNQ:"#b45309",MSFT:"#0891b2",VGSTX:"#4f46e5",VMFXX:"#64748b"};
+const EXTRA_C = ["#2563eb","#c026d3","#059669","#d97706","#e11d48","#0e7490","#7c2d12","#4338ca"];
+function tickerColor(t){if(TICKER_C[t])return TICKER_C[t];let h=0;for(const ch of t)h=(h*31+ch.charCodeAt(0))>>>0;return EXTRA_C[h%EXTRA_C.length]}
 const RISK_CHIP = {conservative:"chip-green",moderate:"chip-accent",aggressive:"chip-red"};
 const INTENT_CHIP = {portfolio_projection:"chip-accent",meeting_briefing:"chip-violet",tax_estimation:"chip-amber",risk_analysis:"chip-green",income_planning:"chip-accent",compliance_check:"chip-red",general:"chip-teal"};
-const SECTOR_CHIP = {macro:"chip-accent",tech:"chip-violet",fixed_income:"chip-green",real_estate:"chip-amber",international:"chip-accent",tax:"chip-amber",equities:"chip-green",regulatory:"chip-red",auto:"chip-violet",lifestyle:"chip-red",entertainment:"chip-red",health:"chip-green"};
 const AGENT_DOT = {request_orchestrator:"#3563e9",portfolio_estimation_agent:"#16a34a",meeting_briefing_agent:"#7c3aed"};
 
-function fmt$(n){return n>=1e6?`$${(n/1e6).toFixed(1)}M`:n>=1e3?`$${(n/1e3).toFixed(0)}K`:`$${n}`}
+function fmt$(n){const v=Number(n)||0,a=Math.abs(v),s=v<0?"-":"";return a>=1e6?`${s}$${(a/1e6).toFixed(1)}M`:a>=1e3?`${s}$${(a/1e3).toFixed(0)}K`:`${s}$${Math.round(a)}`}
 function pct(v,t){return t?((v/t)*100).toFixed(1):0}
 
 function Ic({d,s=16}){return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{__html:d}}/>}
@@ -35,22 +37,67 @@ const ic={
   send:'<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
   calendar:'<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
   mail:'<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>',
+  doc:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
+  network:'<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><line x1="12" y1="7.5" x2="5" y2="16.5"/><line x1="12" y1="7.5" x2="19" y2="16.5"/>',
 };
 
-const PAGE_TITLE={calendar:"Calendar",email:"Inbox",portfolio:"Portfolio Analysis",copilot:"Copilot",meeting:"Meeting Prep",dashboard:"Overview",clients:"Clients",requests:"Requests",news:"News",agents:"Agents",eval:"Evaluation"};
+const PAGE_TITLE={calendar:"Calendar",email:"Inbox",portfolio:"Portfolio Analysis",copilot:"Penny",meeting:"Meeting Prep",dashboard:"Overview",clients:"Clients",requests:"Requests",eval:"Evaluation"};
 
 /* ════ Copilot ════ */
-function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief}){
+function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief,sessions,setSessions,activeSessionId,setActiveSessionId}){
   const [input,setInput]=useState("");
   const [cid,setCid]=useState("");
+  const [renamingId,setRenamingId]=useState(null);
+  const [renameText,setRenameText]=useState("");
+  const [sessionsLoading,setSessionsLoading]=useState(false);
   const conversationEnd=useRef(null);
   useEffect(()=>{conversationEnd.current?.scrollIntoView({behavior:"smooth",block:"end"})},[msgs,busy]);
+
+  useEffect(()=>{
+    setSessionsLoading(true);
+    fetch("/api/sessions").then(r=>r.json()).then(d=>{setSessions(d);setSessionsLoading(false);}).catch(()=>setSessionsLoading(false));
+  },[]);
+
+  async function loadSession(sid){
+    if(sid===activeSessionId)return;
+    setActiveSessionId(sid);
+    try{
+      const r=await fetch(`/api/sessions/${sid}`);
+      const d=await r.json();
+      setMsgs((d.messages||[]).map(m=>({...m,time:m.time||""})));
+    }catch{setMsgs([]);}
+  }
+
+  async function newChat(){
+    try{
+      const r=await fetch("/api/sessions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({})});
+      const d=await r.json();
+      setActiveSessionId(d.session_id);
+      setMsgs([]);
+      setSessions(p=>[d,...p]);
+    }catch{}
+  }
+
+  async function deleteSession(sid,e){
+    e.stopPropagation();
+    if(!confirm("Delete this conversation?"))return;
+    await fetch(`/api/sessions/${sid}`,{method:"DELETE"});
+    setSessions(p=>p.filter(s=>s.session_id!==sid));
+    if(activeSessionId===sid){setActiveSessionId(null);setMsgs([]);}
+  }
+
+  async function renameSession(sid){
+    if(!renameText.trim())return;
+    await fetch(`/api/sessions/${sid}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:renameText})});
+    setSessions(p=>p.map(s=>s.session_id===sid?{...s,title:renameText}:s));
+    setRenamingId(null);
+  }
 
   const hints=[
     "Get me ready for my 2pm with the Garcias",
     "How much tax if we sold all AAPL for the Garcias?",
     "Sustainable monthly withdrawal for Priya Patel?",
-    "Meeting briefing for Wei Chen — ARKK tax-loss harvesting",
+    "Meeting briefing for Wei Chen: ARKK tax-loss harvesting",
     "Is the Garcia portfolio properly diversified?",
     "Quick summary of the Thompson Trust",
   ];
@@ -62,9 +109,15 @@ function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief}){
     setMsgs(p=>[...p,{role:"user",text:t,time:ts()}]);
     setBusy(true);
     try{
-      const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:t,client_id:clientOverride||cid||null,meeting})});
+      const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:t,client_id:clientOverride||cid||null,meeting,session_id:activeSessionId})});
       const d=await r.json();
       if(!r.ok)throw new Error(typeof d.detail==="string"?d.detail:"Check the meeting details and try again.");
+      if(d.session_id&&d.session_id!==activeSessionId){
+        setActiveSessionId(d.session_id);
+        fetch("/api/sessions").then(r=>r.json()).then(setSessions).catch(()=>{});
+      }else{
+        setSessions(p=>p.map(s=>s.session_id===d.session_id?{...s,title:s.message_count===0?t.slice(0,60):s.title,last_message_preview:(d.response||"").slice(0,100),message_count:(s.message_count||0)+1}:s));
+      }
       setMsgs(p=>[...p.map((m,index)=>index===sourceIndex&&(d.brief||d.meeting_details)?{...m,meetingCompleted:true}:m),{role:"ai",text:d.response,intent:d.intent,agents:d.agents_used,steps:d.steps,client_id:d.client_id,mode:d.mode,brief:d.brief,meetingDetails:d.meeting_details,meetingResolution:d.meeting_resolution,meetingChoices:d.meeting_choices,time:ts()}]);
     }catch(error){
       setMsgs(p=>[...p,{role:"err",text:error.message==="Failed to fetch"?"Could not reach the server. Please try again.":error.message,time:ts()}]);
@@ -75,67 +128,91 @@ function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief}){
   function onKey(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}}
 
   return(
-    <div className="copilot">
-      <div className="copilot-scroll" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
-        <div className="copilot-inner">
-          {msgs.length===0&&(
-            <div className="co-empty">
-              <div className="co-empty-icon"><Ic d={ic.copilot} s={24}/></div>
-              <h3>How can I help?</h3>
-              <p>Ask about any client — portfolio projections, meeting prep, tax analysis, risk reviews. I'll route your request through the right agents.</p>
-              <div className="co-chips">
-                {hints.map((h,i)=><button key={i} className="co-chip" disabled={busy} onClick={()=>send(h)}>{h}</button>)}
+    <div className="copilot copilot-with-sidebar">
+      <div className="co-sidebar">
+        <button className="co-new-chat" onClick={newChat}><Ic d={ic.copilot} s={14}/> New Chat</button>
+        <div className="co-session-list">
+          {sessionsLoading&&<div className="co-session-loading">Loading...</div>}
+          {sessions.map(s=>(
+            <div key={s.session_id} className={`co-session-item ${activeSessionId===s.session_id?"active":""}`} onClick={()=>loadSession(s.session_id)}>
+              {renamingId===s.session_id?(
+                <input className="co-rename-input" value={renameText} onChange={e=>setRenameText(e.target.value)} onBlur={()=>renameSession(s.session_id)} onKeyDown={e=>{if(e.key==="Enter")renameSession(s.session_id);if(e.key==="Escape")setRenamingId(null);}} autoFocus onClick={e=>e.stopPropagation()}/>
+              ):(
+                <>
+                  <div className="co-session-title">{s.title||"New conversation"}</div>
+                  <div className="co-session-preview">{s.last_message_preview||""}</div>
+                </>
+              )}
+              <div className="co-session-actions">
+                <button title="Rename" onClick={e=>{e.stopPropagation();setRenamingId(s.session_id);setRenameText(s.title||"");}}>✎</button>
+                <button title="Delete" onClick={e=>deleteSession(s.session_id,e)}>✕</button>
               </div>
             </div>
-          )}
-
-          {msgs.map((m,i)=>(
-            <div key={i} className={`msg msg-${m.role}`}>
-              {m.role==="user"&&<div className="bubble bubble-user"><div className="bubble-text">{englishText(m.text)}</div><div className="bubble-time">{m.time}</div></div>}
-              {m.role==="ai"&&(
-                <div className="bubble bubble-ai">
-                  {m.steps?.length>0&&(
-                    <div className="trace">
-                      {m.steps.map((s,j)=>(
-                        <div key={j} className="trace-step">
-                          <div className="trace-dot" style={{background:AGENT_DOT[s.agent]||"#666"}}/>
-                          <div>
-                            <span className="trace-agent">{humanAgent(s.agent)}</span>{" "}
-                            <span className="trace-detail">{s.detail}</span>
-                            {s.tools_called?.length>0&&<div className="trace-tools">{s.tools_called.map(t=><span key={t} className="chip chip-accent">{t}</span>)}</div>}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <div className="bubble-text" dangerouslySetInnerHTML={{__html:renderMarkdown(englishText(m.text, "The model did not return an English answer. Please try again."))}}/>
-                  {m.meetingDetails&&!m.meetingCompleted&&<CopilotMeetingForm details={m.meetingDetails} clients={clients} busy={busy} resolution={m.meetingResolution} choices={m.meetingChoices} onLookup={clientId=>send("Prepare my next client meeting",null,i,clientId)} onGenerate={details=>send(`Prepare the meeting brief for ${clients.find(client=>client.client_id===details.client_id)?.profile.name||details.client_id} on ${details.meeting_date} at ${details.meeting_time}. Focus: ${details.focus}`,details,i)}/>}
-                  {m.meetingCompleted&&<p className="co-meeting-confirmed">Meeting request updated.</p>}
-                  {m.brief&&<button className="meeting-btn primary co-open-brief" onClick={()=>onOpenBrief(m.brief)}>Open Meeting Brief</button>}
-                  <div className="bubble-foot">
-                    {m.intent&&<span className={`chip ${INTENT_CHIP[m.intent]||"chip-accent"}`}>{m.intent.replace(/_/g," ")}</span>}
-                    <span className="bubble-time" style={{marginTop:0}}>{m.time}</span>
-                  </div>
-                </div>
-              )}
-              {m.role==="err"&&<div className="bubble bubble-err">{englishText(m.text)}</div>}
-            </div>
           ))}
-
-          {busy&&<div className="msg msg-ai"><div className="bubble bubble-ai"><div className="dots"><div className="dot"/><div className="dot"/><div className="dot"/></div></div></div>}
-          <div ref={conversationEnd}/>
         </div>
       </div>
+      <div className="co-main">
+        <div className="copilot-scroll" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
+          <div className="copilot-inner">
+            {msgs.length===0&&(
+              <div className="co-empty">
+                <div className="co-empty-icon"><Ic d={ic.copilot} s={24}/></div>
+                <h3>Penny — Your Wealth Management Copilot</h3>
+                <p>Ask about any client: portfolio projections, meeting prep, tax analysis or risk reviews. I'll route your request through the right agents.</p>
+                <div className="co-chips">
+                  {hints.map((h,i)=><button key={i} className="co-chip" disabled={busy} onClick={()=>send(h)}>{h}</button>)}
+                </div>
+              </div>
+            )}
 
-      <div className="co-input-area">
-        <div className="co-input-inner">
-          <select className="co-select" value={cid} onChange={e=>setCid(e.target.value)}>
-            <option value="">Auto-detect client</option>
-            {(clients||[]).map(c=><option key={c.client_id} value={c.client_id}>{c.profile?.name}</option>)}
-          </select>
-          <div className="co-row">
-            <textarea className="co-textarea" value={input} onChange={e=>setInput(e.target.value)} onKeyDown={onKey} placeholder="Ask about a client..." rows={1} disabled={busy}/>
-            <button className="co-send" onClick={()=>send()} disabled={!input.trim()||busy}><Ic d={ic.send} s={16}/></button>
+            {msgs.map((m,i)=>(
+              <div key={i} className={`msg msg-${m.role}`}>
+                {m.role==="user"&&<div className="bubble bubble-user"><div className="bubble-text">{englishText(m.text)}</div><div className="bubble-time">{m.time}</div></div>}
+                {m.role==="ai"&&(
+                  <div className="bubble bubble-ai">
+                    {m.steps?.length>0&&(
+                      <div className="trace">
+                        {m.steps.map((s,j)=>(
+                          <div key={j} className="trace-step">
+                            <div className="trace-dot" style={{background:AGENT_DOT[s.agent]||"#666"}}/>
+                            <div>
+                              <span className="trace-agent">{humanAgent(s.agent)}</span>{" "}
+                              <span className="trace-detail">{s.detail}</span>
+                              {s.tools_called?.length>0&&<div className="trace-tools">{s.tools_called.map(t=><span key={t} className="chip chip-accent">{t}</span>)}</div>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="bubble-text" dangerouslySetInnerHTML={{__html:renderMarkdown(englishText(m.text, "The model did not return an English answer. Please try again."))}}/>
+                    {m.meetingDetails&&!m.meetingCompleted&&<CopilotMeetingForm details={m.meetingDetails} clients={clients} busy={busy} resolution={m.meetingResolution} choices={m.meetingChoices} onLookup={clientId=>send("Prepare my next client meeting",null,i,clientId)} onGenerate={details=>send(`Prepare the meeting brief for ${clients.find(client=>client.client_id===details.client_id)?.profile.name||details.client_id} on ${details.meeting_date} at ${details.meeting_time}. Focus: ${details.focus}`,details,i)}/>}
+                    {m.meetingCompleted&&<p className="co-meeting-confirmed">Meeting request updated.</p>}
+                    {m.brief&&<button className="meeting-btn primary co-open-brief" onClick={()=>onOpenBrief(m.brief)}>Open Meeting Brief</button>}
+                    <div className="bubble-foot">
+                      {m.intent&&<span className={`chip ${INTENT_CHIP[m.intent]||"chip-accent"}`}>{m.intent.replace(/_/g," ")}</span>}
+                      <span className="bubble-time" style={{marginTop:0}}>{m.time}</span>
+                    </div>
+                  </div>
+                )}
+                {m.role==="err"&&<div className="bubble bubble-err">{englishText(m.text)}</div>}
+              </div>
+            ))}
+
+            {busy&&<div className="msg msg-ai"><div className="bubble bubble-ai"><div className="dots"><div className="dot"/><div className="dot"/><div className="dot"/></div></div></div>}
+            <div ref={conversationEnd}/>
+          </div>
+        </div>
+
+        <div className="co-input-area">
+          <div className="co-input-inner">
+            <select className="co-select" value={cid} onChange={e=>setCid(e.target.value)}>
+              <option value="">Auto-detect client</option>
+              {(clients||[]).map(c=><option key={c.client_id} value={c.client_id}>{c.profile?.name}</option>)}
+            </select>
+            <div className="co-row">
+              <textarea className="co-textarea" value={input} onChange={e=>setInput(e.target.value)} onKeyDown={onKey} placeholder="Ask about a client..." rows={1} disabled={busy}/>
+              <button className="co-send" onClick={()=>send()} disabled={!input.trim()||busy}><Ic d={ic.send} s={16}/></button>
+            </div>
           </div>
         </div>
       </div>
@@ -144,7 +221,7 @@ function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief}){
 }
 
 /* ════ Dashboard ════ */
-function Dashboard({stats,clients,requests,news}){
+function Dashboard({stats,clients,requests}){
   const allH={};
   (clients||[]).forEach(c=>c.accounts?.forEach(a=>a.holdings?.forEach(h=>{allH[h.ticker]=(allH[h.ticker]||0)+h.market_value})));
   const tot=Object.values(allH).reduce((s,v)=>s+v,0)||1;
@@ -163,10 +240,10 @@ function Dashboard({stats,clients,requests,news}){
         <div className="card-head"><span>Portfolio Allocation</span></div>
         <div className="card-body">
           <div className="alloc-bar">
-            {sorted.map(([t,v])=><div key={t} className="alloc-seg" style={{flex:v/tot,background:TICKER_C[t]||"#666"}}>{v/tot>0.06?t:""}</div>)}
+            {sorted.map(([t,v])=><div key={t} className="alloc-seg" style={{flex:v/tot,background:tickerColor(t)}}>{v/tot>0.06?t:""}</div>)}
           </div>
           <div className="alloc-legend">
-            {sorted.map(([t,v])=><div key={t} className="alloc-legend-item"><div className="alloc-swatch" style={{background:TICKER_C[t]||"#666"}}/>{t} {pct(v,tot)}%</div>)}
+            {sorted.map(([t,v])=><div key={t} className="alloc-legend-item"><div className="alloc-swatch" style={{background:tickerColor(t)}}/>{t} {pct(v,tot)}%</div>)}
           </div>
         </div>
       </div>
@@ -194,17 +271,6 @@ function Dashboard({stats,clients,requests,news}){
           <tbody>{(requests||[]).slice(0,5).map(r=>(
             <tr key={r.id}><td className="mono">{r.id}</td><td style={{maxWidth:260,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{r.request_text}</td><td><span className={`chip ${INTENT_CHIP[r.intent]||"chip-accent"}`}>{r.intent?.replace(/_/g," ")}</span></td></tr>
           ))}</tbody></table>
-        </div>
-      </div>
-      <div className="card">
-        <div className="card-head"><span>Latest News</span></div>
-        <div className="card-body">
-          {(news||[]).filter(n=>!["lifestyle","entertainment","health"].includes(n.sector)).slice(0,4).map(n=>(
-            <div key={n.id} style={{marginBottom:10,paddingBottom:10,borderBottom:"1px solid var(--border-subtle)"}}>
-              <div style={{fontSize:13,fontWeight:600}}>{n.headline}</div>
-              <div style={{display:"flex",gap:6,marginTop:3}}><span style={{fontSize:11,color:"var(--text-4)"}}>{n.date}</span><span className={`chip ${SECTOR_CHIP[n.sector]||"chip-accent"}`}>{n.sector}</span></div>
-            </div>
-          ))}
         </div>
       </div>
     </div>
@@ -267,8 +333,8 @@ function ClientDetail({client,onBack,onPrepare}){
       <div className="card">
         <div className="card-head"><span>Allocation</span><span style={{fontSize:12,color:"var(--text-3)"}}>{fmt$(tot)}</span></div>
         <div className="card-body">
-          <div className="alloc-bar">{sorted.map(([t,v])=><div key={t} className="alloc-seg" style={{flex:v/tot,background:TICKER_C[t]||"#666"}}>{v/tot>0.08?t:""}</div>)}</div>
-          <div className="alloc-legend">{sorted.map(([t,v])=><div key={t} className="alloc-legend-item"><div className="alloc-swatch" style={{background:TICKER_C[t]||"#666"}}/>{t} {fmt$(v)} ({pct(v,tot)}%)</div>)}</div>
+          <div className="alloc-bar">{sorted.map(([t,v])=><div key={t} className="alloc-seg" style={{flex:v/tot,background:tickerColor(t)}}>{v/tot>0.08?t:""}</div>)}</div>
+          <div className="alloc-legend">{sorted.map(([t,v])=><div key={t} className="alloc-legend-item"><div className="alloc-swatch" style={{background:tickerColor(t)}}/>{t} {fmt$(v)} ({pct(v,tot)}%)</div>)}</div>
         </div>
       </div>
 
@@ -281,7 +347,7 @@ function ClientDetail({client,onBack,onPrepare}){
                 <div className="acct-header"><span>{acct.account_id}</span><span className="chip chip-accent">{acct.type?.replace(/_/g," ")}</span></div>
                 <table><thead><tr><th>Ticker</th><th>Shares</th><th>Value</th><th>Basis</th><th>P/L</th></tr></thead>
                 <tbody>{acct.holdings?.map(h=>{const gl=h.market_value-h.cost_basis;return(
-                  <tr key={h.ticker}><td style={{fontWeight:600}}>{h.ticker}</td><td>{h.shares}</td><td>{fmt$(h.market_value)}</td><td className="mono">{fmt$(h.cost_basis)}</td><td className={gl>=0?"gain":"loss"}>{gl>=0?"+":""}{fmt$(gl)}</td></tr>
+                  <tr key={h.ticker}><td style={{fontWeight:600}}>{h.ticker}</td><td>{h.shares}</td><td>{fmt$(h.market_value)}</td><td className="mono">{fmt$(h.cost_basis)}</td><td className={gl>=0?"gain":"loss"}>{gl>0?"+":""}{fmt$(gl)}</td></tr>
                 )})}</tbody></table>
               </div>
             ))}
@@ -326,23 +392,6 @@ function Requests({requests}){
   );
 }
 
-/* ════ News ════ */
-function News({news}){
-  return(
-    <div className="news-list">
-      {(news||[]).map(n=>(
-        <div key={n.id} className="news-row">
-          <div className="news-date">{n.date}</div>
-          <div className="news-main">
-            <div className="news-hl">{n.headline}</div>
-            <div className="news-txt">{n.text}</div>
-            <div className="news-foot"><span className={`chip ${SECTOR_CHIP[n.sector]||"chip-accent"}`}>{n.sector}</span></div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /* ════ Agents ════ */
 function Agents({stats}){
@@ -399,12 +448,13 @@ export default function App(){
   const [stats,setStats]=useState(null);
   const [clients,setClients]=useState([]);
   const [requests,setRequests]=useState([]);
-  const [news,setNews]=useState([]);
   const [selClient,setSelClient]=useState(null);
   const [meetingClient,setMeetingClient]=useState(null);
   const [incomingBrief,setIncomingBrief]=useState(null);
   const [chatMessages,setChatMessages]=useState([]);
   const [chatBusy,setChatBusy]=useState(false);
+  const [chatSessions,setChatSessions]=useState([]);
+  const [activeSessionId,setActiveSessionId]=useState(null);
   const [calendarMeeting,setCalendarMeeting]=useState(null);
   const autoNoticeShown=useRef(false);
   const [calendarEvents,setCalendarEvents]=useState([]);
@@ -419,9 +469,13 @@ export default function App(){
     const controller=new AbortController();
     const load=()=>fetch("/api/meeting-preparations",{signal:controller.signal}).then(r=>r.ok?r.json():null)
       .then(state=>{if(state&&!controller.signal.aborted){setCalendarEvents(state.events);setReadyPreparations(state.events.filter(event=>new Date(event.starts_at)>new Date(state.now)).map(event=>eventJob(state,event)).filter(job=>job?.status==="ready").sort((a,b)=>new Date(state.events.find(event=>event.id===a.event_id).starts_at)-new Date(state.events.find(event=>event.id===b.event_id).starts_at)));}}).catch(()=>{});
-    load(); const timer=setInterval(load,1500);
-    return()=>{controller.abort();clearInterval(timer);};
-  },[]);
+    // Check often on pages that show prep state, rarely elsewhere, never while the tab is hidden.
+    const fast=page==="calendar"||page==="meeting";
+    const tick=()=>{if(!document.hidden)load();};
+    load(); const timer=setInterval(tick,fast?1500:15000);
+    document.addEventListener("visibilitychange",tick);
+    return()=>{controller.abort();clearInterval(timer);document.removeEventListener("visibilitychange",tick);};
+  },[page]);
 
   function acknowledgePreparations(briefId=null){
     setSeenPreparations(current=>{
@@ -450,7 +504,6 @@ export default function App(){
     f("/api/stats",setStats);
     f("/api/clients",setClients);
     f("/api/requests",setRequests);
-    f("/api/news",setNews);
   },[]);
 
   const nav=(p)=>{setPage(p);setSelClient(null);setMeetingClient(null);setIncomingBrief(null);if(p!=="calendar")setCalendarMeeting(null)};
@@ -464,8 +517,8 @@ export default function App(){
     {id:"dashboard",ic:ic.dash,label:"Overview"},
     {id:"clients",ic:ic.people,label:"Clients"},
     {id:"requests",ic:ic.inbox,label:"Requests"},
-    {id:"copilot",ic:ic.copilot,label:"Copilot"},
-    {id:"meeting",ic:ic.inbox,label:"Meeting Prep"},
+    {id:"copilot",ic:ic.copilot,label:"Penny"},
+    {id:"meeting",ic:ic.doc,label:"Meeting Prep"},
     {id:"portfolio",ic:ic.wrench,label:"Portfolio Analysis"},
     {id:"eval",ic:ic.bot,label:"Evaluation"},
   ];
@@ -500,16 +553,14 @@ export default function App(){
           </div>
         </div>
         <div className={page==="copilot"?"page-flush":"page"}>
-          {page==="copilot"&&<Copilot clients={clients} msgs={chatMessages} setMsgs={setChatMessages} busy={chatBusy} setBusy={setChatBusy} onOpenBrief={openMeetingBrief}/>}
+          {page==="copilot"&&<Copilot clients={clients} msgs={chatMessages} setMsgs={setChatMessages} busy={chatBusy} setBusy={setChatBusy} onOpenBrief={openMeetingBrief} sessions={chatSessions} setSessions={setChatSessions} activeSessionId={activeSessionId} setActiveSessionId={setActiveSessionId}/>}
           {page==="meeting"&&<MeetingPrepWorkspace key={incomingBrief?.id||meetingClient?.client_id||calendarMeeting?.id||"meeting-hub"} clients={clients} initialEvent={calendarMeeting} incomingBrief={incomingBrief} selectedClient={meetingClient} onBackToCalendar={event=>{if(event)setCalendarMeeting(event);setPage("calendar")}} onOpened={markPreparationSeen}/>}
           {page==="calendar"&&<CalendarPage clients={clients} onEditing={()=>{autoNoticeShown.current=true;}} onOpenEvent={openCalendarMeeting} onReplay={setActivePreparation} preferredDate={calendarMeeting?.starts_at} onOpenPreparations={()=>nav("meeting")}/>}
           {page==="email"&&<EmailPage clients={clients}/> }
-          {page==="dashboard"&&<Dashboard stats={stats} clients={clients} requests={requests} news={news}/>}
+          {page==="dashboard"&&<Dashboard stats={stats} clients={clients} requests={requests}/>}
           {page==="clients"&&!selClient&&<Clients clients={clients} onSelect={setSelClient}/>}
           {page==="clients"&&selClient&&<ClientDetail client={selClient} onBack={()=>setSelClient(null)} onPrepare={prepareMeeting}/>}
           {page==="requests"&&<Requests requests={requests}/>}
-          {page==="news"&&<News news={news}/>}
-          {page==="agents"&&<Agents stats={stats}/>}
           {page==="portfolio"&&<PortfolioPanel clients={clients}/>}
           {page==="eval"&&<EvalDashboard/>}
         </div>

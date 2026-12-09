@@ -28,7 +28,7 @@ def test_a_save_remove_and_restore_leave_shared_model_key_and_vertex_unchanged(t
         assert result.status_code==200
         agent=create_portfolio_agent()
         assert agent.model.model=="gemini-3.6-flash"
-        assert agent.model.api_key.get_secret_value()=="separate-portfolio-key"
+        assert agent.model.connection.api_key.get_secret_value()=="separate-portfolio-key"
         assert "separate-portfolio-key" not in repr(agent)
         assert "separate-portfolio-key" not in json.dumps(agent.model.model_dump())
         assert client.delete("/api/portfolio/connections/agent").status_code==200
@@ -52,7 +52,7 @@ def test_explicit_portfolio_client_uses_its_own_key_and_developer_api(monkeypatc
     def client(**kwargs):
         calls.append(kwargs)
         return object()
-    monkeypatch.setattr(model_settings,"Client",client)
+    monkeypatch.setattr(model_settings.genai,"Client",client)
     agent=create_portfolio_agent()
     _=agent.model.api_client
     assert calls[0]["api_key"]=="isolated-key"

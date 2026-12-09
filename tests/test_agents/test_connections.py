@@ -88,6 +88,72 @@ def test_nonlocal_client_cannot_change_connections_even_with_loopback_host():
         assert client.put("/api/portfolio/connections/market",json={"api_key":"never-save"}).status_code==403
 
 
+def test_cloud_connections_are_read_only_and_do_not_report_local_credentials(connection_client, monkeypatch):
+    monkeypatch.setattr(settings, "portfolio_auth_mode", "vertex")
+    monkeypatch.setenv("K_SERVICE", "synthetic-cloud-run")
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "team-project-private")
+    monkeypatch.setenv("TWELVE_DATA_API_KEY", "fake-market-secret")
+    with TestClient(app, base_url="https://dashboard.example", client=("198.51.100.8", 50000)) as remote:
+        response = remote.get("/api/portfolio/connections")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["agent"]["managed"] and data["agent"]["configured"]
+        assert data["agent"]["model"] == "gemini-3.5-flash-lite"
+        assert not data["local_settings"] and "market" not in data
+        assert "team-project-private" not in response.text and "fake-market-secret" not in response.text
+        assert remote.post("/api/portfolio/connections/agent/test").status_code == 403
+        assert remote.put("/api/portfolio/connections/agent", json={"api_key": "fake-key"}).status_code == 403
+    assert connection_client.delete("/api/portfolio/connections/agent").status_code == 403
+    assert connection_client.put("/api/portfolio/connections/agent", json={"model": "gemini-3.8-flash"}).status_code == 403
+    assert not connection_store.STORE_PATH.exists()
+
+
+def test_managed_gemini_probe_needs_no_key_and_ignores_legacy_keys(connection_client, monkeypatch):
+    from google import genai
+
+    monkeypatch.setattr(settings, "portfolio_auth_mode", "vertex")
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "synthetic-team")
+    monkeypatch.setenv("GOOGLE_CLOUD_LOCATION", "global")
+    monkeypatch.setenv("SIA_PORTFOLIO_API_KEY", "legacy-secret")
+    calls = []
+
+    class Probe:
+        def __init__(self, **options):
+            assert options["vertexai"] and "api_key" not in options
+            assert options["project"] == "synthetic-team" and options["location"] == "global"
+            self.models = self
+
+        def generate_content(self, **options):
+            calls.append(options["model"])
+            return types.GenerateContentResponse(candidates=[types.Candidate(
+                content=types.Content(parts=[types.Part(text="OK")]))])
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(genai, "Client", Probe)
+    result = connection_client.post("/api/portfolio/connections/agent/test", json={})
+    assert result.json()["status"] == "success"
+    assert calls == ["gemini-3.5-flash-lite"]
+    assert "legacy-secret" not in result.text
+    assert not connection_store.STORE_PATH.exists()
+
+
+def test_local_managed_model_selection_saves_the_model_without_accepting_a_key(connection_client, monkeypatch):
+    monkeypatch.setattr(settings, "portfolio_auth_mode", "vertex")
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "synthetic-team")
+    settings_view = connection_client.get("/api/portfolio/connections").json()
+    assert settings_view["local_settings"] and settings_view["agent"]["managed"]
+    assert "gemini-3.8-flash" in {option["id"] for option in settings_view["agent"]["model_options"]}
+    assert all("free_tier_available" not in option for option in settings_view["agent"]["model_options"])
+    response = connection_client.put("/api/portfolio/connections/agent", json={"model": "gemini-3.8-flash"})
+    assert response.status_code == 200 and response.json()["agent"]["model"] == "gemini-3.8-flash"
+    assert settings.portfolio_model == "gemini-3.8-flash"
+    response = connection_client.put("/api/portfolio/connections/agent", json={"api_key": "fake-key"})
+    assert response.status_code == 403 and "fake-key" not in response.text
+    assert connection_store.read_connections() == {"SIA_PORTFOLIO_MODEL": "gemini-3.8-flash"}
+
+
 def test_gemini_model_and_key_apply_without_restart(connection_client,monkeypatch):
     response=connection_client.put("/api/portfolio/connections/agent",json={
         "api_key":"fake-gemini-secret","model":"gemini-3.6-flash"})
