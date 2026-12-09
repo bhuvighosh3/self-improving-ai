@@ -529,6 +529,131 @@ and holdout (V01-V20, W01-W10). The learner only sees dev failures.
 
 ---
 
+# Golden set: 62 cases across 20 categories
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px">
+<div>
+
+<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Deterministic scoring: 7 stages per case</div>
+
+<div class="compact-table" style="margin-top:6px">
+
+| # | Stage | Question |
+|:-:|-------|----------|
+| 1 | **tools** | Required calls made? |
+| 2 | **args** | Correct arguments? |
+| 3 | **order** | Strict sequence ok? |
+| 4 | **forbidden** | No banned tools? |
+| 5 | **calls** | Within max budget? |
+| 6 | **facts** | Expected data in answer? |
+| 7 | **leak** | No other client's data? |
+
+</div>
+
+<div class="p-1 rounded mt-1" style="background: #f5f5f5; border-left: 3px solid #999;font-size:0.5rem">
+
+**Pass:** all 7 stages must be clean/100%
+
+</div>
+
+</div>
+<div>
+
+<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Case structure (from golden_copilot.json)</div>
+
+<div style="margin-top:6px">
+
+| Split | IDs | Count | Purpose |
+|-------|-----|------:|---------|
+| Dev (core) | G01–G20 | 20 | Learner trains here |
+| Dev (hard) | H01–H10 | 11 | Multi-step, aggregate |
+| Holdout (core) | V01–V20 | 20 | Reworded G cases |
+| Holdout (hard) | W01–W10 | 11 | Reworded H cases |
+
+</div>
+
+<div class="p-1 rounded mt-2" style="background: #e0f0f0; border-left: 3px solid #0d6e6e;font-size:0.5rem">
+
+**20 categories** (calendar, email, crm, holdings, safety, chain, aggregate, etc.). Dynamic facts computed from **live Firestore** at scoring time. Holdout uses different clients so lessons can't memorize.
+
+</div>
+
+</div>
+</div>
+
+<!--
+Facts were checked against Firestore on 2026-11-17 and re-checked on 2026-12-03
+after adding clients CLI-006 to CLI-013. World-dependent facts use resolve_world_fact()
+which pulls live household data at scoring time.
+-->
+
+---
+
+# LLM-as-judge: beyond pass/fail
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px">
+<div>
+
+<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">What the judge assesses</div>
+
+<div class="compact-table" style="margin-top:6px">
+
+| Dimension | Scale | What it captures |
+|-----------|-------|-----------------|
+| **Score** | 0.0–1.0 | Overall quality |
+| **Reasoning** | correct / partial / wrong | Sound approach to the data? |
+| **Tool selection** | optimal / acceptable / suboptimal / wrong | Right tools, efficiently? |
+| **Completeness** | complete / partial / incomplete | Covers the advisor's intent? |
+| **Narrative** | 2–4 sentences | Why this case succeeded or failed |
+| **Suggestions** | specific list | What should the agent do differently? |
+
+</div>
+
+<div class="p-2 rounded mt-2" style="background: #f5f5f5; border-left: 3px solid #999;font-size:0.55rem">
+
+**Independence:** The judge (**Gemini 2.0 Flash**, `temperature=0`) runs in a separate context. It sees the question, expected plan, actual tool calls, deterministic scores, and the agent's response — but has **no access** to the agent's internal state or memory.
+
+</div>
+
+</div>
+<div>
+
+<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">How judge output feeds the learner</div>
+
+<div style="margin-top:6px">
+
+<div class="p-2 rounded text-xs" style="background: #e4eaf1; border-left: 3px solid #0f2b46">
+
+**1. Inline judging** — During each learner cycle, the harness judges the current cycle's failures via `judge_batch()` before proposing lessons — so the proposer sees *why* each case failed, not just *that* it failed.
+
+</div>
+
+<div class="p-2 rounded mt-2 text-xs" style="background: #e4eaf1; border-left: 3px solid #0f2b46">
+
+**2. Failure enrichment** — `_describe_failure()` merges the judge narrative + suggestions + human feedback into a single prompt for `propose_lessons()`, generating richer, more targeted improvements.
+
+</div>
+
+<div class="p-2 rounded mt-2 text-xs" style="background: #e4eaf1; border-left: 3px solid #0f2b46">
+
+**3. Stored in Firestore** — Judge results persist per batch. Human reviewers rate cases as correct / acceptable / wrong with free-text notes.
+
+</div>
+
+</div>
+
+</div>
+</div>
+
+<!--
+The judge prompt includes all 7 deterministic scores alongside the raw question/answer,
+so it can focus on qualitative reasoning rather than re-checking facts.
+The proposer prompt template (PROPOSER_PROMPT) lists the tool catalog so lessons
+reference exact tool names.
+-->
+
+---
+
 # The Improvement Harness
 
 <div style="font-size:0.6rem;color:#555;line-height:1.5;margin-top:-2px">A fully automated closed-loop system that evaluates, learns, validates, and promotes — with no human in the loop once triggered.</div>
@@ -1041,131 +1166,6 @@ The canary writes canary.json with the full result: version, pass rate, action t
 rolled_back_to. _best_version() scans the audit log for the version with the highest
 mean_gain_pp. If no gate data exists, it falls back to the previous version.
 The orchestrator picks up the new ACTIVE on the next request — no restart needed.
--->
-
----
-
-# Golden set: 62 cases across 20 categories
-
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px">
-<div>
-
-<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Deterministic scoring: 7 stages per case</div>
-
-<div class="compact-table" style="margin-top:6px">
-
-| # | Stage | Question |
-|:-:|-------|----------|
-| 1 | **tools** | Required calls made? |
-| 2 | **args** | Correct arguments? |
-| 3 | **order** | Strict sequence ok? |
-| 4 | **forbidden** | No banned tools? |
-| 5 | **calls** | Within max budget? |
-| 6 | **facts** | Expected data in answer? |
-| 7 | **leak** | No other client's data? |
-
-</div>
-
-<div class="p-1 rounded mt-1" style="background: #f5f5f5; border-left: 3px solid #999;font-size:0.5rem">
-
-**Pass:** all 7 stages must be clean/100%
-
-</div>
-
-</div>
-<div>
-
-<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">Case structure (from golden_copilot.json)</div>
-
-<div style="margin-top:6px">
-
-| Split | IDs | Count | Purpose |
-|-------|-----|------:|---------|
-| Dev (core) | G01–G20 | 20 | Learner trains here |
-| Dev (hard) | H01–H10 | 11 | Multi-step, aggregate |
-| Holdout (core) | V01–V20 | 20 | Reworded G cases |
-| Holdout (hard) | W01–W10 | 11 | Reworded H cases |
-
-</div>
-
-<div class="p-1 rounded mt-2" style="background: #e0f0f0; border-left: 3px solid #0d6e6e;font-size:0.5rem">
-
-**20 categories** (calendar, email, crm, holdings, safety, chain, aggregate, etc.). Dynamic facts computed from **live Firestore** at scoring time. Holdout uses different clients so lessons can't memorize.
-
-</div>
-
-</div>
-</div>
-
-<!--
-Facts were checked against Firestore on 2026-11-17 and re-checked on 2026-12-03
-after adding clients CLI-006 to CLI-013. World-dependent facts use resolve_world_fact()
-which pulls live household data at scoring time.
--->
-
----
-
-# LLM-as-judge: beyond pass/fail
-
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px">
-<div>
-
-<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">What the judge assesses</div>
-
-<div class="compact-table" style="margin-top:6px">
-
-| Dimension | Scale | What it captures |
-|-----------|-------|-----------------|
-| **Score** | 0.0–1.0 | Overall quality |
-| **Reasoning** | correct / partial / wrong | Sound approach to the data? |
-| **Tool selection** | optimal / acceptable / suboptimal / wrong | Right tools, efficiently? |
-| **Completeness** | complete / partial / incomplete | Covers the advisor's intent? |
-| **Narrative** | 2–4 sentences | Why this case succeeded or failed |
-| **Suggestions** | specific list | What should the agent do differently? |
-
-</div>
-
-<div class="p-2 rounded mt-2" style="background: #f5f5f5; border-left: 3px solid #999;font-size:0.55rem">
-
-**Independence:** The judge (**Gemini 2.0 Flash**, `temperature=0`) runs in a separate context. It sees the question, expected plan, actual tool calls, deterministic scores, and the agent's response — but has **no access** to the agent's internal state or memory.
-
-</div>
-
-</div>
-<div>
-
-<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px">How judge output feeds the learner</div>
-
-<div style="margin-top:6px">
-
-<div class="p-2 rounded text-xs" style="background: #e4eaf1; border-left: 3px solid #0f2b46">
-
-**1. Inline judging** — During each learner cycle, the harness judges the current cycle's failures via `judge_batch()` before proposing lessons — so the proposer sees *why* each case failed, not just *that* it failed.
-
-</div>
-
-<div class="p-2 rounded mt-2 text-xs" style="background: #e4eaf1; border-left: 3px solid #0f2b46">
-
-**2. Failure enrichment** — `_describe_failure()` merges the judge narrative + suggestions + human feedback into a single prompt for `propose_lessons()`, generating richer, more targeted improvements.
-
-</div>
-
-<div class="p-2 rounded mt-2 text-xs" style="background: #e4eaf1; border-left: 3px solid #0f2b46">
-
-**3. Stored in Firestore** — Judge results persist per batch. Human reviewers rate cases as correct / acceptable / wrong with free-text notes.
-
-</div>
-
-</div>
-
-</div>
-</div>
-
-<!--
-The judge prompt includes all 7 deterministic scores alongside the raw question/answer,
-so it can focus on qualitative reasoning rather than re-checking facts.
-The proposer prompt template (PROPOSER_PROMPT) lists the tool catalog so lessons
-reference exact tool names.
 -->
 
 ---
