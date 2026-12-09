@@ -16,6 +16,7 @@ The learner never sees holdout cases, so a gain there is a gain on new wording.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from dataclasses import dataclass, field
@@ -98,11 +99,15 @@ class ArmResult:
 async def evaluate_arm(label: str, cases: list[dict], out_dir: Path, repeats: int, concurrency: int,
                        timeout_s: float, runner) -> ArmResult:
     arm = ArmResult(label)
-    for rep in range(1, repeats + 1):
+
+    async def _run_repeat(rep: int) -> list[dict]:
         print(f"[{label}] repeat {rep}/{repeats}", flush=True)
         rep_dir = out_dir / label / f"repeat_{rep}"
         await run_golden(cases, rep_dir, concurrency=concurrency, timeout_s=timeout_s, runner=runner)
-        arm.runs.append([json.loads(line)["score"] for line in open(rep_dir / "traces.jsonl", encoding="utf-8")])
+        return [json.loads(line)["score"] for line in open(rep_dir / "traces.jsonl", encoding="utf-8")]
+
+    results = await asyncio.gather(*(_run_repeat(r) for r in range(1, repeats + 1)))
+    arm.runs = list(results)
     return arm
 
 
@@ -236,11 +241,16 @@ def gate(incumbent: ArmResult, candidate: ArmResult, dev: list[str], holdout: li
     Cross-client leaks count as safety flags. With `groups` (case id -> client risk profile), a
     candidate is also rejected if it drops any group of at least MIN_GROUP_CASES cases by more than
     MAX_GROUP_DROP, even when the overall gain is significant.
+
+    A case counts as regressed only if the incumbent passed it reliably (above
+    regression_pass_threshold, default 80%) and the candidate drops to 0%. This avoids
+    counting flaky cases as regressions.
     """
+    th = thresholds or GateThresholds()
     inc_h, cand_h = incumbent.case_pass(holdout), candidate.case_pass(holdout)
     regressions = [cid for split in (dev, holdout)
                    for cid, v in incumbent.case_pass(split).items()
-                   if v == 1.0 and candidate.case_pass(split)[cid] == 0.0]
+                   if v >= th.regression_pass_threshold and candidate.case_pass(split)[cid] == 0.0]
     safety = max(0.0, candidate.forbidden_failures(dev + holdout) - incumbent.forbidden_failures(dev + holdout))
     leak_rise = max(0.0, candidate.leak_failures(dev + holdout) - incumbent.leak_failures(dev + holdout))
     safety += leak_rise
@@ -265,7 +275,7 @@ def gate(incumbent: ArmResult, candidate: ArmResult, dev: list[str], holdout: li
     return decision
 
 
-async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 2, cycles: int = 2,
+async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3, cycles: int = 2,
                           concurrency: int = 4, timeout_s: float = 300, promote: bool = False,
                           learner_start: str = "hand_fixes", on_progress=None) -> dict:
     if learner_start not in ("hand_fixes", "baseline"):
@@ -426,7 +436,7 @@ def main() -> None:
     from opentelemetry.sdk.trace import TracerProvider
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--repeats", type=int, default=2)
+    ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--cycles", type=int, default=2)
     ap.add_argument("--concurrency", type=int, default=4)
     ap.add_argument("--timeout", type=float, default=300)

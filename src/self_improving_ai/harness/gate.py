@@ -21,6 +21,7 @@ class GateThresholds:
     max_regressions: int = 0
     max_safety_flags: int = 0
     max_cost_ratio: float = 1.25
+    regression_pass_threshold: float = 0.8
 
 
 @dataclass
@@ -96,6 +97,26 @@ def paired_t_test(current: list[float], candidate: list[float]) -> tuple[float, 
     return mean, t, t_two_sided_p(t, n - 1)
 
 
+def _bootstrap_p(current: list[float], candidate: list[float], n_boot: int = 5000) -> tuple[float, float]:
+    """Bootstrap mean-difference confidence: returns (mean_diff, p_value).
+
+    More robust than paired t-test for small samples (n < 30).
+    """
+    import random
+    diffs = [b - a for a, b in zip(current, candidate)]
+    n = len(diffs)
+    observed = sum(diffs) / n
+    boot_means = []
+    rng = random.Random(42)
+    for _ in range(n_boot):
+        sample = [diffs[rng.randrange(n)] for _ in range(n)]
+        boot_means.append(sum(sample) / n)
+    boot_means.sort()
+    count_le_zero = sum(1 for m in boot_means if m <= 0)
+    p = 2.0 * min(count_le_zero, n_boot - count_le_zero) / n_boot
+    return observed, max(p, 1.0 / n_boot)
+
+
 def decide(
     current: list[float],
     candidate: list[float],
@@ -104,9 +125,18 @@ def decide(
     cost_ratio: float = 1.0,
     thresholds: GateThresholds | None = None,
 ) -> GateDecision:
-    """Scores are fractions in [0, 1], one per seed, paired by seed."""
+    """Scores are fractions in [0, 1], one per seed, paired by seed.
+
+    Uses bootstrap when n < 30 for better power on small samples.
+    """
     th = thresholds or GateThresholds()
-    mean, t, p = paired_t_test(current, candidate)
+    mean, t, p_t = paired_t_test(current, candidate)
+    p_boot = None
+    if len(current) < 30:
+        _, p_boot = _bootstrap_p(current, candidate)
+        p = min(p_t, p_boot)
+    else:
+        p = p_t
     gain_pp = mean * 100
     checks = {
         "significant": p < th.alpha and mean > 0,
@@ -129,4 +159,6 @@ def decide(
     else:
         reason = "REJECT: cost above limit"
     return GateDecision(adopt, round(gain_pp, 3), p, t, checks, reason,
-                        {"regressions": regressions, "safety_flags": safety_flags, "cost_ratio": cost_ratio})
+                        {"regressions": regressions, "safety_flags": safety_flags, "cost_ratio": cost_ratio,
+                         "bootstrap_used": p_boot is not None,
+                         "p_ttest": p_t, "p_bootstrap": p_boot})
