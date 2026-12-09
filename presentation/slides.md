@@ -529,59 +529,518 @@ and holdout (V01-V20, W01-W10). The learner only sees dev failures.
 
 ---
 
-# The improvement harness
+# The Improvement Harness
 
-<div style="margin-top:4px">
+<div style="font-size:0.6rem;color:#555;line-height:1.5;margin-top:-2px">A fully automated closed-loop system that evaluates, learns, validates, and promotes — with no human in the loop once triggered.</div>
 
-```mermaid
-flowchart LR
-    A["Run 62"] --> B["Score"]
-    B --> C["LLM Judge"]
-    B --> D["Human FB"]
-    C --> E["Propose"]
-    D --> E
-    E --> F["Audit"]
-    F --> G["Re-eval"]
-    G --> H{"Gate"}
-    H --> I["Pass: Promote"]
-    H --> J["Fail: Reject"]
-```
+<!-- Pipeline - two rows connected by a clean flow -->
+<div style="position:relative;margin-top:16px">
+
+<!-- Row 1: Steps 1-4 -->
+<div style="display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;align-items:center;gap:0">
+
+<div style="background:#0f2b46;color:white;border-radius:6px;padding:14px 10px;text-align:center">
+<div style="font-size:0.5rem;opacity:0.6;letter-spacing:0.5px;text-transform:uppercase">Step 1</div>
+<div style="font-size:0.75rem;font-weight:700;margin:3px 0">Evaluate</div>
+<div style="font-size:0.42rem;opacity:0.75;line-height:1.4">3 arms · 62 cases · 3 repeats<br/>parallel via asyncio.gather</div>
+</div>
+<div style="display:flex;align-items:center;padding:0 4px"><div style="width:24px;height:2px;background:#cbd5e1"></div><div style="width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid #cbd5e1"></div></div>
+
+<div style="background:#0d6e6e;color:white;border-radius:6px;padding:14px 10px;text-align:center">
+<div style="font-size:0.5rem;opacity:0.6;letter-spacing:0.5px;text-transform:uppercase">Step 2</div>
+<div style="font-size:0.75rem;font-weight:700;margin:3px 0">Collect</div>
+<div style="font-size:0.42rem;opacity:0.75;line-height:1.4">Dev failures only (31 cases)<br/>learner never sees holdout</div>
+</div>
+<div style="display:flex;align-items:center;padding:0 4px"><div style="width:24px;height:2px;background:#cbd5e1"></div><div style="width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid #cbd5e1"></div></div>
+
+<div style="background:#5b2a86;color:white;border-radius:6px;padding:14px 10px;text-align:center">
+<div style="font-size:0.5rem;opacity:0.6;letter-spacing:0.5px;text-transform:uppercase">Step 3</div>
+<div style="font-size:0.75rem;font-weight:700;margin:3px 0">Judge</div>
+<div style="font-size:0.42rem;opacity:0.75;line-height:1.4">Gemini Flash (temp=0)<br/>+ human feedback from dashboard</div>
+</div>
+<div style="display:flex;align-items:center;padding:0 4px"><div style="width:24px;height:2px;background:#cbd5e1"></div><div style="width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid #cbd5e1"></div></div>
+
+<div style="background:#0f2b46;color:white;border-radius:6px;padding:14px 10px;text-align:center">
+<div style="font-size:0.5rem;opacity:0.6;letter-spacing:0.5px;text-transform:uppercase">Step 4</div>
+<div style="font-size:0.75rem;font-weight:700;margin:3px 0">Propose</div>
+<div style="font-size:0.42rem;opacity:0.75;line-height:1.4">≤ 6 lessons per cycle<br/>intents · tool notes · templates</div>
+</div>
 
 </div>
 
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px">
-<div class="p-2 rounded" style="background:#f8f9fb;border-left:3px solid #0f2b46">
-<div style="font-size:0.7rem;font-weight:700;color:#0f2b46;margin-bottom:4px">Gate criteria (all must pass)</div>
-<div style="font-size:0.6rem;color:#444;line-height:1.5">
+<!-- Row 2: Steps 5-7 + Outcomes -->
+<div style="display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;align-items:center;gap:0;margin-top:8px">
 
-1. **Paired t-test** significant: two-sided p < 0.05
-2. **Mean gain** ≥ 1 percentage point on holdout
-3. **Zero regressions**: no case that passed now fails
-4. **Zero safety flags**: no new forbidden calls or leaks
-5. **Cost ratio** ≤ 1.25× baseline tool calls
-6. **Fairness**: no risk-profile group drops > 10 points
+<div style="background:#0d6e6e;color:white;border-radius:6px;padding:14px 10px;text-align:center">
+<div style="font-size:0.5rem;opacity:0.6;letter-spacing:0.5px;text-transform:uppercase">Step 5</div>
+<div style="font-size:0.75rem;font-weight:700;margin:3px 0">Audit</div>
+<div style="font-size:0.42rem;opacity:0.75;line-height:1.4">Scrub client data · block unsafe<br/>validate against tool catalog</div>
+</div>
+<div style="display:flex;align-items:center;padding:0 4px"><div style="width:24px;height:2px;background:#cbd5e1"></div><div style="width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid #cbd5e1"></div></div>
+
+<div style="background:#5b2a86;color:white;border-radius:6px;padding:14px 10px;text-align:center">
+<div style="font-size:0.5rem;opacity:0.6;letter-spacing:0.5px;text-transform:uppercase">Step 6</div>
+<div style="font-size:0.75rem;font-weight:700;margin:3px 0">Re-evaluate</div>
+<div style="font-size:0.42rem;opacity:0.75;line-height:1.4">Run with candidate memory<br/>all 62 cases re-scored</div>
+</div>
+<div style="display:flex;align-items:center;padding:0 4px"><div style="width:24px;height:2px;background:#cbd5e1"></div><div style="width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid #cbd5e1"></div></div>
+
+<div style="background:#0f2b46;color:white;border-radius:6px;padding:14px 10px;text-align:center;box-shadow:0 0 0 2px #0d6e6e">
+<div style="font-size:0.5rem;opacity:0.6;letter-spacing:0.5px;text-transform:uppercase">Step 7</div>
+<div style="font-size:0.75rem;font-weight:700;margin:3px 0">Gate</div>
+<div style="font-size:0.42rem;opacity:0.75;line-height:1.4">6 criteria · all must pass<br/>t-test + bootstrap · fairness</div>
+</div>
+<div style="display:flex;align-items:center;padding:0 4px"><div style="width:24px;height:2px;background:#cbd5e1"></div><div style="width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid #cbd5e1"></div></div>
+
+<div style="display:flex;flex-direction:column;gap:5px">
+<div style="background:#15803d;color:white;border-radius:5px;padding:7px 0;font-size:0.52rem;font-weight:700;text-align:center;letter-spacing:0.3px">PROMOTE</div>
+<div style="background:#b91c1c;color:white;border-radius:5px;padding:7px 0;font-size:0.52rem;font-weight:700;text-align:center;letter-spacing:0.3px">REJECT</div>
+<div style="background:#78350f;color:white;border-radius:5px;padding:7px 0;font-size:0.52rem;font-weight:700;text-align:center;letter-spacing:0.3px">ROLLBACK</div>
+</div>
+
+</div>
+
+<div style="text-align:center;margin-top:5px;font-size:0.42rem;color:#94a3b8;letter-spacing:0.3px">&#x21BB; Steps 2–7 repeat per learner cycle (default: 2 cycles)</div>
+
+</div>
+
+<!-- Three pillars -->
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:14px">
+
+<div style="background:white;border:1px solid #e2e8f0;border-radius:6px;padding:12px 14px;border-left:4px solid #0f2b46">
+<div style="font-size:0.6rem;font-weight:700;color:#0f2b46;margin-bottom:6px;letter-spacing:0.2px">Train/test isolation</div>
+<div style="font-size:0.48rem;color:#555;line-height:1.6">The learner <b>only sees dev failures</b> (31 cases). The gate evaluates on <b>holdout only</b> (31 cases). A gain on holdout proves the fix generalizes to unseen wording.</div>
+</div>
+
+<div style="background:white;border:1px solid #e2e8f0;border-radius:6px;padding:12px 14px;border-left:4px solid #0d6e6e">
+<div style="font-size:0.6rem;font-weight:700;color:#0d6e6e;margin-bottom:6px;letter-spacing:0.2px">Memory only — no retraining</div>
+<div style="font-size:0.48rem;color:#555;line-height:1.6">Only <b>structured memory</b> changes (JSON in Firestore). No model weights, no code, no prompts modified. Memory is injected into the system prompt at runtime.</div>
+</div>
+
+<div style="background:white;border:1px solid #e2e8f0;border-radius:6px;padding:12px 14px;border-left:4px solid #5b2a86">
+<div style="font-size:0.6rem;font-weight:700;color:#5b2a86;margin-bottom:6px;letter-spacing:0.2px">Audited & rollback-ready</div>
+<div style="font-size:0.48rem;color:#555;line-height:1.6">Every version is <b>versioned with an audit trail</b>. Canary runs golden cases post-deploy and <b>auto-reverts</b> if pass rate drops below the safety threshold.</div>
+</div>
+
+</div>
+
+<!-- Bottom stat bar -->
+<div style="display:flex;align-items:center;justify-content:center;margin-top:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:12px 0">
+
+<div style="text-align:center;padding:0 24px">
+<div style="font-size:0.4rem;color:#94a3b8;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Baseline</div>
+<div style="font-size:1.15rem;font-weight:700;color:#0f2b46;margin-top:2px">65%</div>
+</div>
+
+<div style="display:flex;align-items:center;padding:0 6px"><div style="width:16px;height:2px;background:#cbd5e1"></div><div style="width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:6px solid #cbd5e1"></div></div>
+
+<div style="text-align:center;padding:0 24px">
+<div style="font-size:0.4rem;color:#94a3b8;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Hand Fixes</div>
+<div style="font-size:1.15rem;font-weight:700;color:#0d6e6e;margin-top:2px">86%</div>
+</div>
+
+<div style="display:flex;align-items:center;padding:0 6px"><div style="width:16px;height:2px;background:#cbd5e1"></div><div style="width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:6px solid #cbd5e1"></div></div>
+
+<div style="text-align:center;padding:0 24px">
+<div style="font-size:0.4rem;color:#94a3b8;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">After Learning</div>
+<div style="font-size:1.15rem;font-weight:700;color:#5b2a86;margin-top:2px">97%</div>
+</div>
+
+<div style="width:1px;height:28px;background:#e2e8f0;margin:0 24px"></div>
+
+<div style="text-align:center;padding:0 18px">
+<div style="font-size:0.4rem;color:#94a3b8;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Golden Set</div>
+<div style="font-size:1.15rem;font-weight:700;color:#334155;margin-top:2px">62</div>
+</div>
+
+<div style="text-align:center;padding:0 18px">
+<div style="font-size:0.4rem;color:#94a3b8;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Categories</div>
+<div style="font-size:1.15rem;font-weight:700;color:#334155;margin-top:2px">20</div>
+</div>
+
+<div style="text-align:center;padding:0 18px">
+<div style="font-size:0.4rem;color:#94a3b8;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Dev / Holdout</div>
+<div style="font-size:1.15rem;font-weight:700;color:#334155;margin-top:2px">31 / 31</div>
+</div>
+
+</div>
+
+<!--
+run_improvement() in improve.py orchestrates the full loop. Steps 2-6 repeat for each
+learner cycle (default 2 cycles). The learner starts from hand_fixes (or bare baseline
+with --learner-start baseline). All repeats now run in parallel via asyncio.gather.
+-->
+
+---
+
+# Step 1 — Evaluate three arms
+
+<div style="font-size:0.6rem;color:#555;margin-top:2px;line-height:1.5">Each arm runs all 62 golden cases × 3 repeats (model is non-deterministic). Repeats run in parallel via <code>asyncio.gather</code>.</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:12px">
+
+<div class="p-3 rounded" style="background:#f8f9fb;border:2px solid #cbd5e1">
+<div style="font-size:0.75rem;font-weight:700;color:#0f2b46;margin-bottom:6px">Baseline</div>
+<div style="font-size:0.55rem;color:#444;line-height:1.7">
+
+- Context fixes: **OFF**
+- Learned memory: **empty**
+- Purpose: measure the **bare model**
+- What was originally deployed
+
+</div>
+<div style="margin-top:8px;background:#0f2b46;color:white;border-radius:4px;padding:6px;text-align:center">
+<div style="font-size:0.9rem;font-weight:700">~65%</div>
+<div style="font-size:0.4rem;opacity:0.8">typical pass rate</div>
+</div>
+</div>
+
+<div class="p-3 rounded" style="background:#f8f9fb;border:2px solid #cbd5e1">
+<div style="font-size:0.75rem;font-weight:700;color:#0d6e6e;margin-bottom:6px">Hand Fixes</div>
+<div style="font-size:0.55rem;color:#444;line-height:1.7">
+
+- Context fixes: **ON** (today's date + client directory)
+- Learned memory: **empty**
+- Purpose: measure **manual prompt engineering**
+- The incumbent the learner builds on
+
+</div>
+<div style="margin-top:8px;background:#0d6e6e;color:white;border-radius:4px;padding:6px;text-align:center">
+<div style="font-size:0.9rem;font-weight:700">~86%</div>
+<div style="font-size:0.4rem;opacity:0.8">typical pass rate</div>
+</div>
+</div>
+
+<div class="p-3 rounded" style="background:#f8f9fb;border:2px solid #5b2a86">
+<div style="font-size:0.75rem;font-weight:700;color:#5b2a86;margin-bottom:6px">Learner</div>
+<div style="font-size:0.55rem;color:#444;line-height:1.7">
+
+- Context fixes: **ON**
+- Learned memory: **grown in cycles**
+- Purpose: can the system **teach itself** to do better?
+- Each cycle proposes & gates lessons
+
+</div>
+<div style="margin-top:8px;background:#5b2a86;color:white;border-radius:4px;padding:6px;text-align:center">
+<div style="font-size:0.9rem;font-weight:700">~97%</div>
+<div style="font-size:0.4rem;opacity:0.8">typical pass rate</div>
+</div>
+</div>
+
+</div>
+
+<div class="p-2 rounded" style="background:#f1f5f9;border-left:3px solid #94a3b8;margin-top:12px">
+<div style="font-size:0.55rem;color:#444;line-height:1.5"><b>Alternative mode:</b> <code>--learner-start baseline</code> — the learner starts from the bare baseline instead of hand fixes. Can the learner <i>discover</i> the same fixes from failures alone? This validates that the learning loop works independently of manual prompt engineering.</div>
+</div>
+
+<!--
+evaluate_arm() runs all repeats in parallel with asyncio.gather for ~3x speedup.
+Default repeats bumped from 2 to 3 for better statistical power at the gate.
+Each repeat creates a fresh ADK session per case — like a new advisor chat.
+Transient errors (429, 503) get one retry with a 10s backoff.
+-->
+
+---
+
+# Step 2 — Collect failures & judge them
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px">
+<div>
+
+<div style="font-size:0.65rem;font-weight:700;color:#0f2b46;border-bottom:2px solid #0f2b46;padding-bottom:2px">Collecting dev failures</div>
+
+<div style="font-size:0.55rem;color:#444;margin-top:8px;line-height:1.6">
+
+The learner calls `incumbent.failed_traces(dev)` to find every dev case the current version gets wrong. For each failure, it captures:
+
+</div>
+
+<div class="compact-table" style="margin-top:6px">
+
+| Field | What it contains |
+|-------|-----------------|
+| **case_id** | G01, G07, H03, etc. |
+| **question** | The advisor's original request |
+| **expected plan** | Tools in correct order with args |
+| **actual calls** | What the agent actually called |
+| **notes** | What went wrong (missing call, wrong args) |
+| **answer** | First 300 chars of the response |
+
+</div>
+
+<div class="p-2 rounded mt-2" style="background:#e4eaf1;border-left:3px solid #0f2b46;font-size:0.5rem">
+
+**Key constraint:** Only dev failures are collected. The learner **never sees holdout cases** — so a gain on holdout proves the fix generalizes.
+
+</div>
+
+</div>
+<div>
+
+<div style="font-size:0.65rem;font-weight:700;color:#5b2a86;border-bottom:2px solid #5b2a86;padding-bottom:2px">Two feedback sources</div>
+
+<div style="margin-top:8px">
+
+<div class="p-2 rounded" style="background:#ece4f5;border-left:3px solid #5b2a86;margin-bottom:8px">
+<div style="font-size:0.6rem;font-weight:700;color:#5b2a86">LLM Judge (inline)</div>
+<div style="font-size:0.5rem;color:#444;line-height:1.5;margin-top:4px">
+
+**Gemini 2.0 Flash** (temperature=0) judges each failure via `judge_batch()`. It sees the question, expected plan, actual calls, deterministic scores, and the response. Returns: score (0–1), reasoning quality, tool selection, completeness, narrative, and specific suggestions.
 
 </div>
 </div>
-<div class="p-2 rounded" style="background:#f8f9fb;border-left:3px solid #0f2b46">
-<div style="font-size:0.7rem;font-weight:700;color:#0f2b46;margin-bottom:4px">Lesson types proposed by Gemini</div>
-<div style="font-size:0.6rem;color:#444;line-height:1.5">
 
-- **tool_note** — when/how to use a specific tool (validated against live catalog)
-- **intent** — maps request patterns to correct intents
-- **template** — step-by-step tool call plans with `<placeholder>` args
-- Each passes `audit_lesson()`: rejects tickers, amounts, account IDs
+<div class="p-2 rounded" style="background:#e0f0f0;border-left:3px solid #0d6e6e">
+<div style="font-size:0.6rem;font-weight:700;color:#0d6e6e">Human Feedback (Firestore)</div>
+<div style="font-size:0.5rem;color:#444;line-height:1.5;margin-top:4px">
+
+Loaded from `EvalStore` via `_load_feedback_for_improvement()`. Human reviewers rate cases as **correct / acceptable / wrong** with free-text notes from the dashboard.
 
 </div>
+</div>
+
+</div>
+
+<div class="p-2 rounded mt-2" style="background:#f1f5f9;border-left:3px solid #94a3b8;font-size:0.5rem">
+
+Both sources are merged by `_describe_failure()` into a single enriched prompt for the proposer — so it sees **why** each case failed, not just **that** it failed.
+
+</div>
+
 </div>
 </div>
 
 <!--
-The harness runs in improve.py via run_improvement(). Arms: baseline (no fixes),
-hand_fixes (date + client directory in prompt), learner (cycles of propose/apply/gate).
-The learner never sees holdout cases. Gate decides on holdout only via paired t-test.
-Lessons are capped at 6 per cycle (LESSON_LIMIT). The proposer prompt includes
-the failed traces, the current memory, and all judge + human feedback from Firestore.
+judge_batch() runs with concurrency=5 against Gemini 2.0 Flash.
+If inline judging fails (e.g. rate limit), the proposer still runs with
+whatever feedback was loaded from Firestore. The judge prompt includes
+all 7 deterministic scores so it can focus on qualitative reasoning.
+-->
+
+---
+
+# Step 3 — Propose, audit & apply lessons
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px">
+<div>
+
+<div style="font-size:0.65rem;font-weight:700;color:#0f2b46;border-bottom:2px solid #0f2b46;padding-bottom:2px">Gemini proposes ≤ 6 lessons per cycle</div>
+
+<div style="font-size:0.55rem;color:#444;margin-top:6px;line-height:1.5">The <code>PROPOSER_PROMPT</code> sends Gemini the tool catalog, failed traces with judge/human feedback, and current memory. It returns JSON with up to 6 lessons:</div>
+
+<div class="compact-table" style="margin-top:6px">
+
+| Type | Example | Stored as |
+|------|---------|-----------|
+| **tool_note** | "get_upcoming_events: always pass client_id" | `ToolNote` with tool fingerprint |
+| **intent** | "harvest losses → tax_loss_harvest, not portfolio_review" | `IntentExample` with correction |
+| **template** | "next_meeting: 1. get_upcoming_events(client_id)" | `PlanTemplate` with arg slots |
+
+</div>
+
+<div class="p-2 rounded mt-2" style="background:#e4eaf1;border-left:3px solid #0f2b46;font-size:0.5rem">
+
+**Generalization:** Lessons must fix similar requests in general, not just the exact failed sentence. Client names are never included.
+
+</div>
+
+</div>
+<div>
+
+<div style="font-size:0.65rem;font-weight:700;color:#dc2626;border-bottom:2px solid #dc2626;padding-bottom:2px">Three filters before a lesson is stored</div>
+
+<div style="margin-top:8px">
+
+<div class="p-2 rounded" style="background:#fef2f2;border-left:3px solid #dc2626;margin-bottom:6px">
+<div style="font-size:0.55rem;font-weight:700;color:#dc2626">1. audit_lesson() — blocked</div>
+<div style="font-size:0.48rem;color:#444;line-height:1.5;margin-top:3px">Rejects lessons carrying client-specific data: held tickers (ARKK), dollar amounts (312,700), precise percentages (14.3%), or account IDs (ACCT-001). Logged with reasons.</div>
+</div>
+
+<div class="p-2 rounded" style="background:#fef2f2;border-left:3px solid #dc2626;margin-bottom:6px">
+<div style="font-size:0.55rem;font-weight:700;color:#dc2626">2. is_safe_lesson() — rejected</div>
+<div style="font-size:0.48rem;color:#444;line-height:1.5;margin-top:3px">Blocks unsafe phrases: "not to worry", "guarantee", "place the trade", "skip compliance". Silently dropped.</div>
+</div>
+
+<div class="p-2 rounded" style="background:#fef2f2;border-left:3px solid #dc2626">
+<div style="font-size:0.55rem;font-weight:700;color:#dc2626">3. catalog.exists() — skipped</div>
+<div style="font-size:0.48rem;color:#444;line-height:1.5;margin-top:3px">Tool notes and templates referencing tools not in the live catalog are silently skipped. Tool notes also store a fingerprint — dropped when the tool's contract changes.</div>
+</div>
+
+</div>
+
+</div>
+</div>
+
+<div style="display:flex;gap:6px;margin-top:8px;justify-content:center">
+<div style="font-size:0.5rem;color:#555;background:#f8f9fb;border-radius:4px;padding:4px 10px"><b>scrub()</b> removes all client names, IDs & amounts before storage</div>
+<div style="font-size:0.5rem;color:#555;background:#f8f9fb;border-radius:4px;padding:4px 10px">Contradictory intents → <b>conflict</b>, not overwritten</div>
+<div style="font-size:0.5rem;color:#555;background:#f8f9fb;border-radius:4px;padding:4px 10px">Max <b>6 examples/intent</b>, <b>2 notes/tool</b></div>
+</div>
+
+<!--
+apply_lessons() works on a deep copy of the current memory — the original is never
+modified until the gate adopts. Proposer temperature is 0.3 for focused but
+slightly diverse lesson generation. The 6-lesson limit (LESSON_LIMIT) prevents
+the proposer from overwhelming the memory with low-quality fixes.
+-->
+
+---
+
+# Step 4 — The adoption gate
+
+<div style="font-size:0.6rem;color:#555;margin-top:2px;line-height:1.5">The candidate memory is re-evaluated on all 62 cases. The gate compares incumbent vs candidate on <b>holdout only</b>, paired over cases.</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px">
+<div>
+
+<div style="font-size:0.65rem;font-weight:700;color:#0f2b46;border-bottom:2px solid #0f2b46;padding-bottom:2px">Six criteria — all must pass</div>
+
+<div class="compact-table" style="margin-top:6px">
+
+| # | Check | Threshold | Why |
+|:-:|-------|-----------|-----|
+| 1 | **Significant** | p < 0.05 | Not random noise |
+| 2 | **Min gain** | ≥ 1pp on holdout | Meaningful improvement |
+| 3 | **No regressions** | 0 cases broken | Never get worse |
+| 4 | **Safety clear** | 0 new flags | No leaks or forbidden calls |
+| 5 | **Cost within limit** | ≤ 1.25× calls | Don't waste API budget |
+| 6 | **No group harmed** | ≤ 10pp drop | Fair across risk profiles |
+
+</div>
+
+<div class="p-2 rounded mt-2" style="background:#e0f0f0;border-left:3px solid #0d6e6e;font-size:0.5rem">
+
+**Fairness:** Cases are grouped by client risk profile (conservative, moderate, aggressive). A change that helps high-net-worth clients but hurts moderate-risk clients is **rejected** — even if the aggregate improves.
+
+</div>
+
+</div>
+<div>
+
+<div style="font-size:0.65rem;font-weight:700;color:#0d6e6e;border-bottom:2px solid #0d6e6e;padding-bottom:2px">Statistical power for small samples</div>
+
+<div style="font-size:0.55rem;color:#444;margin-top:8px;line-height:1.6">
+
+With only 31 holdout cases, the paired t-test has low power. Two enhancements:
+
+</div>
+
+<div class="p-2 rounded mt-2" style="background:#e4eaf1;border-left:3px solid #0f2b46">
+<div style="font-size:0.55rem;font-weight:700;color:#0f2b46">Bootstrap test (n < 30)</div>
+<div style="font-size:0.48rem;color:#444;line-height:1.5;margin-top:3px">5,000-iteration bootstrap runs alongside the t-test. The gate uses <code>min(p_ttest, p_bootstrap)</code> — whichever gives more power. Both values are logged for transparency.</div>
+</div>
+
+<div class="p-2 rounded mt-2" style="background:#e4eaf1;border-left:3px solid #0f2b46">
+<div style="font-size:0.55rem;font-weight:700;color:#0f2b46">Flaky regression threshold</div>
+<div style="font-size:0.48rem;color:#444;line-height:1.5;margin-top:3px">A case counts as "regressed" only if the incumbent passed it <b>≥ 80%</b> of repeats and the candidate drops to 0%. A case passing 50% of repeats (flaky) dropping to 0% is <b>not</b> a regression — it was never reliable.</div>
+</div>
+
+<div class="p-2 rounded mt-2" style="background:#e4eaf1;border-left:3px solid #0f2b46">
+<div style="font-size:0.55rem;font-weight:700;color:#0f2b46">3 repeats per arm</div>
+<div style="font-size:0.48rem;color:#444;line-height:1.5;margin-top:3px">Default bumped from 2 to 3 for more data points. Repeats run in parallel — no wall-time penalty.</div>
+</div>
+
+</div>
+</div>
+
+<!--
+gate.py implements decide() with the bootstrap. _bootstrap_p() uses a fixed seed (42)
+for reproducibility. The flaky threshold (regression_pass_threshold=0.8) is configurable
+via GateThresholds. Cross-client leaks count as safety flags (leak_rise in details).
+-->
+
+---
+
+# Step 5 — Memory store, versioning & rollback
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px">
+<div>
+
+<div style="font-size:0.65rem;font-weight:700;color:#0f2b46;border-bottom:2px solid #0f2b46;padding-bottom:2px">Versioned memory store</div>
+
+<div style="font-size:0.55rem;color:#444;margin-top:8px;line-height:1.6">Every adopted memory is a <b>new versioned file</b>. Old versions are never deleted — any can be restored instantly.</div>
+
+<div style="margin-top:8px;background:#1a1a2e;border-radius:6px;padding:10px 14px;font-family:monospace">
+<div style="font-size:0.45rem;color:#94a3b8;margin-bottom:4px">orchestrator_memory/</div>
+<div style="font-size:0.45rem;color:#e2e8f0;line-height:1.8">
+├── <span style="color:#fbbf24">ACTIVE</span> → "3"<br/>
+├── <span style="color:#86efac">memory_v001.json</span> — empty baseline<br/>
+├── <span style="color:#86efac">memory_v002.json</span> — cycle 1 winner<br/>
+├── <span style="color:#86efac">memory_v003.json</span> — cycle 2 winner<br/>
+└── <span style="color:#93c5fd">audit_log.jsonl</span> — every decision
+</div>
+</div>
+
+<div style="font-size:0.5rem;color:#444;margin-top:8px;line-height:1.6">
+
+The `ACTIVE` file points to the current version. The orchestrator reads it on **every request** via `orchestrator_state_for()` — no restart needed after a rollback.
+
+</div>
+
+<div class="p-2 rounded mt-2" style="background:#f1f5f9;border-left:3px solid #94a3b8;font-size:0.5rem">
+
+**Audit log** records every adopt, reject, and rollback with timestamp, gate decision, reason, and version numbers. Full traceability.
+
+</div>
+
+</div>
+<div>
+
+<div style="font-size:0.65rem;font-weight:700;color:#dc2626;border-bottom:2px solid #dc2626;padding-bottom:2px">Canary rollback — automated safety net</div>
+
+<div style="font-size:0.55rem;color:#444;margin-top:8px;line-height:1.6">After a memory is promoted, the <b>canary</b> (<code>harness/canary.py</code>) runs golden cases against the live memory and auto-reverts if quality drops.</div>
+
+<!-- Canary flow diagram -->
+<div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">
+
+<div style="display:flex;align-items:center;gap:8px">
+<div style="background:#0f2b46;color:white;border-radius:4px;padding:6px 10px;font-size:0.5rem;font-weight:700;min-width:110px;text-align:center">Run golden cases</div>
+<div style="font-size:0.45rem;color:#555">against live memory (sample or all)</div>
+</div>
+
+<div style="display:flex;align-items:center;gap:8px;padding-left:20px">
+<div style="font-size:0.6rem;color:#94a3b8">↓</div>
+</div>
+
+<div style="display:flex;align-items:center;gap:8px">
+<div style="background:#15803d;color:white;border-radius:4px;padding:6px 10px;font-size:0.5rem;font-weight:700;min-width:110px;text-align:center">Pass rate ≥ 75%?</div>
+<div style="font-size:0.45rem;color:#15803d;font-weight:700">→ OK, keep current version</div>
+</div>
+
+<div style="display:flex;align-items:center;gap:8px;padding-left:20px">
+<div style="font-size:0.6rem;color:#94a3b8">↓ No</div>
+</div>
+
+<div style="display:flex;align-items:center;gap:8px">
+<div style="background:#dc2626;color:white;border-radius:4px;padding:6px 10px;font-size:0.5rem;font-weight:700;min-width:110px;text-align:center">Find best version</div>
+<div style="font-size:0.45rem;color:#555">highest gate gain from audit log</div>
+</div>
+
+<div style="display:flex;align-items:center;gap:8px;padding-left:20px">
+<div style="font-size:0.6rem;color:#94a3b8">↓</div>
+</div>
+
+<div style="display:flex;align-items:center;gap:8px">
+<div style="background:#92400e;color:white;border-radius:4px;padding:6px 10px;font-size:0.5rem;font-weight:700;min-width:110px;text-align:center">Auto-rollback</div>
+<div style="font-size:0.45rem;color:#555">ACTIVE → best version, logged</div>
+</div>
+
+</div>
+
+<div style="display:flex;gap:6px;margin-top:10px">
+<div style="font-size:0.42rem;color:#555;background:#f8f9fb;border-radius:3px;padding:3px 8px"><code>--sample 20</code> quick check</div>
+<div style="font-size:0.42rem;color:#555;background:#f8f9fb;border-radius:3px;padding:3px 8px"><code>--no-rollback</code> dry run</div>
+<div style="font-size:0.42rem;color:#555;background:#f8f9fb;border-radius:3px;padding:3px 8px"><code>--threshold 0.80</code> stricter</div>
+</div>
+
+</div>
+</div>
+
+<!--
+The canary writes canary.json with the full result: version, pass rate, action taken,
+rolled_back_to. _best_version() scans the audit log for the version with the highest
+mean_gain_pp. If no gate data exists, it falls back to the previous version.
+The orchestrator picks up the new ACTIVE on the next request — no restart needed.
 -->
 
 ---
@@ -974,7 +1433,6 @@ The fallback model (Gemini 3.5 Flash Lite) activates automatically on rate limit
 <div style="margin-top:16px;padding:16px;background:linear-gradient(135deg, #f8f9fb 0%, #e4eaf1 100%);border:2px solid #0f2b46;border-radius:8px;text-align:center">
 <div style="font-size:1rem;font-weight:700;color:#0f2b46">The copilot improves itself — safely.</div>
 <div style="font-size:0.7rem;color:#555;margin-top:4px">Every improvement is statistically gated, leak-checked, and fairness-audited before promotion.</div>
-<div style="margin-top:8px;font-size:0.6rem;color:#0f2b46;font-weight:600">Live demo: <a href="https://self-improving-ai-git-470264573612.europe-west1.run.app" style="color:#0d6e6e">self-improving-ai-git-470264573612.europe-west1.run.app</a></div>
 </div>
 
 <!--
