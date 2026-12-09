@@ -104,24 +104,24 @@ background: '#f5f5f5'
 
 ```mermaid
 flowchart TD
-    UI["React SPA"] -->|REST| API["FastAPI + Uvicorn"]
-    API -->|"Runner(agent=orchestrator)"| ORC["request_orchestrator\nAgent · Gemini 3.8 Flash"]
-    ORC -->|"AgentTool"| PORT["portfolio_agent\nAgent · Gemini 3.8 Flash"]
-    ORC -->|"CappedBriefingAgentTool"| BRIEF["briefing_discovery\nAgent · Gemini 3.8 Flash"]
-    ORC -->|"5 FunctionTools"| FS["Firestore"]
-    PORT -->|"8 FunctionTools"| FS
-    PORT -->|"get_market_quote\nget_external_price_history"| TD["Twelve Data API"]
-    BRIEF -->|"9 FunctionTools"| FS
-    ORC -.->|"before_agent_callback"| MEM["Memory\n(inject_learned_memory)"]
+    UI["React SPA"] -->|REST| API["FastAPI"]
+    API -->|Runner| ORC["Orchestrator"]
+    ORC -->|AgentTool| PORT["Portfolio"]
+    ORC -->|CappedAgentTool| BRIEF["Briefing"]
+    ORC -->|5 tools| FS["Firestore"]
+    PORT -->|8 tools| FS
+    PORT --> TD["Twelve Data"]
+    BRIEF -->|9 tools| FS
+    ORC -.->|callback| MEM["Memory"]
 ```
 
 <div class="compact-table" style="margin-top:4px">
 
-| Agent | ADK class | Tools | Callbacks |
-|-------|-----------|------:|-----------|
-| **C** Orchestrator | `Agent` | 5 + 2 sub-agents | `before_agent_callback` → inject memory |
-| **A** Portfolio | `Agent` | 8 | `before_tool_callback` → `guard_client` |
-| **B** Briefing | `Agent` | 9 (nonblocking) | `before_model_callback` → turn budget |
+| Agent | Tools | ADK Callback |
+|-------|------:|-----------|
+| **C** Orchestrator | 5 + 2 sub-agents | `before_agent_callback` → `inject_learned_memory` |
+| **A** Portfolio | 8 | `before_tool_callback` → `guard_client` |
+| **B** Briefing | 9 (nonblocking) | `before_model_callback` → turn budget |
 
 </div>
 
@@ -134,30 +134,32 @@ flowchart TD
 
 <div class="p-1 rounded" style="background:#e4eaf1;border-left:3px solid #0f2b46">
 
-**C — Orchestrator** (5 workspace + 2 sub-agents)
-`get_upcoming_events` · `get_recent_emails` · `get_client_info` · `get_crm_summary` · `get_client_holdings` · `AgentTool(portfolio)` · `CappedBriefingAgentTool(briefing)`
+**C — Orchestrator:** `get_upcoming_events` · `get_recent_emails` · `get_client_info` · `get_crm_summary` · `get_client_holdings` + `AgentTool(portfolio)` · `CappedBriefingAgentTool(briefing)`
 
 </div>
 
 <div class="p-1 rounded mt-1" style="background:#e0f0f0;border-left:3px solid #0d6e6e">
 
-**A — Portfolio** (8 tools, `guard_client` enforces `client_id`)
-`get_holdings` · `get_portfolio_scenarios` · `calculate_allocation_drift` · `estimate_portfolio_risk` · `project_financial_goal` · `get_market_quote` · `get_external_price_history` · `get_client_learning_context`
+**A — Portfolio:** `get_holdings` · `get_portfolio_scenarios` · `calculate_allocation_drift` · `estimate_portfolio_risk` · `project_financial_goal` · `get_market_quote` · `get_external_price_history` · `get_client_learning_context`
 
 </div>
 
 <div class="p-1 rounded mt-1" style="background:#ece4f5;border-left:3px solid #5b2a86">
 
-**B — Briefing** (9 tools, all wrapped with `nonblocking_tool`)
-`get_client_profile` · `get_crm_notes` · `check_compliance_flags` · `search_market_news` · `get_holdings` · `list_previous_meetings` · `list_client_tasks` · `search_sources` · `read_source`
+**B — Briefing:** `get_client_profile` · `get_crm_notes` · `check_compliance_flags` · `search_market_news` · `get_holdings` · `list_previous_meetings` · `list_client_tasks` · `search_sources` · `read_source`
 
 </div>
 
 </div>
 
-<div style="font-size:0.65rem;font-weight:700;color:#333;border-bottom:2px solid #555;padding-bottom:2px;margin-top:6px">FastAPI routers (7 modules)</div>
+<div class="p-1 rounded mt-2" style="background:#fff;border-left:3px solid #0f2b46;font-size:0.5rem">
+
+**Infra:** Cloud Run · Cloud Build CD · `CloudTraceSpanExporter` → Cloud Trace · `InMemorySessionService` per agent · Firestore persistence · Fallback: `gemini-3.5-flash-lite`
+
+</div>
 
 <div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap">
+<div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">7 FastAPI routers</div>
 <div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">preparation</div>
 <div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">portfolio</div>
 <div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">connections</div>
@@ -167,22 +169,15 @@ flowchart TD
 <div style="background:#e8ecf1;border-radius:3px;padding:2px 6px;font-size:0.5rem;color:#0f2b46;font-weight:600">evaluation</div>
 </div>
 
-<div class="p-1 rounded mt-2" style="background:#fff;border-left:3px solid #0f2b46;font-size:0.5rem">
-
-**Infra:** Cloud Run (continuous deploy via Cloud Build) · `CloudTraceSpanExporter` → Cloud Trace via OpenTelemetry · `InMemorySessionService` per agent · Firestore for all persistent state · Fallback model: `gemini-3.5-flash-lite` on rate limits
-
-</div>
-
 </div>
 </div>
 
 <!--
-The orchestrator (agent.py) uses before_agent_callback=inject_learned_memory to load
-intent_corrections, tool_notes, plan_templates + today_line + client_directory into state
-before each turn. Portfolio uses before_tool_callback=guard_client to enforce client_id
-on account-scoped tools. Briefing wraps all tools with nonblocking_tool and uses
-before_model_callback to enforce a MAX_TURNS budget on the discovery loop.
-CappedBriefingAgentTool extends AgentTool to truncate the brief before the orchestrator sees it.
+The orchestrator uses before_agent_callback=inject_learned_memory to load
+intent_corrections, tool_notes, plan_templates + today_line + client_directory.
+Portfolio uses before_tool_callback=guard_client to enforce client_id.
+Briefing wraps all tools with nonblocking_tool and enforces MAX_TURNS budget.
+CappedBriefingAgentTool extends AgentTool to truncate the brief.
 -->
 
 ---
