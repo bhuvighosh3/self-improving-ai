@@ -1,7 +1,126 @@
-.compact-table table {
+/* Global font styling — Times New Roman */
+html, body, .slidev-layout, .slidev-page,
+h1, h2, h3, h4, h5, h6,
+p, li, td, th, table, caption, figcaption,
+blockquote, .footnote, .slide-number {
+  font-family: 'Times New Roman', Times, serif !important;
+}
+
+code, pre, .shiki, .slidev-code {
+  font-family: 'Fira Code', 'Consolas', 'Monaco', monospace !important;
+}
+
+.mermaid {
+  font-family: 'Times New Roman', Times, serif !important;
+}
+
+:root {
+  --slidev-theme-primary: #0f2b46;
+  --slidev-theme-accent: #0f2b46;
+  --navy: #0f2b46;
+  --navy-bg: #e4eaf1;
+  --teal: #0d6e6e;
+  --teal-bg: #e0f0f0;
+  --purple: #5b2a86;
+  --purple-bg: #ece4f5;
+  --green: #15803d;
+  --green-bg: #dcfce7;
+  --green-border: #22c55e;
+  --amber: #92400e;
+  --amber-bg: #fef3c7;
+}
+
+.slidev-layout {
+  color: #1a1a1a;
+  background: #ffffff;
+  padding: 1.2rem 1.8rem;
+}
+
+h1 {
+  color: #0f2b46;
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.2;
+  margin-bottom: 0.2rem;
+}
+
+h2 {
+  color: #333333;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+h3 {
+  font-size: 0.85rem;
+  margin-top: 0;
+  margin-bottom: 0.2rem;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.65rem;
+  table-layout: auto;
+}
+
+th, td {
+  border: 1px solid #d1d5db;
+  padding: 2px 4px;
+  text-align: left;
+}
+
+:not(pre) > code {
+  background: #f0f0f0 !important;
+  color: #1a1a1a !important;
+  border-radius: 3px;
+  padding: 0 3px;
+}
+
+td code, th code {
   font-size: 0.6rem;
-  line-height: 1.15;
+  padding: 0 1px;
 }
-.compact-table td, .compact-table th {
-  padding: 1px 4px;
+
+th {
+  background: #f1f5f9;
+  font-weight: 600;
+  color: #334155;
 }
+
+.positive { color: #15803d; font-weight: 700; }
+.negative { color: #dc2626; font-weight: 700; }
+.neutral  { color: #64748b; }
+
+.key-number {
+  color: var(--navy);
+  font-weight: 700;
+  font-size: 1.1em;
+}
+
+.mermaid svg {
+  max-height: 300px;
+  width: 100%;
+}
+
+ul, ol {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  margin-top: 0.15rem;
+  margin-bottom: 0.15rem;
+}
+
+li { margin-bottom: 0.1em; }
+
+p {
+  margin-top: 0.2rem;
+  margin-bottom: 0.2rem;
+  font-size: 0.75rem;
+}
+
+.slidev-page-number {
+  font-size: 0.7rem;
+  color: #94a3b8;
+}
+
+.compact-table table { font-size: 0.6rem; line-height: 1.15; }
+.compact-table th, .compact-table td { padding: 1px 4px; }
