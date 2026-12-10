@@ -202,28 +202,28 @@ p {
 .b-embedded-workflow .pb-horizontal-arrow{font-size:21px}
 
 /* Only the Part B executive evaluation page. */
-.pb-eval-page{height:100%;position:relative;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;row-gap:16px;color:#0f2b46}
+.pb-eval-page{height:100%;position:relative;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;row-gap:10px;color:#0f2b46}
 .pb-eval-page .pb-topline{position:absolute;top:-1.2rem;left:-1.8rem;right:-1.8rem;height:4px;background:#5b2a86}
-.pb-eval-page h1{font-size:31px;line-height:1.12;margin:4px 0 0;color:#5b2a86;font-weight:700}
-.pb-eval-page h3{font-size:20px;line-height:1.2;color:#0f2b46;margin:0}
-.pb-eval-page p{font-size:18px;line-height:1.35;margin:0}
-.pb-eval-page .pb-eval-subtitle{font-size:17px;color:#475569}
-.pb-eval-page .pb-eval-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:48px;min-height:0;align-items:start;padding-top:4px}
-.pb-eval-page .pb-eval-edit p{font-size:17px;color:#475569;margin-top:6px}
-.pb-eval-page .pb-eval-memory{margin:18px 0;padding:14px 0 16px;border:0;border-top:1px solid #d6dce4;border-bottom:1px solid #d6dce4}
-.pb-eval-page .pb-eval-memory>span{font-size:15px;color:#475569}
-.pb-eval-page .pb-eval-memory p{font-size:25px;line-height:1.25;color:#5b2a86;margin-top:6px;max-width:35ch}
-.pb-eval-page .pb-eval-next h3{font-size:18px;margin-bottom:9px}
-.pb-eval-page .pb-eval-meeting{font-size:16px;color:#5b2a86;margin-bottom:5px}
-.pb-eval-page .pb-eval-source{display:block;font-size:13px;color:#475569;margin-top:8px}
-.pb-eval-page .pb-eval-proof{border-left:1px solid #d6dce4;padding-left:32px;align-self:stretch}
-.pb-eval-page .pb-eval-meta{font-size:14px;color:#475569;margin-top:6px}
-.pb-eval-page dl{display:grid;margin:16px 0 0}
-.pb-eval-page dl>div{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid #d6dce4}
+.pb-eval-page h1{font-size:28px;line-height:1.12;margin:2px 0 0;color:#5b2a86;font-weight:700}
+.pb-eval-page h3{font-size:17px;line-height:1.2;color:#0f2b46;margin:0}
+.pb-eval-page p{font-size:15px;line-height:1.3;margin:0}
+.pb-eval-page .pb-eval-subtitle{font-size:14px;color:#475569}
+.pb-eval-page .pb-eval-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:36px;min-height:0;align-items:start;padding-top:2px}
+.pb-eval-page .pb-eval-edit p{font-size:14px;color:#475569;margin-top:4px}
+.pb-eval-page .pb-eval-memory{margin:12px 0;padding:10px 0 12px;border:0;border-top:1px solid #d6dce4;border-bottom:1px solid #d6dce4}
+.pb-eval-page .pb-eval-memory>span{font-size:13px;color:#475569}
+.pb-eval-page .pb-eval-memory p{font-size:21px;line-height:1.25;color:#5b2a86;margin-top:4px;max-width:35ch}
+.pb-eval-page .pb-eval-next h3{font-size:15px;margin-bottom:6px}
+.pb-eval-page .pb-eval-meeting{font-size:13px;color:#5b2a86;margin-bottom:3px}
+.pb-eval-page .pb-eval-source{display:block;font-size:11px;color:#475569;margin-top:5px}
+.pb-eval-page .pb-eval-proof{border-left:1px solid #d6dce4;padding-left:28px;align-self:stretch}
+.pb-eval-page .pb-eval-meta{font-size:12px;color:#475569;margin-top:4px}
+.pb-eval-page dl{display:grid;margin:10px 0 0}
+.pb-eval-page dl>div{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #d6dce4}
 .pb-eval-page dl>div:first-child{padding-top:0}
-.pb-eval-page dt{font-size:18px;line-height:1.3}
-.pb-eval-page dd{font-size:29px;line-height:1.1;color:#5b2a86;margin:0;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.pb-eval-page dd small{display:block;font-size:13px;color:#475569;margin-top:5px}
-.pb-eval-page .pb-eval-bottom{border-top:1px solid #cbd5e1;padding-top:12px;display:grid;grid-template-columns:1.1fr 1fr;gap:32px;align-items:start}
-.pb-eval-page .pb-eval-bottom h3{font-size:18px;color:#5b2a86;line-height:1.3}
-.pb-eval-page .pb-eval-bottom p{font-size:17px;line-height:1.35}
+.pb-eval-page dt{font-size:15px;line-height:1.3}
+.pb-eval-page dd{font-size:24px;line-height:1.1;color:#5b2a86;margin:0;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pb-eval-page dd small{display:block;font-size:11px;color:#475569;margin-top:3px}
+.pb-eval-page .pb-eval-bottom{border-top:1px solid #cbd5e1;padding-top:8px;display:grid;grid-template-columns:1.1fr 1fr;gap:28px;align-items:start}
+.pb-eval-page .pb-eval-bottom h3{font-size:15px;color:#5b2a86;line-height:1.3}
+.pb-eval-page .pb-eval-bottom p{font-size:14px;line-height:1.3}
