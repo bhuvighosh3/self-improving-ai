@@ -219,12 +219,15 @@ have rich failure modes: wrong tools, wrong order, missing data, rounding errors
 -->
 
 ---
+layout: default
+class: b-original-augmented
+---
 
 <div style="border-top: 4px solid #5b2a86; margin: -1.2rem -1.8rem 0.5rem; padding: 0"></div>
 
 # <span style="color:#5b2a86">Agent B: Briefing Agent</span>
 
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px">
+<div class="b-original-columns" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px">
 <div>
 
 <div style="font-size:0.65rem;font-weight:700;color:#5b2a86;border-bottom:2px solid #5b2a86;padding-bottom:2px">What it does</div>
@@ -275,7 +278,18 @@ have rich failure modes: wrong tools, wrong order, missing data, rounding errors
 </div>
 </div>
 
-<div style="display:flex;gap:8px;margin-top:auto;justify-content:center;padding-top:8px">
+
+<div class="b-embedded-workflow pb-slide">
+<div class="pb-journey revision-journey">
+  <div class="pb-window"><h3>Calendar</h3><div class="pb-date">December 7–13</div><div class="pb-days"><span>M<br>7</span><span>T<br>8</span><span>W<br>9</span><span>T<br>10</span><span>F<br>11</span><span>S<br>12</span><span>S<br>13</span></div><div class="pb-event"><b>Garcia Family</b><span>Thursday, 2:00 PM</span></div></div>
+  <div class="pb-horizontal-arrow">→</div>
+  <div class="pb-window pb-notice"><h3>Your brief is ready</h3><p>Garcia Family</p><span class="pb-action">View meeting prep</span></div>
+  <div class="pb-horizontal-arrow">→</div>
+  <div class="pb-window"><h3>Meeting Prep</h3><p class="pb-date">Draft for review</p><div class="pb-outline"><span>Client context</span><span>Discussion priorities</span><span>Open actions <b>[MAIL]</b></span></div><div class="pb-controls"><span>Edit prep</span><span>Give feedback</span></div></div>
+</div>
+
+</div>
+<div class="b-original-badges" style="display:flex;gap:8px;margin-top:auto;justify-content:center;padding-top:8px">
 <div style="background:#5b2a86;color:white;border-radius:4px;padding:5px 16px;text-align:center">
 <div style="font-size:0.8rem;font-weight:700">6</div>
 <div style="font-size:0.4rem;opacity:0.85">brief sections</div>
@@ -295,6 +309,56 @@ The briefing agent produces the most visible output — a six-section meeting br
 Writing quality is subjective, so it learns primarily from advisor feedback.
 The CappedBriefingAgentTool wrapper prevents the full brief from overwhelming
 the orchestrator's context window on multi-step queries.
+-->
+
+---
+layout: default
+title: "Agent B: complete self-improvement framework"
+---
+
+<div class="pb-slide revision-framework"><div class="pb-topline"></div><div class="pb-kicker">Agent B / Self-improvement framework</div><h1>Two learning paths for the next preparation</h1><svg class="revision-svg" viewBox="-20 0 970 350" role="img" aria-label="meeting-learning"><defs><marker id="meeting-learning-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#5b2a86"/></marker></defs><text x="0" y="23" class="svg-lane">1  Client preference and feedback memory</text><path d="M170 83H205" fill="none" stroke="#5b2a86" stroke-width="1.6" marker-end="url(#meeting-learning-arrow)"/><path d="M385 83H420" fill="none" stroke="#5b2a86" stroke-width="1.6" marker-end="url(#meeting-learning-arrow)"/><path d="M590 83H625" fill="none" stroke="#5b2a86" stroke-width="1.6" marker-end="url(#meeting-learning-arrow)"/><path d="M765 83H800" fill="none" stroke="#5b2a86" stroke-width="1.6" marker-end="url(#meeting-learning-arrow)"/><g><rect x="0" y="45" width="170" height="76" rx="5" fill="#f4effa" stroke="#5b2a86"/><text x="85.0" y="71.5" text-anchor="middle" class="svg-title">Edits + feedback</text><text x="85.0" y="94.5" text-anchor="middle" class="svg-detail">Advisor review</text><text x="85.0" y="111.5" text-anchor="middle" class="svg-detail">Later meeting outcomes</text></g><g><rect x="205" y="45" width="180" height="76" rx="5" fill="#f4effa" stroke="#5b2a86"/><text x="295.0" y="71.5" text-anchor="middle" class="svg-title">Quality + rules</text><text x="295.0" y="94.5" text-anchor="middle" class="svg-detail">Bounded personalization</text><text x="295.0" y="111.5" text-anchor="middle" class="svg-detail">Remembering enabled</text></g><g><rect x="420" y="45" width="170" height="76" rx="5" fill="#f4effa" stroke="#5b2a86"/><text x="505.0" y="80.0" text-anchor="middle" class="svg-title">Client memory</text><text x="505.0" y="103.0" text-anchor="middle" class="svg-detail">Preferences + history</text></g><g><rect x="625" y="45" width="140" height="76" rx="5" fill="#f4effa" stroke="#5b2a86"/><text x="695.0" y="71.5" text-anchor="middle" class="svg-title">Profile lookup</text><text x="695.0" y="94.5" text-anchor="middle" class="svg-detail">Same client</text><text x="695.0" y="111.5" text-anchor="middle" class="svg-detail">Earlier feedback</text></g><g><rect x="800" y="45" width="120" height="76" rx="5" fill="#e6f3f1" stroke="#0d6e6e"/><text x="860.0" y="78.0" text-anchor="middle" class="svg-title">Next meeting</text><text x="860.0" y="99.0" text-anchor="middle" class="svg-title">preparation</text></g><text x="205" y="144" class="svg-detail">Concise rule: checked edit, ≥20 words and ≥15% shorter</text><text x="0" y="189" class="svg-lane">2  Evaluated reusable writing procedure</text><path d="M135 250H155" fill="none" stroke="#5b2a86" stroke-width="1.6" marker-end="url(#meeting-learning-arrow)"/><path d="M290 250H310" fill="none" stroke="#5b2a86" stroke-width="1.6" marker-end="url(#meeting-learning-arrow)"/><path d="M460 250H480" fill="none" stroke="#5b2a86" stroke-width="1.6" marker-end="url(#meeting-learning-arrow)"/><path d="M630 250H650" fill="none" stroke="#5b2a86" stroke-width="1.6" marker-end="url(#meeting-learning-arrow)"/><path d="M760 250H800" fill="none" stroke="#5b2a86" stroke-width="1.6" marker-end="url(#meeting-learning-arrow)"/><g><rect x="0" y="210" width="135" height="90" rx="5" fill="#f4effa" stroke="#5b2a86"/><text x="67.5" y="233.0" text-anchor="middle" class="svg-title">Checked</text><text x="67.5" y="254.0" text-anchor="middle" class="svg-title">revision</text><text x="67.5" y="277.0" text-anchor="middle" class="svg-detail">Advisor edit or</text><text x="67.5" y="294.0" text-anchor="middle" class="svg-detail">successful AI repair</text></g><g><rect x="155" y="210" width="135" height="90" rx="5" fill="#f4effa" stroke="#5b2a86"/><text x="222.5" y="241.5" text-anchor="middle" class="svg-title">Reflection</text><text x="222.5" y="262.5" text-anchor="middle" class="svg-title">agent</text><text x="222.5" y="285.5" text-anchor="middle" class="svg-detail">Action + exception</text></g><g><rect x="310" y="210" width="150" height="90" rx="5" fill="#f4effa" stroke="#5b2a86"/><text x="385.0" y="233.0" text-anchor="middle" class="svg-title">Inactive</text><text x="385.0" y="254.0" text-anchor="middle" class="svg-title">candidate</text><text x="385.0" y="277.0" text-anchor="middle" class="svg-detail">instruction, keywords</text><text x="385.0" y="294.0" text-anchor="middle" class="svg-detail">source_kinds</text></g><g><rect x="480" y="210" width="150" height="90" rx="5" fill="#f4effa" stroke="#5b2a86"/><text x="555.0" y="243.5" text-anchor="middle" class="svg-title">Paired replay</text><text x="555.0" y="266.5" text-anchor="middle" class="svg-detail">Targets + contrasts</text><text x="555.0" y="283.5" text-anchor="middle" class="svg-detail">≥2 repeats, no regressions</text></g><g><rect x="650" y="210" width="110" height="90" rx="5" fill="#f4effa" stroke="#5b2a86"/><text x="705.0" y="250.0" text-anchor="middle" class="svg-title">Operator</text><text x="705.0" y="271.0" text-anchor="middle" class="svg-title">review</text></g><g><rect x="800" y="210" width="120" height="90" rx="5" fill="#f4effa" stroke="#5b2a86"/><text x="860.0" y="243.5" text-anchor="middle" class="svg-title">Active pool</text><text x="860.0" y="266.5" text-anchor="middle" class="svg-detail">At most one</text><text x="860.0" y="283.5" text-anchor="middle" class="svg-detail">matched lesson</text></g><path d="M860 210V121" fill="none" stroke="#5b2a86" stroke-width="1.6" marker-end="url(#meeting-learning-arrow)"/><text x="772" y="170" text-anchor="middle" class="svg-label">Match + retrieve</text><path d="M920 83H936V328H-12V83H0" fill="none" stroke="#5b2a86" stroke-width="1.6" marker-end="url(#meeting-learning-arrow)" stroke-dasharray="5 4"/><text x="455" y="322" text-anchor="middle" class="svg-detail">New feedback starts the next cycle. Earlier briefs retain their source history.</text></svg></div>
+
+<!--
+180 seconds. This page combines the prior preference-memory and writing-lesson slides.
+Start from the upper lane. A versioned brief records the evidence, edits and feedback. B can use earlier eligible feedback for the same client. A checked shortening can create the concise preference only with remembering enabled, at least twenty words removed, and at least fifteen percent shorter in item text. A bare negative rating requests a fresh quality/focus check; it does not establish a new style preference. Later-meeting retrospective records inform future preparation and preserve the original earlier brief.
+The lower lane is procedural learning. A checked advisor edit or a successful agent repair can trigger reflection. The reflector can abstain, or propose at most one action-and-exception instruction with keywords and required source kinds. The candidate remains inactive. Replay compares first drafts with and without it on frozen targets and contrasts, before repairs. Objective checks and a separate semantic reviewer must support a repeatable target fix with no regressions. Operator review remains necessary for activation.
+Retrieval then checks temporal eligibility, source-kind coverage and focus/title keyword matches. It selects at most one lesson. This is prompt-time guidance, not model-weight training. The B replay gate is distinct from C's statistical improvement harness. Do not claim that every preference update passes a statistical policy-improvement gate.
+Sources: agents/briefing/learning.py; agents/briefing/lessons.py; evaluation/meeting_lessons.py; dashboard/src/BriefLearning.jsx.
+-->
+
+---
+layout: default
+title: "Agent B: feedback transfer and held-out evidence"
+---
+
+<div class="pb-eval-page">
+<div class="pb-topline"></div>
+<h1>Advisor feedback carries into the next meeting</h1>
+<p class="pb-eval-subtitle">Checked edits become saved preferences, reused for later meetings with the same client.</p>
+<div class="pb-eval-grid">
+<section class="pb-eval-story">
+<div class="pb-eval-edit"><h3>The advisor shortens a draft</h3><p>The edit passes automatic checks and becomes a client preference.</p></div>
+<blockquote class="pb-eval-memory"><span>Saved preference</span><p>“Use concise summaries; keep source references and uncertainty intact.”</p></blockquote>
+<div class="pb-eval-next"><h3>Applied to the next preparation</h3><p class="pb-eval-meeting">Beneficiary review</p><p>Confirm beneficiary review details and review outstanding actions before considering new investments.</p><span class="pb-eval-source">Sources retained: TASKS · MAIL · CRM</span></div>
+</section>
+<section class="pb-eval-proof">
+<h3>Verified in the evaluation</h3><p class="pb-eval-meta">Synthetic meetings, existing learning pipeline</p>
+<dl>
+<div><dt>Preference retrieved for a later meeting</dt><dd>8/8<small>trained clients</small></dd></div>
+<div><dt>Untrained clients remained separate</dt><dd>2/2<small>scope controls</small></dd></div>
+<div><dt>Final quality checks passed with memory</dt><dd>16/16<small>generated briefs</small></dd></div>
+</dl>
+</section>
+</div>
+<div class="pb-eval-bottom"><h3>Reusable writing lessons have an additional safeguard</h3><p>Qualification and review are required before a candidate can be adopted.</p></div>
+</div>
+
+<!--
+EVP version, approximately 90 seconds. Lead with the advisor workflow: a checked shortening records the bounded concise preference. The same client does not need to restate that preference at every future meeting. The next preparation retrieves it automatically; the example is the actual priority text from preference-01, first repeat, learning condition. The saved-preference quotation is the production allowlisted instruction, not a fabricated user quotation.
+
+The displayed counts are complete component-level observations from the synthetic experiment: eight trained clients retrieved the preference for later meetings; both untrained-client controls were excluded; all sixteen learned-condition preference briefs passed the production objective and semantic checks after the bounded repair process. These are not human approval or measured productivity results. The checks also passed in the baseline condition, so do not describe 16/16 as a quality improvement over baseline.
+
+This page shows verified feedback transfer and client-scoped safeguards. It makes no claim of a stable overall word reduction, production deployment improvement, or performance gains from an approved reusable writing lesson. The procedural candidate was not activated. The complete paired results, mixed aggregate effects, qualification decision, provider failures and incomplete supplementary rubric review remain in learning-evaluation-report.md, learning-evaluation-results.json and learning-evaluation-research-notes.md. Keep those available for technical questions; do not substitute the single example for the aggregate study.
 -->
 
 ---

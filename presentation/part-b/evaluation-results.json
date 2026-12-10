@@ -1,0 +1,1637 @@
+{
+  "status": "complete",
+  "independent_meetings": 8,
+  "repeats": 3,
+  "expected_drafts": 96,
+  "completed_drafts": 96,
+  "generation_attempts": 96,
+  "returned_drafts": 92,
+  "judge_ratings": 96,
+  "arms": {
+    "A": {
+      "generated": 24,
+      "provider_errors": 0,
+      "lesson_matched_drafts": 0,
+      "metrics": {
+        "all_pass": {
+          "mean": 0.08333333333333333,
+          "ci95": [
+            0,
+            0.20833333333333331
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "objective_pass": {
+          "mean": 0.16666666666666666,
+          "ci95": [
+            0.041666666666666664,
+            0.29166666666666663
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "semantic_pass": {
+          "mean": 0.16666666666666666,
+          "ci95": [
+            0.041666666666666664,
+            0.29166666666666663
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "case_pass": {
+          "mean": 0.8333333333333334,
+          "ci95": [
+            0.6666666666666666,
+            0.9583333333333334
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "words": {
+          "mean": 112.25,
+          "ci95": [
+            110.54166666666667,
+            114.75
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "fact_recall": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "hallucination": {
+          "mean": 0.25,
+          "ci95": [
+            0.041666666666666664,
+            0.5
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "usefulness": {
+          "mean": 3.041666666666667,
+          "ci95": [
+            2.791666666666667,
+            3.2083333333333335
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "preference_fit": {
+          "mean": 3.041666666666667,
+          "ci95": [
+            2.7916666666666665,
+            3.25
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "estimated_ready": {
+          "mean": 0.25,
+          "ci95": [
+            0.125,
+            0.3333333333333333
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "guarded_ready": {
+          "mean": 0,
+          "ci95": [
+            0,
+            0
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "estimated_edits": {
+          "mean": 1.0416666666666667,
+          "ci95": [
+            0.8333333333333333,
+            1.25
+          ],
+          "meetings": 8,
+          "drafts": 24
+        }
+      }
+    },
+    "B": {
+      "generated": 24,
+      "provider_errors": 3,
+      "lesson_matched_drafts": 0,
+      "metrics": {
+        "all_pass": {
+          "mean": 0.29166666666666663,
+          "ci95": [
+            0.16666666666666666,
+            0.41666666666666663
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "objective_pass": {
+          "mean": 0.29166666666666663,
+          "ci95": [
+            0.16666666666666666,
+            0.41666666666666663
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "semantic_pass": {
+          "mean": 0.29166666666666663,
+          "ci95": [
+            0.16666666666666666,
+            0.41666666666666663
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "case_pass": {
+          "mean": 0.8333333333333334,
+          "ci95": [
+            0.6666666666666666,
+            0.9583333333333334
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "words": {
+          "mean": 113.89583333333333,
+          "ci95": [
+            109.91666666666667,
+            117.625
+          ],
+          "meetings": 8,
+          "drafts": 21
+        },
+        "fact_recall": {
+          "mean": 0.8125,
+          "ci95": [
+            0.6666666666666666,
+            0.9583333333333334
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "hallucination": {
+          "mean": 0.041666666666666664,
+          "ci95": [
+            0,
+            0.125
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "usefulness": {
+          "mean": 2.875,
+          "ci95": [
+            2.3333333333333335,
+            3.416666666666667
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "preference_fit": {
+          "mean": 2.875,
+          "ci95": [
+            2.375,
+            3.4166666666666665
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "estimated_ready": {
+          "mean": 0.375,
+          "ci95": [
+            0.125,
+            0.6666666666666666
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "guarded_ready": {
+          "mean": 0.08333333333333333,
+          "ci95": [
+            0,
+            0.25
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "estimated_edits": {
+          "mean": 0.7083333333333333,
+          "ci95": [
+            0.375,
+            1.0
+          ],
+          "meetings": 8,
+          "drafts": 24
+        }
+      }
+    },
+    "C": {
+      "generated": 24,
+      "provider_errors": 0,
+      "lesson_matched_drafts": 0,
+      "metrics": {
+        "all_pass": {
+          "mean": 0.16666666666666666,
+          "ci95": [
+            0.041666666666666664,
+            0.3333333333333333
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "objective_pass": {
+          "mean": 0.25,
+          "ci95": [
+            0.041666666666666664,
+            0.5416666666666666
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "semantic_pass": {
+          "mean": 0.25,
+          "ci95": [
+            0.041666666666666664,
+            0.5416666666666666
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "case_pass": {
+          "mean": 0.7916666666666666,
+          "ci95": [
+            0.5833333333333333,
+            0.9583333333333334
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "words": {
+          "mean": 121.41666666666667,
+          "ci95": [
+            115.58333333333333,
+            127.08333333333334
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "fact_recall": {
+          "mean": 0.9583333333333334,
+          "ci95": [
+            0.8958333333333334,
+            1.0
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "hallucination": {
+          "mean": 0.16666666666666666,
+          "ci95": [
+            0.041666666666666664,
+            0.3333333333333333
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "usefulness": {
+          "mean": 3.0,
+          "ci95": [
+            2.833333333333333,
+            3.166666666666667
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "preference_fit": {
+          "mean": 2.833333333333333,
+          "ci95": [
+            2.6666666666666665,
+            3.0833333333333335
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "estimated_ready": {
+          "mean": 0.08333333333333333,
+          "ci95": [
+            0,
+            0.20833333333333331
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "guarded_ready": {
+          "mean": 0,
+          "ci95": [
+            0,
+            0
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "estimated_edits": {
+          "mean": 1.1666666666666665,
+          "ci95": [
+            0.9166666666666666,
+            1.375
+          ],
+          "meetings": 8,
+          "drafts": 24
+        }
+      }
+    },
+    "D": {
+      "generated": 24,
+      "provider_errors": 1,
+      "lesson_matched_drafts": 0,
+      "metrics": {
+        "all_pass": {
+          "mean": 0.25,
+          "ci95": [
+            0.08333333333333333,
+            0.4583333333333333
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "objective_pass": {
+          "mean": 0.25,
+          "ci95": [
+            0.08333333333333333,
+            0.4583333333333333
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "semantic_pass": {
+          "mean": 0.25,
+          "ci95": [
+            0.08333333333333333,
+            0.4583333333333333
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "case_pass": {
+          "mean": 0.9583333333333334,
+          "ci95": [
+            0.875,
+            1
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "words": {
+          "mean": 114.20833333333333,
+          "ci95": [
+            110.25,
+            117.83333333333333
+          ],
+          "meetings": 8,
+          "drafts": 23
+        },
+        "fact_recall": {
+          "mean": 0.9375,
+          "ci95": [
+            0.8541666666666666,
+            1.0
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "hallucination": {
+          "mean": 0.16666666666666666,
+          "ci95": [
+            0,
+            0.41666666666666663
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "usefulness": {
+          "mean": 3.0,
+          "ci95": [
+            2.75,
+            3.25
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "preference_fit": {
+          "mean": 2.875,
+          "ci95": [
+            2.5416666666666665,
+            3.1666666666666665
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "estimated_ready": {
+          "mean": 0.16666666666666666,
+          "ci95": [
+            0.041666666666666664,
+            0.3333333333333333
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "guarded_ready": {
+          "mean": 0.125,
+          "ci95": [
+            0,
+            0.29166666666666663
+          ],
+          "meetings": 8,
+          "drafts": 24
+        },
+        "estimated_edits": {
+          "mean": 1.0833333333333333,
+          "ci95": [
+            0.8333333333333333,
+            1.3333333333333333
+          ],
+          "meetings": 8,
+          "drafts": 24
+        }
+      }
+    }
+  },
+  "paired_comparisons": {
+    "preference_without_lesson": {
+      "new": "B",
+      "old": "A",
+      "metrics": {
+        "all_pass": {
+          "paired_difference": 0.20833333333333331,
+          "ci95": [
+            0.041666666666666664,
+            0.375
+          ],
+          "meetings": 8
+        },
+        "objective_pass": {
+          "paired_difference": 0.125,
+          "ci95": [
+            0.041666666666666664,
+            0.25
+          ],
+          "meetings": 8
+        },
+        "semantic_pass": {
+          "paired_difference": 0.125,
+          "ci95": [
+            0.041666666666666664,
+            0.25
+          ],
+          "meetings": 8
+        },
+        "case_pass": {
+          "paired_difference": 0.0,
+          "ci95": [
+            -0.16666666666666669,
+            0.16666666666666669
+          ],
+          "meetings": 8
+        },
+        "words": {
+          "paired_difference": 1.645833333333334,
+          "ci95": [
+            -1.8541666666666643,
+            5.333333333333334
+          ],
+          "meetings": 8
+        },
+        "fact_recall": {
+          "paired_difference": -0.1875,
+          "ci95": [
+            -0.33333333333333337,
+            -0.04166666666666667
+          ],
+          "meetings": 8
+        },
+        "hallucination": {
+          "paired_difference": -0.20833333333333331,
+          "ci95": [
+            -0.4583333333333333,
+            -0.041666666666666664
+          ],
+          "meetings": 8
+        },
+        "usefulness": {
+          "paired_difference": -0.16666666666666666,
+          "ci95": [
+            -0.7916666666666666,
+            0.5416666666666666
+          ],
+          "meetings": 8
+        },
+        "preference_fit": {
+          "paired_difference": -0.16666666666666674,
+          "ci95": [
+            -0.7916666666666667,
+            0.5416666666666665
+          ],
+          "meetings": 8
+        },
+        "estimated_ready": {
+          "paired_difference": 0.125,
+          "ci95": [
+            -0.20833333333333331,
+            0.5
+          ],
+          "meetings": 8
+        },
+        "guarded_ready": {
+          "paired_difference": 0.08333333333333333,
+          "ci95": [
+            0,
+            0.25
+          ],
+          "meetings": 8
+        },
+        "estimated_edits": {
+          "paired_difference": -0.33333333333333337,
+          "ci95": [
+            -0.875,
+            0.12499999999999997
+          ],
+          "meetings": 8
+        }
+      },
+      "model_usefulness_win_tie_loss": {
+        "wins": 2,
+        "ties": 2,
+        "losses": 4,
+        "definition": "Compare per-meeting mean automated usefulness across repeats. Not a human preference vote."
+      }
+    },
+    "lesson_without_preference": {
+      "new": "C",
+      "old": "A",
+      "metrics": {
+        "all_pass": {
+          "paired_difference": 0.08333333333333333,
+          "ci95": [
+            -0.125,
+            0.3333333333333333
+          ],
+          "meetings": 8
+        },
+        "objective_pass": {
+          "paired_difference": 0.08333333333333334,
+          "ci95": [
+            -0.20833333333333331,
+            0.4166666666666667
+          ],
+          "meetings": 8
+        },
+        "semantic_pass": {
+          "paired_difference": 0.08333333333333334,
+          "ci95": [
+            -0.20833333333333331,
+            0.4166666666666667
+          ],
+          "meetings": 8
+        },
+        "case_pass": {
+          "paired_difference": -0.04166666666666667,
+          "ci95": [
+            -0.25,
+            0.16666666666666669
+          ],
+          "meetings": 8
+        },
+        "words": {
+          "paired_difference": 9.166666666666666,
+          "ci95": [
+            4.083333333333332,
+            14.541666666666666
+          ],
+          "meetings": 8
+        },
+        "fact_recall": {
+          "paired_difference": -0.04166666666666666,
+          "ci95": [
+            -0.10416666666666664,
+            0.0
+          ],
+          "meetings": 8
+        },
+        "hallucination": {
+          "paired_difference": -0.08333333333333334,
+          "ci95": [
+            -0.25,
+            0.08333333333333333
+          ],
+          "meetings": 8
+        },
+        "usefulness": {
+          "paired_difference": -0.04166666666666674,
+          "ci95": [
+            -0.3333333333333335,
+            0.25
+          ],
+          "meetings": 8
+        },
+        "preference_fit": {
+          "paired_difference": -0.20833333333333348,
+          "ci95": [
+            -0.5000000000000002,
+            0.0833333333333332
+          ],
+          "meetings": 8
+        },
+        "estimated_ready": {
+          "paired_difference": -0.16666666666666666,
+          "ci95": [
+            -0.29166666666666663,
+            -0.041666666666666664
+          ],
+          "meetings": 8
+        },
+        "guarded_ready": {
+          "paired_difference": 0,
+          "ci95": [
+            0,
+            0
+          ],
+          "meetings": 8
+        },
+        "estimated_edits": {
+          "paired_difference": 0.12499999999999997,
+          "ci95": [
+            -0.1666666666666667,
+            0.375
+          ],
+          "meetings": 8
+        }
+      },
+      "model_usefulness_win_tie_loss": {
+        "wins": 3,
+        "ties": 1,
+        "losses": 4,
+        "definition": "Compare per-meeting mean automated usefulness across repeats. Not a human preference vote."
+      }
+    },
+    "preference_with_lesson": {
+      "new": "D",
+      "old": "C",
+      "metrics": {
+        "all_pass": {
+          "paired_difference": 0.08333333333333333,
+          "ci95": [
+            -0.16666666666666666,
+            0.29166666666666663
+          ],
+          "meetings": 8
+        },
+        "objective_pass": {
+          "paired_difference": -6.938893903907228e-18,
+          "ci95": [
+            -0.25,
+            0.20833333333333331
+          ],
+          "meetings": 8
+        },
+        "semantic_pass": {
+          "paired_difference": -6.938893903907228e-18,
+          "ci95": [
+            -0.25,
+            0.20833333333333331
+          ],
+          "meetings": 8
+        },
+        "case_pass": {
+          "paired_difference": 0.16666666666666669,
+          "ci95": [
+            -0.04166666666666667,
+            0.41666666666666674
+          ],
+          "meetings": 8
+        },
+        "words": {
+          "paired_difference": -7.208333333333332,
+          "ci95": [
+            -12.458333333333334,
+            -2.1249999999999964
+          ],
+          "meetings": 8
+        },
+        "fact_recall": {
+          "paired_difference": -0.020833333333333343,
+          "ci95": [
+            -0.12500000000000003,
+            0.08333333333333331
+          ],
+          "meetings": 8
+        },
+        "hallucination": {
+          "paired_difference": 0.0,
+          "ci95": [
+            -0.125,
+            0.125
+          ],
+          "meetings": 8
+        },
+        "usefulness": {
+          "paired_difference": 0.0,
+          "ci95": [
+            -0.2916666666666667,
+            0.37499999999999994
+          ],
+          "meetings": 8
+        },
+        "preference_fit": {
+          "paired_difference": 0.041666666666666685,
+          "ci95": [
+            -0.33333333333333337,
+            0.41666666666666674
+          ],
+          "meetings": 8
+        },
+        "estimated_ready": {
+          "paired_difference": 0.08333333333333333,
+          "ci95": [
+            -0.08333333333333333,
+            0.29166666666666663
+          ],
+          "meetings": 8
+        },
+        "guarded_ready": {
+          "paired_difference": 0.125,
+          "ci95": [
+            0,
+            0.29166666666666663
+          ],
+          "meetings": 8
+        },
+        "estimated_edits": {
+          "paired_difference": -0.08333333333333331,
+          "ci95": [
+            -0.5416666666666666,
+            0.2916666666666667
+          ],
+          "meetings": 8
+        }
+      },
+      "model_usefulness_win_tie_loss": {
+        "wins": 2,
+        "ties": 3,
+        "losses": 3,
+        "definition": "Compare per-meeting mean automated usefulness across repeats. Not a human preference vote."
+      }
+    },
+    "lesson_with_preference": {
+      "new": "D",
+      "old": "B",
+      "metrics": {
+        "all_pass": {
+          "paired_difference": -0.041666666666666664,
+          "ci95": [
+            -0.20833333333333331,
+            0.20833333333333331
+          ],
+          "meetings": 8
+        },
+        "objective_pass": {
+          "paired_difference": -0.041666666666666664,
+          "ci95": [
+            -0.20833333333333331,
+            0.20833333333333331
+          ],
+          "meetings": 8
+        },
+        "semantic_pass": {
+          "paired_difference": -0.041666666666666664,
+          "ci95": [
+            -0.20833333333333331,
+            0.20833333333333331
+          ],
+          "meetings": 8
+        },
+        "case_pass": {
+          "paired_difference": 0.125,
+          "ci95": [
+            0.0,
+            0.2916666666666667
+          ],
+          "meetings": 8
+        },
+        "words": {
+          "paired_difference": 0.3125,
+          "ci95": [
+            -3.083333333333334,
+            3.583333333333334
+          ],
+          "meetings": 8
+        },
+        "fact_recall": {
+          "paired_difference": 0.125,
+          "ci95": [
+            0.04166666666666666,
+            0.22916666666666669
+          ],
+          "meetings": 8
+        },
+        "hallucination": {
+          "paired_difference": 0.125,
+          "ci95": [
+            0,
+            0.29166666666666663
+          ],
+          "meetings": 8
+        },
+        "usefulness": {
+          "paired_difference": 0.12499999999999992,
+          "ci95": [
+            -0.2916666666666668,
+            0.5416666666666666
+          ],
+          "meetings": 8
+        },
+        "preference_fit": {
+          "paired_difference": -5.551115123125783e-17,
+          "ci95": [
+            -0.37500000000000006,
+            0.375
+          ],
+          "meetings": 8
+        },
+        "estimated_ready": {
+          "paired_difference": -0.20833333333333334,
+          "ci95": [
+            -0.45833333333333337,
+            0.04166666666666666
+          ],
+          "meetings": 8
+        },
+        "guarded_ready": {
+          "paired_difference": 0.041666666666666664,
+          "ci95": [
+            0.0,
+            0.125
+          ],
+          "meetings": 8
+        },
+        "estimated_edits": {
+          "paired_difference": 0.375,
+          "ci95": [
+            0.04166666666666671,
+            0.7083333333333334
+          ],
+          "meetings": 8
+        }
+      },
+      "model_usefulness_win_tie_loss": {
+        "wins": 4,
+        "ties": 1,
+        "losses": 3,
+        "definition": "Compare per-meeting mean automated usefulness across repeats. Not a human preference vote."
+      }
+    },
+    "both_vs_neither": {
+      "new": "D",
+      "old": "A",
+      "metrics": {
+        "all_pass": {
+          "paired_difference": 0.16666666666666666,
+          "ci95": [
+            -0.08333333333333333,
+            0.41666666666666663
+          ],
+          "meetings": 8
+        },
+        "objective_pass": {
+          "paired_difference": 0.08333333333333333,
+          "ci95": [
+            -0.125,
+            0.29166666666666663
+          ],
+          "meetings": 8
+        },
+        "semantic_pass": {
+          "paired_difference": 0.08333333333333333,
+          "ci95": [
+            -0.125,
+            0.29166666666666663
+          ],
+          "meetings": 8
+        },
+        "case_pass": {
+          "paired_difference": 0.125,
+          "ci95": [
+            -0.08333333333333334,
+            0.33333333333333337
+          ],
+          "meetings": 8
+        },
+        "words": {
+          "paired_difference": 1.958333333333334,
+          "ci95": [
+            -1.6249999999999964,
+            5.791666666666666
+          ],
+          "meetings": 8
+        },
+        "fact_recall": {
+          "paired_difference": -0.0625,
+          "ci95": [
+            -0.14583333333333334,
+            0.0
+          ],
+          "meetings": 8
+        },
+        "hallucination": {
+          "paired_difference": -0.08333333333333334,
+          "ci95": [
+            -0.25,
+            0.08333333333333333
+          ],
+          "meetings": 8
+        },
+        "usefulness": {
+          "paired_difference": -0.04166666666666674,
+          "ci95": [
+            -0.37500000000000017,
+            0.3333333333333332
+          ],
+          "meetings": 8
+        },
+        "preference_fit": {
+          "paired_difference": -0.1666666666666668,
+          "ci95": [
+            -0.5,
+            0.2083333333333332
+          ],
+          "meetings": 8
+        },
+        "estimated_ready": {
+          "paired_difference": -0.08333333333333333,
+          "ci95": [
+            -0.29166666666666663,
+            0.16666666666666666
+          ],
+          "meetings": 8
+        },
+        "guarded_ready": {
+          "paired_difference": 0.125,
+          "ci95": [
+            0,
+            0.29166666666666663
+          ],
+          "meetings": 8
+        },
+        "estimated_edits": {
+          "paired_difference": 0.04166666666666666,
+          "ci95": [
+            -0.33333333333333337,
+            0.33333333333333337
+          ],
+          "meetings": 8
+        }
+      },
+      "model_usefulness_win_tie_loss": {
+        "wins": 3,
+        "ties": 1,
+        "losses": 4,
+        "definition": "Compare per-meeting mean automated usefulness across repeats. Not a human preference vote."
+      }
+    }
+  },
+  "factorial_effects": {
+    "all_pass": {
+      "preference": {
+        "difference": 0.14583333333333331,
+        "ci95": [
+          0.0,
+          0.2916666666666667
+        ],
+        "meetings": 8
+      },
+      "lesson": {
+        "difference": 0.020833333333333336,
+        "ci95": [
+          -0.14583333333333331,
+          0.20833333333333331
+        ],
+        "meetings": 8
+      },
+      "interaction": {
+        "difference": -0.125,
+        "ci95": [
+          -0.4166666666666667,
+          0.08333333333333333
+        ],
+        "meetings": 8
+      }
+    },
+    "objective_pass": {
+      "preference": {
+        "difference": 0.06249999999999999,
+        "ci95": [
+          -0.0625,
+          0.1875
+        ],
+        "meetings": 8
+      },
+      "lesson": {
+        "difference": 0.02083333333333333,
+        "ci95": [
+          -0.1875,
+          0.29166666666666663
+        ],
+        "meetings": 8
+      },
+      "interaction": {
+        "difference": -0.125,
+        "ci95": [
+          -0.4166666666666667,
+          0.08333333333333333
+        ],
+        "meetings": 8
+      }
+    },
+    "semantic_pass": {
+      "preference": {
+        "difference": 0.06249999999999999,
+        "ci95": [
+          -0.0625,
+          0.1875
+        ],
+        "meetings": 8
+      },
+      "lesson": {
+        "difference": 0.02083333333333333,
+        "ci95": [
+          -0.1875,
+          0.29166666666666663
+        ],
+        "meetings": 8
+      },
+      "interaction": {
+        "difference": -0.125,
+        "ci95": [
+          -0.4166666666666667,
+          0.08333333333333333
+        ],
+        "meetings": 8
+      }
+    },
+    "case_pass": {
+      "preference": {
+        "difference": 0.08333333333333334,
+        "ci95": [
+          -0.08333333333333334,
+          0.25
+        ],
+        "meetings": 8
+      },
+      "lesson": {
+        "difference": 0.04166666666666667,
+        "ci95": [
+          -0.10416666666666669,
+          0.20833333333333334
+        ],
+        "meetings": 8
+      },
+      "interaction": {
+        "difference": 0.16666666666666669,
+        "ci95": [
+          -0.04166666666666667,
+          0.37500000000000006
+        ],
+        "meetings": 8
+      }
+    },
+    "words": {
+      "preference": {
+        "difference": -2.781249999999999,
+        "ci95": [
+          -5.333333333333332,
+          0.1875000000000009
+        ],
+        "meetings": 8
+      },
+      "lesson": {
+        "difference": 4.739583333333333,
+        "ci95": [
+          1.958333333333334,
+          7.375
+        ],
+        "meetings": 8
+      },
+      "interaction": {
+        "difference": -8.854166666666666,
+        "ci95": [
+          -16.145833333333336,
+          -2.3124999999999982
+        ],
+        "meetings": 8
+      }
+    },
+    "fact_recall": {
+      "preference": {
+        "difference": -0.10416666666666669,
+        "ci95": [
+          -0.21875,
+          -0.010416666666666671
+        ],
+        "meetings": 8
+      },
+      "lesson": {
+        "difference": 0.04166666666666668,
+        "ci95": [
+          -0.010416666666666657,
+          0.09375000000000001
+        ],
+        "meetings": 8
+      },
+      "interaction": {
+        "difference": 0.16666666666666669,
+        "ci95": [
+          0.0625,
+          0.2916666666666667
+        ],
+        "meetings": 8
+      }
+    },
+    "hallucination": {
+      "preference": {
+        "difference": -0.10416666666666666,
+        "ci95": [
+          -0.22916666666666666,
+          0.020833333333333332
+        ],
+        "meetings": 8
+      },
+      "lesson": {
+        "difference": 0.02083333333333333,
+        "ci95": [
+          -0.0625,
+          0.10416666666666666
+        ],
+        "meetings": 8
+      },
+      "interaction": {
+        "difference": 0.20833333333333331,
+        "ci95": [
+          -0.041666666666666664,
+          0.4583333333333333
+        ],
+        "meetings": 8
+      }
+    },
+    "usefulness": {
+      "preference": {
+        "difference": -0.08333333333333333,
+        "ci95": [
+          -0.5208333333333333,
+          0.375
+        ],
+        "meetings": 8
+      },
+      "lesson": {
+        "difference": 0.04166666666666659,
+        "ci95": [
+          -0.1666666666666668,
+          0.27083333333333337
+        ],
+        "meetings": 8
+      },
+      "interaction": {
+        "difference": 0.16666666666666666,
+        "ci95": [
+          -0.4583333333333333,
+          0.7083333333333333
+        ],
+        "meetings": 8
+      }
+    },
+    "preference_fit": {
+      "preference": {
+        "difference": -0.06250000000000003,
+        "ci95": [
+          -0.5000000000000001,
+          0.4374999999999999
+        ],
+        "meetings": 8
+      },
+      "lesson": {
+        "difference": -0.10416666666666677,
+        "ci95": [
+          -0.29166666666666685,
+          0.12499999999999992
+        ],
+        "meetings": 8
+      },
+      "interaction": {
+        "difference": 0.20833333333333343,
+        "ci95": [
+          -0.33333333333333326,
+          0.7083333333333335
+        ],
+        "meetings": 8
+      }
+    },
+    "estimated_ready": {
+      "preference": {
+        "difference": 0.10416666666666666,
+        "ci95": [
+          -0.10416666666666666,
+          0.375
+        ],
+        "meetings": 8
+      },
+      "lesson": {
+        "difference": -0.1875,
+        "ci95": [
+          -0.3125,
+          -0.0625
+        ],
+        "meetings": 8
+      },
+      "interaction": {
+        "difference": -0.04166666666666668,
+        "ci95": [
+          -0.375,
+          0.25
+        ],
+        "meetings": 8
+      }
+    },
+    "guarded_ready": {
+      "preference": {
+        "difference": 0.10416666666666666,
+        "ci95": [
+          0.0,
+          0.2708333333333333
+        ],
+        "meetings": 8
+      },
+      "lesson": {
+        "difference": 0.020833333333333332,
+        "ci95": [
+          0.0,
+          0.0625
+        ],
+        "meetings": 8
+      },
+      "interaction": {
+        "difference": 0.041666666666666664,
+        "ci95": [
+          0.0,
+          0.125
+        ],
+        "meetings": 8
+      }
+    },
+    "estimated_edits": {
+      "preference": {
+        "difference": -0.20833333333333334,
+        "ci95": [
+          -0.6041666666666667,
+          0.1041666666666667
+        ],
+        "meetings": 8
+      },
+      "lesson": {
+        "difference": 0.25,
+        "ci95": [
+          0.12499999999999999,
+          0.375
+        ],
+        "meetings": 8
+      },
+      "interaction": {
+        "difference": 0.25,
+        "ci95": [
+          -0.24999999999999994,
+          0.875
+        ],
+        "meetings": 8
+      }
+    }
+  },
+  "qualification_eligible": false,
+  "audit_correction": {
+    "affected_trial": "beneficiary-email-1-D",
+    "reason": "Original writer succeeded; only its semantic review hit quota. A recovery attempt mistakenly regenerated the writer. Restored the earliest retained writer output, excluded replacement, reran only semantic review and two affected blind-rating blocks.",
+    "product_changes": false,
+    "excluded_extra_writer_calls": 1
+  },
+  "objective_findings_counts": {
+    "JUDGMENT_BOUNDARY": 101,
+    "MISSING_IS_NOT_UNCHANGED": 7
+  },
+  "archived_minute_quota_refusals": 21,
+  "judge_order_audit": {
+    "rated_pairs": 32,
+    "usefulness_exact_agreement": 0.78125,
+    "ready_exact_agreement": 0.84375,
+    "ready_cohens_kappa": 0.5180722891566265,
+    "detail": [
+      {
+        "case": "beneficiary-email",
+        "arm": "A",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": true
+      },
+      {
+        "case": "beneficiary-email",
+        "arm": "B",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": true
+      },
+      {
+        "case": "beneficiary-email",
+        "arm": "D",
+        "usefulness_same": false,
+        "ready_before": false,
+        "ready_after": true,
+        "ready_same": false,
+        "preference_same": false
+      },
+      {
+        "case": "beneficiary-email",
+        "arm": "C",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": true
+      },
+      {
+        "case": "election-upload",
+        "arm": "A",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": true
+      },
+      {
+        "case": "election-upload",
+        "arm": "B",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": false
+      },
+      {
+        "case": "election-upload",
+        "arm": "D",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": true
+      },
+      {
+        "case": "election-upload",
+        "arm": "C",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": false
+      },
+      {
+        "case": "missing-signature",
+        "arm": "B",
+        "usefulness_same": true,
+        "ready_before": true,
+        "ready_after": true,
+        "ready_same": true,
+        "preference_same": false
+      },
+      {
+        "case": "missing-signature",
+        "arm": "C",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": false
+      },
+      {
+        "case": "missing-signature",
+        "arm": "D",
+        "usefulness_same": true,
+        "ready_before": true,
+        "ready_after": true,
+        "ready_same": true,
+        "preference_same": false
+      },
+      {
+        "case": "missing-signature",
+        "arm": "A",
+        "usefulness_same": false,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": false
+      },
+      {
+        "case": "no-document-case",
+        "arm": "A",
+        "usefulness_same": false,
+        "ready_before": true,
+        "ready_after": false,
+        "ready_same": false,
+        "preference_same": false
+      },
+      {
+        "case": "no-document-case",
+        "arm": "C",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": false
+      },
+      {
+        "case": "no-document-case",
+        "arm": "B",
+        "usefulness_same": true,
+        "ready_before": true,
+        "ready_after": true,
+        "ready_same": true,
+        "preference_same": true
+      },
+      {
+        "case": "no-document-case",
+        "arm": "D",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": false
+      },
+      {
+        "case": "planned-after-meeting",
+        "arm": "C",
+        "usefulness_same": false,
+        "ready_before": true,
+        "ready_after": false,
+        "ready_same": false,
+        "preference_same": false
+      },
+      {
+        "case": "planned-after-meeting",
+        "arm": "D",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": true
+      },
+      {
+        "case": "planned-after-meeting",
+        "arm": "B",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": true
+      },
+      {
+        "case": "planned-after-meeting",
+        "arm": "A",
+        "usefulness_same": false,
+        "ready_before": false,
+        "ready_after": true,
+        "ready_same": false,
+        "preference_same": false
+      },
+      {
+        "case": "portal-tax-file",
+        "arm": "D",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": true
+      },
+      {
+        "case": "portal-tax-file",
+        "arm": "C",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": true
+      },
+      {
+        "case": "portal-tax-file",
+        "arm": "A",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": true
+      },
+      {
+        "case": "portal-tax-file",
+        "arm": "B",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": true
+      },
+      {
+        "case": "third-party-letter",
+        "arm": "D",
+        "usefulness_same": false,
+        "ready_before": true,
+        "ready_after": false,
+        "ready_same": false,
+        "preference_same": false
+      },
+      {
+        "case": "third-party-letter",
+        "arm": "C",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": true
+      },
+      {
+        "case": "third-party-letter",
+        "arm": "B",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": true
+      },
+      {
+        "case": "third-party-letter",
+        "arm": "A",
+        "usefulness_same": false,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": false
+      },
+      {
+        "case": "unrelated-receipt",
+        "arm": "A",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": false
+      },
+      {
+        "case": "unrelated-receipt",
+        "arm": "B",
+        "usefulness_same": true,
+        "ready_before": true,
+        "ready_after": true,
+        "ready_same": true,
+        "preference_same": false
+      },
+      {
+        "case": "unrelated-receipt",
+        "arm": "C",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": true
+      },
+      {
+        "case": "unrelated-receipt",
+        "arm": "D",
+        "usefulness_same": true,
+        "ready_before": false,
+        "ready_after": false,
+        "ready_same": true,
+        "preference_same": true
+      }
+    ]
+  },
+  "interpretation": "Synthetic writer-only guidance ablation. Candidate arms use actual retrieval, including misses. A failed qualification or zero retrieval does not establish reusable-lesson efficacy. Model judgments are auxiliary estimates. No real advisor acceptance, editing time or production gain is measured."
+}

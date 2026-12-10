@@ -1,0 +1,17 @@
+# Part B timing
+
+Original B with added workflow: 60 seconds. Product recording: 90 seconds. Our framework: 180 seconds. Evaluation evidence: 90 seconds. Total: seven minutes. The former pilot page is removed and replaced by one evidence page with the new paired experiment and its limitations. All original B content remains.
+
+
+180 seconds. This page combines the prior preference-memory and writing-lesson slides.
+Start from the upper lane. A versioned brief records the evidence, edits and feedback. B can use earlier eligible feedback for the same client. A checked shortening can create the concise preference only with remembering enabled, at least twenty words removed, and at least fifteen percent shorter in item text. A bare negative rating requests a fresh quality/focus check; it does not establish a new style preference. Later-meeting retrospective records inform future preparation and preserve the original earlier brief.
+The lower lane is procedural learning. A checked advisor edit or a successful agent repair can trigger reflection. The reflector can abstain, or propose at most one action-and-exception instruction with keywords and required source kinds. The candidate remains inactive. Replay compares first drafts with and without it on frozen targets and contrasts, before repairs. Objective checks and a separate semantic reviewer must support a repeatable target fix with no regressions. Operator review remains necessary for activation.
+Retrieval then checks temporal eligibility, source-kind coverage and focus/title keyword matches. It selects at most one lesson. This is prompt-time guidance, not model-weight training. The B replay gate is distinct from C's statistical improvement harness. Do not claim that every preference update passes a statistical policy-improvement gate.
+Sources: agents/briefing/learning.py; agents/briefing/lessons.py; evaluation/meeting_lessons.py; dashboard/src/BriefLearning.jsx.
+
+
+EVP version, approximately 90 seconds. Lead with the advisor workflow: a checked shortening records the bounded concise preference. The same client does not need to restate that preference at every future meeting. The next preparation retrieves it automatically; the example is the actual priority text from preference-01, first repeat, learning condition. The saved-preference quotation is the production allowlisted instruction, not a fabricated user quotation.
+
+The displayed counts are complete component-level observations from the synthetic experiment: eight trained clients retrieved the preference for later meetings; both untrained-client controls were excluded; all sixteen learned-condition preference briefs passed the production objective and semantic checks after the bounded repair process. These are not human approval or measured productivity results. The checks also passed in the baseline condition, so do not describe 16/16 as a quality improvement over baseline.
+
+This page shows verified feedback transfer and client-scoped safeguards. It makes no claim of a stable overall word reduction, production deployment improvement, or performance gains from an approved reusable writing lesson. The procedural candidate was not activated. The complete paired results, mixed aggregate effects, qualification decision, provider failures and incomplete supplementary rubric review remain in learning-evaluation-report.md, learning-evaluation-results.json and learning-evaluation-research-notes.md. Keep those available for technical questions; do not substitute the single example for the aggregate study.

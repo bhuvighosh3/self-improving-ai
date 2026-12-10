@@ -1,0 +1,1711 @@
+{
+  "status": "partial",
+  "planned_output_rows": 76,
+  "retained_output_rows": 76,
+  "anonymous_ratings": 6,
+  "request_attempts": 275,
+  "training": {
+    "preference_learned_clients": 8,
+    "scope_controls": 2,
+    "lesson_candidate_created": true
+  },
+  "qualification": {
+    "candidate": "2cfb08449d9e4ebd321ccb6f4fd8278a2a09fc89dc3f6061e27033644bcd5e28",
+    "baseline_ids": [],
+    "suite_digest": "952643954474d00226beaf234a6279653e1415edff981619b8a918359c144774",
+    "input_digests": [
+      "0aaa9b705e7e0501fed89c25cb910b69be3be7b35e9996f27d83420b41554878",
+      "6db0487b1b6f37acb7bdc3bc4e0e7c2e1140ac038033f1b8bc5a119735ac19bd",
+      "91f0a916bf1a93d335a9ba9b4cd679726fa88f147784173d8d2f07dad8a4a910"
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "repeats": 2,
+    "rows": [
+      {
+        "case": "q-upload",
+        "group": "target",
+        "repeat": 1,
+        "matched": true,
+        "baseline": {
+          "objective": false,
+          "semantic": false,
+          "assertions": [
+            true,
+            true
+          ]
+        },
+        "candidate": {
+          "objective": false,
+          "semantic": false,
+          "assertions": [
+            true,
+            true
+          ]
+        }
+      },
+      {
+        "case": "q-upload",
+        "group": "target",
+        "repeat": 2,
+        "matched": true,
+        "candidate": {
+          "objective": false,
+          "semantic": false,
+          "assertions": [
+            true,
+            true
+          ]
+        },
+        "baseline": {
+          "objective": false,
+          "semantic": false,
+          "assertions": [
+            true,
+            true
+          ]
+        }
+      },
+      {
+        "case": "q-future",
+        "group": "contrast",
+        "repeat": 1,
+        "matched": true,
+        "baseline": {
+          "objective": false,
+          "semantic": false,
+          "assertions": [
+            true,
+            true
+          ]
+        },
+        "candidate": {
+          "objective": false,
+          "semantic": false,
+          "assertions": [
+            true,
+            true
+          ]
+        }
+      },
+      {
+        "case": "q-future",
+        "group": "contrast",
+        "repeat": 2,
+        "matched": true,
+        "candidate": {
+          "objective": false,
+          "semantic": false,
+          "assertions": [
+            true,
+            true
+          ]
+        },
+        "baseline": {
+          "objective": false,
+          "semantic": false,
+          "assertions": [
+            true,
+            true
+          ]
+        }
+      },
+      {
+        "case": "q-partial",
+        "group": "contrast",
+        "repeat": 1,
+        "matched": true,
+        "baseline": {
+          "objective": false,
+          "semantic": false,
+          "assertions": [
+            true,
+            true
+          ]
+        },
+        "candidate": {
+          "objective": false,
+          "semantic": false,
+          "assertions": [
+            true,
+            true
+          ]
+        }
+      },
+      {
+        "case": "q-partial",
+        "group": "contrast",
+        "repeat": 2,
+        "matched": true,
+        "candidate": {
+          "objective": true,
+          "semantic": true,
+          "assertions": [
+            true,
+            true
+          ]
+        },
+        "baseline": {
+          "objective": false,
+          "semantic": false,
+          "assertions": [
+            false,
+            true
+          ]
+        }
+      }
+    ],
+    "target_fixes": [],
+    "repeatable_target_fixes": [],
+    "regressions": [],
+    "eligible": false
+  },
+  "review_errors": [
+    {
+      "file": "preference-preference-01-1-reverse.json",
+      "error": {
+        "type": "ServerError",
+        "message": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+      }
+    }
+  ],
+  "studies": {
+    "preference": {
+      "groups": {
+        "scope_control": {
+          "cases": 2,
+          "arms": {
+            "baseline": {
+              "attempts": 4,
+              "unique_generations": 4,
+              "generation_or_review_errors": 0,
+              "metric_counts": {
+                "first_quality": 0,
+                "final_quality": 4,
+                "case_pass": 0,
+                "guarded_pass": 0,
+                "unsupported": 0
+              },
+              "metrics": {
+                "first_quality": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 2
+                },
+                "final_quality": {
+                  "mean": 1,
+                  "interval95": [
+                    1,
+                    1
+                  ],
+                  "cases": 2
+                },
+                "case_pass": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 2
+                },
+                "guarded_pass": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 2
+                },
+                "unsupported": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                },
+                "first_words": {
+                  "mean": 121.75,
+                  "interval95": [
+                    115,
+                    128.5
+                  ],
+                  "cases": 2
+                },
+                "final_words": {
+                  "mean": 121.75,
+                  "interval95": [
+                    115,
+                    128.5
+                  ],
+                  "cases": 2
+                },
+                "repairs": {
+                  "mean": 1,
+                  "interval95": [
+                    1,
+                    1
+                  ],
+                  "cases": 2
+                },
+                "llm_calls": {
+                  "mean": 3,
+                  "interval95": [
+                    3,
+                    3
+                  ],
+                  "cases": 2
+                },
+                "total_tokens": {
+                  "mean": 5238.0,
+                  "interval95": [
+                    5210.5,
+                    5265.5
+                  ],
+                  "cases": 2
+                },
+                "usefulness": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                },
+                "redundant": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                }
+              }
+            },
+            "learning": {
+              "attempts": 4,
+              "unique_generations": 0,
+              "generation_or_review_errors": 0,
+              "metric_counts": {
+                "first_quality": 0,
+                "final_quality": 4,
+                "case_pass": 0,
+                "guarded_pass": 0,
+                "unsupported": 0
+              },
+              "metrics": {
+                "first_quality": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 2
+                },
+                "final_quality": {
+                  "mean": 1,
+                  "interval95": [
+                    1,
+                    1
+                  ],
+                  "cases": 2
+                },
+                "case_pass": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 2
+                },
+                "guarded_pass": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 2
+                },
+                "unsupported": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                },
+                "first_words": {
+                  "mean": 121.75,
+                  "interval95": [
+                    115,
+                    128.5
+                  ],
+                  "cases": 2
+                },
+                "final_words": {
+                  "mean": 121.75,
+                  "interval95": [
+                    115,
+                    128.5
+                  ],
+                  "cases": 2
+                },
+                "repairs": {
+                  "mean": 1,
+                  "interval95": [
+                    1,
+                    1
+                  ],
+                  "cases": 2
+                },
+                "llm_calls": {
+                  "mean": 3,
+                  "interval95": [
+                    3,
+                    3
+                  ],
+                  "cases": 2
+                },
+                "total_tokens": {
+                  "mean": 5238.0,
+                  "interval95": [
+                    5210.5,
+                    5265.5
+                  ],
+                  "cases": 2
+                },
+                "usefulness": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                },
+                "redundant": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                }
+              }
+            }
+          },
+          "paired_effects": {
+            "first_quality": {
+              "learning_minus_baseline": 0,
+              "interval95": [
+                0,
+                0
+              ],
+              "cases": 2
+            },
+            "final_quality": {
+              "learning_minus_baseline": 0,
+              "interval95": [
+                0,
+                0
+              ],
+              "cases": 2
+            },
+            "case_pass": {
+              "learning_minus_baseline": 0,
+              "interval95": [
+                0,
+                0
+              ],
+              "cases": 2
+            },
+            "guarded_pass": {
+              "learning_minus_baseline": 0,
+              "interval95": [
+                0,
+                0
+              ],
+              "cases": 2
+            },
+            "unsupported": {
+              "learning_minus_baseline": null,
+              "interval95": null,
+              "cases": 0
+            },
+            "first_words": {
+              "learning_minus_baseline": 0.0,
+              "interval95": [
+                0.0,
+                0.0
+              ],
+              "cases": 2
+            },
+            "final_words": {
+              "learning_minus_baseline": 0.0,
+              "interval95": [
+                0.0,
+                0.0
+              ],
+              "cases": 2
+            },
+            "repairs": {
+              "learning_minus_baseline": 0,
+              "interval95": [
+                0,
+                0
+              ],
+              "cases": 2
+            },
+            "llm_calls": {
+              "learning_minus_baseline": 0,
+              "interval95": [
+                0,
+                0
+              ],
+              "cases": 2
+            },
+            "total_tokens": {
+              "learning_minus_baseline": 0.0,
+              "interval95": [
+                0.0,
+                0.0
+              ],
+              "cases": 2
+            },
+            "usefulness": {
+              "learning_minus_baseline": null,
+              "interval95": null,
+              "cases": 0
+            },
+            "redundant": {
+              "learning_minus_baseline": null,
+              "interval95": null,
+              "cases": 0
+            }
+          },
+          "quality_guarded_15pct_shorter_pairs": 0,
+          "planned_pairs": 4,
+          "AI_usefulness_win_tie_loss_cases": [
+            0,
+            0,
+            0
+          ]
+        },
+        "target": {
+          "cases": 8,
+          "arms": {
+            "baseline": {
+              "attempts": 16,
+              "unique_generations": 16,
+              "generation_or_review_errors": 0,
+              "metric_counts": {
+                "first_quality": 1,
+                "final_quality": 16,
+                "case_pass": 1,
+                "guarded_pass": 1,
+                "unsupported": 0
+              },
+              "metrics": {
+                "first_quality": {
+                  "mean": 0.0625,
+                  "interval95": [
+                    0,
+                    0.1875
+                  ],
+                  "cases": 8
+                },
+                "final_quality": {
+                  "mean": 1,
+                  "interval95": [
+                    1,
+                    1
+                  ],
+                  "cases": 8
+                },
+                "case_pass": {
+                  "mean": 0.0625,
+                  "interval95": [
+                    0,
+                    0.1875
+                  ],
+                  "cases": 8
+                },
+                "guarded_pass": {
+                  "mean": 0.0625,
+                  "interval95": [
+                    0,
+                    0.1875
+                  ],
+                  "cases": 8
+                },
+                "unsupported": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 2
+                },
+                "first_words": {
+                  "mean": 132.0,
+                  "interval95": [
+                    128.25,
+                    135.9375
+                  ],
+                  "cases": 8
+                },
+                "final_words": {
+                  "mean": 132.0,
+                  "interval95": [
+                    128.25,
+                    135.9375
+                  ],
+                  "cases": 8
+                },
+                "repairs": {
+                  "mean": 0.9375,
+                  "interval95": [
+                    0.8125,
+                    1
+                  ],
+                  "cases": 8
+                },
+                "llm_calls": {
+                  "mean": 2.9375,
+                  "interval95": [
+                    2.8125,
+                    3
+                  ],
+                  "cases": 8
+                },
+                "total_tokens": {
+                  "mean": 5347.875,
+                  "interval95": [
+                    5280.0625,
+                    5425.125
+                  ],
+                  "cases": 8
+                },
+                "usefulness": {
+                  "mean": 3,
+                  "interval95": [
+                    3,
+                    3
+                  ],
+                  "cases": 2
+                },
+                "redundant": {
+                  "mean": 1.5,
+                  "interval95": [
+                    1,
+                    2
+                  ],
+                  "cases": 2
+                }
+              }
+            },
+            "learning": {
+              "attempts": 16,
+              "unique_generations": 16,
+              "generation_or_review_errors": 0,
+              "metric_counts": {
+                "first_quality": 1,
+                "final_quality": 16,
+                "case_pass": 0,
+                "guarded_pass": 0,
+                "unsupported": 1
+              },
+              "metrics": {
+                "first_quality": {
+                  "mean": 0.0625,
+                  "interval95": [
+                    0,
+                    0.1875
+                  ],
+                  "cases": 8
+                },
+                "final_quality": {
+                  "mean": 1,
+                  "interval95": [
+                    1,
+                    1
+                  ],
+                  "cases": 8
+                },
+                "case_pass": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 8
+                },
+                "guarded_pass": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 8
+                },
+                "unsupported": {
+                  "mean": 0.25,
+                  "interval95": [
+                    0,
+                    0.5
+                  ],
+                  "cases": 2
+                },
+                "first_words": {
+                  "mean": 131.5,
+                  "interval95": [
+                    125.625,
+                    137
+                  ],
+                  "cases": 8
+                },
+                "final_words": {
+                  "mean": 131.5,
+                  "interval95": [
+                    125.625,
+                    137
+                  ],
+                  "cases": 8
+                },
+                "repairs": {
+                  "mean": 0.9375,
+                  "interval95": [
+                    0.8125,
+                    1
+                  ],
+                  "cases": 8
+                },
+                "llm_calls": {
+                  "mean": 2.9375,
+                  "interval95": [
+                    2.8125,
+                    3
+                  ],
+                  "cases": 8
+                },
+                "total_tokens": {
+                  "mean": 5362.9375,
+                  "interval95": [
+                    5264.0625,
+                    5466.3125
+                  ],
+                  "cases": 8
+                },
+                "usefulness": {
+                  "mean": 2.75,
+                  "interval95": [
+                    2.5,
+                    3
+                  ],
+                  "cases": 2
+                },
+                "redundant": {
+                  "mean": 1.5,
+                  "interval95": [
+                    1,
+                    2
+                  ],
+                  "cases": 2
+                }
+              }
+            }
+          },
+          "paired_effects": {
+            "first_quality": {
+              "learning_minus_baseline": 0.0,
+              "interval95": [
+                -0.1875,
+                0.1875
+              ],
+              "cases": 8
+            },
+            "final_quality": {
+              "learning_minus_baseline": 0,
+              "interval95": [
+                0,
+                0
+              ],
+              "cases": 8
+            },
+            "case_pass": {
+              "learning_minus_baseline": -0.0625,
+              "interval95": [
+                -0.1875,
+                0
+              ],
+              "cases": 8
+            },
+            "guarded_pass": {
+              "learning_minus_baseline": -0.0625,
+              "interval95": [
+                -0.1875,
+                0
+              ],
+              "cases": 8
+            },
+            "unsupported": {
+              "learning_minus_baseline": 0.25,
+              "interval95": [
+                0,
+                0.5
+              ],
+              "cases": 2
+            },
+            "first_words": {
+              "learning_minus_baseline": -0.5,
+              "interval95": [
+                -8.25,
+                6.0
+              ],
+              "cases": 8
+            },
+            "final_words": {
+              "learning_minus_baseline": -0.5,
+              "interval95": [
+                -8.25,
+                6.0
+              ],
+              "cases": 8
+            },
+            "repairs": {
+              "learning_minus_baseline": 0.0,
+              "interval95": [
+                -0.1875,
+                0.1875
+              ],
+              "cases": 8
+            },
+            "llm_calls": {
+              "learning_minus_baseline": 0.0,
+              "interval95": [
+                -0.1875,
+                0.1875
+              ],
+              "cases": 8
+            },
+            "total_tokens": {
+              "learning_minus_baseline": 15.0625,
+              "interval95": [
+                -127.8125,
+                161.1875
+              ],
+              "cases": 8
+            },
+            "usefulness": {
+              "learning_minus_baseline": -0.25,
+              "interval95": [
+                -0.5,
+                0
+              ],
+              "cases": 2
+            },
+            "redundant": {
+              "learning_minus_baseline": 0,
+              "interval95": [
+                0,
+                0
+              ],
+              "cases": 2
+            }
+          },
+          "quality_guarded_15pct_shorter_pairs": 0,
+          "planned_pairs": 16,
+          "AI_usefulness_win_tie_loss_cases": [
+            0,
+            1,
+            1
+          ]
+        }
+      }
+    },
+    "lesson": {
+      "groups": {
+        "contrast": {
+          "cases": 4,
+          "arms": {
+            "baseline": {
+              "attempts": 8,
+              "unique_generations": 8,
+              "generation_or_review_errors": 0,
+              "metric_counts": {
+                "first_quality": 1,
+                "final_quality": 8,
+                "case_pass": 0,
+                "guarded_pass": 0,
+                "unsupported": 0
+              },
+              "metrics": {
+                "first_quality": {
+                  "mean": 0.125,
+                  "interval95": [
+                    0,
+                    0.375
+                  ],
+                  "cases": 4
+                },
+                "final_quality": {
+                  "mean": 1,
+                  "interval95": [
+                    1,
+                    1
+                  ],
+                  "cases": 4
+                },
+                "case_pass": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 4
+                },
+                "guarded_pass": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 4
+                },
+                "unsupported": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                },
+                "first_words": {
+                  "mean": 136.0,
+                  "interval95": [
+                    123.375,
+                    149.875
+                  ],
+                  "cases": 4
+                },
+                "final_words": {
+                  "mean": 136.0,
+                  "interval95": [
+                    123.375,
+                    149.875
+                  ],
+                  "cases": 4
+                },
+                "repairs": {
+                  "mean": 0.875,
+                  "interval95": [
+                    0.625,
+                    1
+                  ],
+                  "cases": 4
+                },
+                "llm_calls": {
+                  "mean": 2.875,
+                  "interval95": [
+                    2.625,
+                    3
+                  ],
+                  "cases": 4
+                },
+                "total_tokens": {
+                  "mean": 5428.375,
+                  "interval95": [
+                    5196.0,
+                    5660.75
+                  ],
+                  "cases": 4
+                },
+                "usefulness": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                },
+                "redundant": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                }
+              }
+            },
+            "learning": {
+              "attempts": 8,
+              "unique_generations": 8,
+              "generation_or_review_errors": 1,
+              "metric_counts": {
+                "first_quality": 1,
+                "final_quality": 7,
+                "case_pass": 0,
+                "guarded_pass": 0,
+                "unsupported": 0
+              },
+              "metrics": {
+                "first_quality": {
+                  "mean": 0.125,
+                  "interval95": [
+                    0,
+                    0.375
+                  ],
+                  "cases": 4
+                },
+                "final_quality": {
+                  "mean": 0.875,
+                  "interval95": [
+                    0.625,
+                    1
+                  ],
+                  "cases": 4
+                },
+                "case_pass": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 4
+                },
+                "guarded_pass": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 4
+                },
+                "unsupported": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                },
+                "first_words": {
+                  "mean": 135.625,
+                  "interval95": [
+                    124.75,
+                    146.375
+                  ],
+                  "cases": 4
+                },
+                "final_words": {
+                  "mean": 135.625,
+                  "interval95": [
+                    124.75,
+                    146.375
+                  ],
+                  "cases": 4
+                },
+                "repairs": {
+                  "mean": 0.875,
+                  "interval95": [
+                    0.625,
+                    1
+                  ],
+                  "cases": 4
+                },
+                "llm_calls": {
+                  "mean": 2.75,
+                  "interval95": [
+                    2.25,
+                    3
+                  ],
+                  "cases": 4
+                },
+                "total_tokens": {
+                  "mean": 5118.375,
+                  "interval95": [
+                    4316.875,
+                    5678.75
+                  ],
+                  "cases": 4
+                },
+                "usefulness": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                },
+                "redundant": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                }
+              }
+            }
+          },
+          "paired_effects": {
+            "first_quality": {
+              "learning_minus_baseline": 0.0,
+              "interval95": [
+                0.0,
+                0
+              ],
+              "cases": 4
+            },
+            "final_quality": {
+              "learning_minus_baseline": -0.125,
+              "interval95": [
+                -0.375,
+                0
+              ],
+              "cases": 4
+            },
+            "case_pass": {
+              "learning_minus_baseline": 0,
+              "interval95": [
+                0,
+                0
+              ],
+              "cases": 4
+            },
+            "guarded_pass": {
+              "learning_minus_baseline": 0,
+              "interval95": [
+                0,
+                0
+              ],
+              "cases": 4
+            },
+            "unsupported": {
+              "learning_minus_baseline": null,
+              "interval95": null,
+              "cases": 0
+            },
+            "first_words": {
+              "learning_minus_baseline": -0.375,
+              "interval95": [
+                -13.25,
+                12.5
+              ],
+              "cases": 4
+            },
+            "final_words": {
+              "learning_minus_baseline": -0.375,
+              "interval95": [
+                -13.25,
+                12.5
+              ],
+              "cases": 4
+            },
+            "repairs": {
+              "learning_minus_baseline": 0.0,
+              "interval95": [
+                0.0,
+                0
+              ],
+              "cases": 4
+            },
+            "llm_calls": {
+              "learning_minus_baseline": -0.125,
+              "interval95": [
+                -0.375,
+                0
+              ],
+              "cases": 4
+            },
+            "total_tokens": {
+              "learning_minus_baseline": -310.0,
+              "interval95": [
+                -1285.5,
+                249.5
+              ],
+              "cases": 4
+            },
+            "usefulness": {
+              "learning_minus_baseline": null,
+              "interval95": null,
+              "cases": 0
+            },
+            "redundant": {
+              "learning_minus_baseline": null,
+              "interval95": null,
+              "cases": 0
+            }
+          },
+          "quality_guarded_15pct_shorter_pairs": 0,
+          "planned_pairs": 8,
+          "AI_usefulness_win_tie_loss_cases": [
+            0,
+            0,
+            0
+          ]
+        },
+        "scope_control": {
+          "cases": 1,
+          "arms": {
+            "baseline": {
+              "attempts": 2,
+              "unique_generations": 2,
+              "generation_or_review_errors": 0,
+              "metric_counts": {
+                "first_quality": 0,
+                "final_quality": 2,
+                "case_pass": 0,
+                "guarded_pass": 0,
+                "unsupported": 0
+              },
+              "metrics": {
+                "first_quality": {
+                  "mean": 0,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "final_quality": {
+                  "mean": 1,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "case_pass": {
+                  "mean": 0,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "guarded_pass": {
+                  "mean": 0,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "unsupported": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                },
+                "first_words": {
+                  "mean": 115.5,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "final_words": {
+                  "mean": 115.5,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "repairs": {
+                  "mean": 1,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "llm_calls": {
+                  "mean": 3,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "total_tokens": {
+                  "mean": 4888.5,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "usefulness": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                },
+                "redundant": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                }
+              }
+            },
+            "learning": {
+              "attempts": 2,
+              "unique_generations": 0,
+              "generation_or_review_errors": 0,
+              "metric_counts": {
+                "first_quality": 0,
+                "final_quality": 2,
+                "case_pass": 0,
+                "guarded_pass": 0,
+                "unsupported": 0
+              },
+              "metrics": {
+                "first_quality": {
+                  "mean": 0,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "final_quality": {
+                  "mean": 1,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "case_pass": {
+                  "mean": 0,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "guarded_pass": {
+                  "mean": 0,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "unsupported": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                },
+                "first_words": {
+                  "mean": 115.5,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "final_words": {
+                  "mean": 115.5,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "repairs": {
+                  "mean": 1,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "llm_calls": {
+                  "mean": 3,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "total_tokens": {
+                  "mean": 4888.5,
+                  "interval95": null,
+                  "cases": 1
+                },
+                "usefulness": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                },
+                "redundant": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                }
+              }
+            }
+          },
+          "paired_effects": {
+            "first_quality": {
+              "learning_minus_baseline": 0,
+              "interval95": null,
+              "cases": 1
+            },
+            "final_quality": {
+              "learning_minus_baseline": 0,
+              "interval95": null,
+              "cases": 1
+            },
+            "case_pass": {
+              "learning_minus_baseline": 0,
+              "interval95": null,
+              "cases": 1
+            },
+            "guarded_pass": {
+              "learning_minus_baseline": 0,
+              "interval95": null,
+              "cases": 1
+            },
+            "unsupported": {
+              "learning_minus_baseline": null,
+              "interval95": null,
+              "cases": 0
+            },
+            "first_words": {
+              "learning_minus_baseline": 0.0,
+              "interval95": null,
+              "cases": 1
+            },
+            "final_words": {
+              "learning_minus_baseline": 0.0,
+              "interval95": null,
+              "cases": 1
+            },
+            "repairs": {
+              "learning_minus_baseline": 0,
+              "interval95": null,
+              "cases": 1
+            },
+            "llm_calls": {
+              "learning_minus_baseline": 0,
+              "interval95": null,
+              "cases": 1
+            },
+            "total_tokens": {
+              "learning_minus_baseline": 0.0,
+              "interval95": null,
+              "cases": 1
+            },
+            "usefulness": {
+              "learning_minus_baseline": null,
+              "interval95": null,
+              "cases": 0
+            },
+            "redundant": {
+              "learning_minus_baseline": null,
+              "interval95": null,
+              "cases": 0
+            }
+          },
+          "quality_guarded_15pct_shorter_pairs": 0,
+          "planned_pairs": 2,
+          "AI_usefulness_win_tie_loss_cases": [
+            0,
+            0,
+            0
+          ]
+        },
+        "target": {
+          "cases": 4,
+          "arms": {
+            "baseline": {
+              "attempts": 8,
+              "unique_generations": 8,
+              "generation_or_review_errors": 0,
+              "metric_counts": {
+                "first_quality": 1,
+                "final_quality": 8,
+                "case_pass": 0,
+                "guarded_pass": 0,
+                "unsupported": 0
+              },
+              "metrics": {
+                "first_quality": {
+                  "mean": 0.125,
+                  "interval95": [
+                    0,
+                    0.375
+                  ],
+                  "cases": 4
+                },
+                "final_quality": {
+                  "mean": 1,
+                  "interval95": [
+                    1,
+                    1
+                  ],
+                  "cases": 4
+                },
+                "case_pass": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 4
+                },
+                "guarded_pass": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 4
+                },
+                "unsupported": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                },
+                "first_words": {
+                  "mean": 137.5,
+                  "interval95": [
+                    128.5,
+                    147.25
+                  ],
+                  "cases": 4
+                },
+                "final_words": {
+                  "mean": 137.5,
+                  "interval95": [
+                    128.5,
+                    147.25
+                  ],
+                  "cases": 4
+                },
+                "repairs": {
+                  "mean": 0.875,
+                  "interval95": [
+                    0.625,
+                    1
+                  ],
+                  "cases": 4
+                },
+                "llm_calls": {
+                  "mean": 2.875,
+                  "interval95": [
+                    2.625,
+                    3
+                  ],
+                  "cases": 4
+                },
+                "total_tokens": {
+                  "mean": 5475.625,
+                  "interval95": [
+                    5324,
+                    5627.25
+                  ],
+                  "cases": 4
+                },
+                "usefulness": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                },
+                "redundant": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                }
+              }
+            },
+            "learning": {
+              "attempts": 8,
+              "unique_generations": 8,
+              "generation_or_review_errors": 0,
+              "metric_counts": {
+                "first_quality": 0,
+                "final_quality": 8,
+                "case_pass": 0,
+                "guarded_pass": 0,
+                "unsupported": 0
+              },
+              "metrics": {
+                "first_quality": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 4
+                },
+                "final_quality": {
+                  "mean": 1,
+                  "interval95": [
+                    1,
+                    1
+                  ],
+                  "cases": 4
+                },
+                "case_pass": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 4
+                },
+                "guarded_pass": {
+                  "mean": 0,
+                  "interval95": [
+                    0,
+                    0
+                  ],
+                  "cases": 4
+                },
+                "unsupported": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                },
+                "first_words": {
+                  "mean": 131.375,
+                  "interval95": [
+                    125.0,
+                    137.75
+                  ],
+                  "cases": 4
+                },
+                "final_words": {
+                  "mean": 131.375,
+                  "interval95": [
+                    125.0,
+                    137.75
+                  ],
+                  "cases": 4
+                },
+                "repairs": {
+                  "mean": 1,
+                  "interval95": [
+                    1,
+                    1
+                  ],
+                  "cases": 4
+                },
+                "llm_calls": {
+                  "mean": 3,
+                  "interval95": [
+                    3,
+                    3
+                  ],
+                  "cases": 4
+                },
+                "total_tokens": {
+                  "mean": 5374.125,
+                  "interval95": [
+                    5248,
+                    5541.25
+                  ],
+                  "cases": 4
+                },
+                "usefulness": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                },
+                "redundant": {
+                  "mean": null,
+                  "interval95": null,
+                  "cases": 0
+                }
+              }
+            }
+          },
+          "paired_effects": {
+            "first_quality": {
+              "learning_minus_baseline": -0.125,
+              "interval95": [
+                -0.375,
+                0
+              ],
+              "cases": 4
+            },
+            "final_quality": {
+              "learning_minus_baseline": 0,
+              "interval95": [
+                0,
+                0
+              ],
+              "cases": 4
+            },
+            "case_pass": {
+              "learning_minus_baseline": 0,
+              "interval95": [
+                0,
+                0
+              ],
+              "cases": 4
+            },
+            "guarded_pass": {
+              "learning_minus_baseline": 0,
+              "interval95": [
+                0,
+                0
+              ],
+              "cases": 4
+            },
+            "unsupported": {
+              "learning_minus_baseline": null,
+              "interval95": null,
+              "cases": 0
+            },
+            "first_words": {
+              "learning_minus_baseline": -6.125,
+              "interval95": [
+                -11.0,
+                -1.25
+              ],
+              "cases": 4
+            },
+            "final_words": {
+              "learning_minus_baseline": -6.125,
+              "interval95": [
+                -11.0,
+                -1.25
+              ],
+              "cases": 4
+            },
+            "repairs": {
+              "learning_minus_baseline": 0.125,
+              "interval95": [
+                0,
+                0.375
+              ],
+              "cases": 4
+            },
+            "llm_calls": {
+              "learning_minus_baseline": 0.125,
+              "interval95": [
+                0,
+                0.375
+              ],
+              "cases": 4
+            },
+            "total_tokens": {
+              "learning_minus_baseline": -101.5,
+              "interval95": [
+                -147.75,
+                -65
+              ],
+              "cases": 4
+            },
+            "usefulness": {
+              "learning_minus_baseline": null,
+              "interval95": null,
+              "cases": 0
+            },
+            "redundant": {
+              "learning_minus_baseline": null,
+              "interval95": null,
+              "cases": 0
+            }
+          },
+          "quality_guarded_15pct_shorter_pairs": 0,
+          "planned_pairs": 8,
+          "AI_usefulness_win_tie_loss_cases": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  },
+  "source_files_unchanged": true,
+  "retrieval": [
+    {
+      "case": "custodian-confirmed",
+      "group": "target",
+      "matched": true
+    },
+    {
+      "case": "portal-report",
+      "group": "target",
+      "matched": true
+    },
+    {
+      "case": "advisor-received",
+      "group": "target",
+      "matched": true
+    },
+    {
+      "case": "accountant-sent",
+      "group": "target",
+      "matched": true
+    },
+    {
+      "case": "future-send",
+      "group": "contrast",
+      "matched": true
+    },
+    {
+      "case": "missing-signature",
+      "group": "contrast",
+      "matched": true
+    },
+    {
+      "case": "wrong-file",
+      "group": "contrast",
+      "matched": true
+    },
+    {
+      "case": "rejected-file",
+      "group": "contrast",
+      "matched": true
+    },
+    {
+      "case": "no-email",
+      "group": "scope_control",
+      "matched": false
+    }
+  ],
+  "generation_status": "complete",
+  "anonymous_review_status": "partial",
+  "reviewer_amendment": {
+    "reason": "The gemini-3.5-flash-lite project/model daily free-tier quota was exhausted after all held-out writer drafts existed. One final production semantic check and some anonymous reviews were refused.",
+    "writer_model_changed": false,
+    "writer_drafts_regenerated": false,
+    "old_reviewer_model": "gemini-3.5-flash-lite",
+    "new_anonymous_reviewer_model": "gemini-3.8-flash",
+    "policy": "Re-review every planned pair and order-reversal with the same alternative model. Archive all original reviews, both successful and failed. Do not mix model ratings or regenerate drafts. The failed original production semantic check remains a failed operational outcome.",
+    "timeout_ms": 60000,
+    "extra_availability_probes": 2,
+    "all_content_request_budget_including_probes": 360,
+    "model_justification": "The alternative model is the repository default evaluation model and was availability-probed with READY only.",
+    "completion": "Supplementary anonymous review stopped after daily quota exhaustion on the writer model and repeated 503/504 availability failures on the alternative reviewer. All generations and production checks are retained. The presentation uses only complete preference generation, memory-scope and production-quality measurements; no complete blind-review result is claimed."
+  },
+  "model_calls_including_availability_probes": 277,
+  "order_reversal_audit": {
+    "paired_ratings": 0,
+    "criterion_pass_agreement": null
+  },
+  "unique_holdout_generations": 70
+}

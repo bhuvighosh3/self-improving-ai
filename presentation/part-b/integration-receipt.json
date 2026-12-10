@@ -1,0 +1,21 @@
+{
+  "upstream_ref": "feat/presentation",
+  "upstream_commit": "1018101820e2fd95393960cf41ed72e7da2bb1a6",
+  "original_source_sha256": "4011b011733704842f401170a98041a960677f6600a2b83ad3f92efa5bd96060",
+  "all_non_B_original_pages_unchanged": true,
+  "other_non_B_original_pages_unchanged": 21,
+  "B_original_text_preserved": true,
+  "B_change": "only insert workflow diagram and scoped reflow",
+  "our_extra_pages": "self-improvement framework and revised evaluation evidence after original B",
+  "total_pages": 24,
+  "B_pages": [
+    6,
+    7,
+    8
+  ],
+  "product_changes_authored": false,
+  "upstream_pdf_pages": 22,
+  "integrated_pdf_reexported": false,
+  "pilot_slide_removed": true,
+  "new_evaluation": "EVP-facing verified feedback transfer and safeguards; complete comparative findings retained in research backup materials; no comparative improvement claim"
+}

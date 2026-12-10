@@ -1,0 +1,13 @@
+{
+  "reason": "The gemini-3.5-flash-lite project/model daily free-tier quota was exhausted after all held-out writer drafts existed. One final production semantic check and some anonymous reviews were refused.",
+  "writer_model_changed": false,
+  "writer_drafts_regenerated": false,
+  "old_reviewer_model": "gemini-3.5-flash-lite",
+  "new_anonymous_reviewer_model": "gemini-3.8-flash",
+  "policy": "Re-review every planned pair and order-reversal with the same alternative model. Archive all original reviews, both successful and failed. Do not mix model ratings or regenerate drafts. The failed original production semantic check remains a failed operational outcome.",
+  "timeout_ms": 60000,
+  "extra_availability_probes": 2,
+  "all_content_request_budget_including_probes": 360,
+  "model_justification": "The alternative model is the repository default evaluation model and was availability-probed with READY only.",
+  "completion": "Supplementary anonymous review stopped after daily quota exhaustion on the writer model and repeated 503/504 availability failures on the alternative reviewer. All generations and production checks are retained. The presentation uses only complete preference generation, memory-scope and production-quality measurements; no complete blind-review result is claimed."
+}
