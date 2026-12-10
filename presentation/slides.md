@@ -63,7 +63,7 @@ for financial advisors — and critically, it learns from its own failures witho
 - **One copilot** that orchestrates all advisor tools via natural language
 - **Self-improving** — learns from failures & advisor feedback without retraining
 - **Safety-gated** — every improvement is leak-checked, fairness-audited & statistically validated
-- **Built on Google ADK** with 3 specialized agents and 22 tools
+- **Built on Google ADK** with 3 specialized agents and 16 tools
 
 </div>
 </div>
@@ -78,7 +78,7 @@ for financial advisors — and critically, it learns from its own failures witho
 <div style="font-size:0.6rem;font-weight:700;color:#0f2b46;margin-bottom:3px">1. Build a multi-agent copilot</div>
 <div style="font-size:0.5rem;color:#444;line-height:1.5">
 
-3 agents (orchestrator, portfolio, briefing) with 22 tools covering calendar, email, CRM, holdings & portfolio analysis
+3 agents (orchestrator, portfolio, briefing) with 16 tools covering calendar, email, CRM, holdings & portfolio analysis
 
 </div>
 </div>
