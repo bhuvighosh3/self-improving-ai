@@ -454,7 +454,12 @@ function ComparePanel({ batches }) {
             {loading ? "Comparing..." : "Compare"}
           </button>
         </div>
-        {comparison && (
+        {comparison && comparison.common_cases === 0 && (
+          <div className="eval-note" style={{marginBottom:12}}>
+            No common cases found between these batches. They may have run different scenario sets or one may be incomplete.
+          </div>
+        )}
+        {comparison && comparison.common_cases > 0 && (
           <div className="eval-compare-results">
             <div className="eval-compare-overall">
               <span>Baseline: <strong>{pct(comparison.overall.baseline_pass)}</strong></span>
@@ -576,11 +581,23 @@ function ImprovementPanel() {
   async function runImprovement() {
     setRunning(true);
     setStatus({ status: "starting", phase: "initializing" });
-    await fetch("/api/evaluation/improve", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cycles: 2, repeats: 2, concurrency: 2, timeout_s: 300 }),
-    });
+    try {
+      const r = await fetch("/api/evaluation/improve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cycles: 2, repeats: 2, concurrency: 2, timeout_s: 300 }),
+      });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({ detail: "Failed to start" }));
+        setStatus({ status: "failed", phase: "error", error: err.detail || "Server error" });
+        setRunning(false);
+        return;
+      }
+    } catch {
+      setStatus({ status: "failed", phase: "error", error: "Network error" });
+      setRunning(false);
+      return;
+    }
     startPolling();
   }
 
@@ -599,21 +616,28 @@ function ImprovementPanel() {
             <div className="eval-spinner" />
             <div className="eval-running-info">
               <span>
-                {status.phase === "evaluating" && `Evaluating arm: ${status.arm || "..."}`}
+                {status.phase === "evaluating" && `Evaluating arm: ${status.arm || "..."}${status.case_done != null ? ` (${status.case_done}/${status.case_total} cases)` : ""}`}
                 {status.phase === "judging_failures" && `Judging failures for cycle ${status.cycle}...`}
                 {status.phase === "proposing" && `Proposing lessons for cycle ${status.cycle}...`}
                 {status.phase === "gating" && `Running gate for cycle ${status.cycle}...`}
                 {status.phase === "learning" && `Learning cycle ${status.cycle}...`}
                 {status.phase === "initializing" && "Starting improvement loop..."}
               </span>
-              {status.cycle > 0 && (
-                <span className="eval-progress-detail">Cycle {status.cycle} / {status.total_cycles || "?"}</span>
-              )}
+              <span style={{display:"flex",gap:12,alignItems:"center"}}>
+                {status.cycle > 0 && (
+                  <span className="eval-progress-detail">Cycle {status.cycle} / {status.total_cycles || "?"}</span>
+                )}
+                {status.elapsed_s > 0 && (
+                  <span className="eval-progress-detail" style={{color:"var(--muted)"}}>{Math.floor(status.elapsed_s / 60)}m {status.elapsed_s % 60}s</span>
+                )}
+              </span>
             </div>
           </div>
         )}
         {status?.status === "failed" && (
-          <div className="eval-note" style={{marginBottom:12}}>Improvement loop failed. Check server logs.</div>
+          <div className="eval-note" style={{marginBottom:12}}>
+            {status.error ? `Error: ${status.error}` : "Improvement loop failed. Check server logs."}
+          </div>
         )}
         {result && (
           <div>

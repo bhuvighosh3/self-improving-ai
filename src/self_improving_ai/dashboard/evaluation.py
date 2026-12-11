@@ -558,6 +558,8 @@ async def trigger_improvement(body: ImprovementRequest):
     if _running_tasks:
         raise HTTPException(409, "Another task is already running.")
 
+    import time as _time
+    _start = _time.monotonic()
     _improvement_progress = {"status": "starting", "phase": "initializing", "cycle": 0, "total_cycles": body.cycles,
                              "arm": "", "lessons": [], "gate_decisions": []}
 
@@ -570,6 +572,7 @@ async def trigger_improvement(body: ImprovementRequest):
             global _improvement_progress
             if _improvement_progress:
                 _improvement_progress.update(event)
+                _improvement_progress["elapsed_s"] = round(_time.monotonic() - _start)
 
         try:
             cases = [c for c in load_golden() if not c.get("slow")]

@@ -71,13 +71,15 @@ def test_cycle_driver_offline(tmp_path, monkeypatch):
     results = {"baseline": set(DEV[:3] + HOLD[:3]), "hand_fixes": set(DEV[:5] + HOLD[:5]),
                "learner_cycle_1": set(DEV + HOLD)}
 
-    async def fake_eval(label, cases, out_dir, repeats, concurrency, timeout_s, runner):
+    async def fake_eval(label, cases, out_dir, repeats, concurrency, timeout_s, runner, on_progress=None):
         return arm(label, results[label])
+
+    async def fake_propose(failed, by_id, memory, **kw):
+        return [{"kind": "tool_note", "tool": "get_upcoming_events", "note": "Always pass client_id."}]
 
     monkeypatch.setattr(improve, "evaluate_arm", fake_eval)
     monkeypatch.setattr(improve, "_load_feedback_for_improvement", lambda: {})
-    monkeypatch.setattr(improve, "propose_lessons", lambda failed, by_id, memory, **kw: [
-        {"kind": "tool_note", "tool": "get_upcoming_events", "note": "Always pass client_id."}])
+    monkeypatch.setattr(improve, "propose_lessons", fake_propose)
     monkeypatch.setattr("self_improving_ai.evaluation.copilot.runner.build_runner", lambda: object())
     monkeypatch.setattr("self_improving_ai.evaluation.copilot.runner.load_world", _no_world)
     # The real agent module builds ADK agents (and Firestore clients) on import; the loop only needs the switch.
@@ -100,10 +102,10 @@ def test_learner_can_start_from_the_baseline(tmp_path, monkeypatch):
     fixes = []
     seen_failures = []
 
-    async def fake_eval(label, cases, out_dir, repeats, concurrency, timeout_s, runner):
+    async def fake_eval(label, cases, out_dir, repeats, concurrency, timeout_s, runner, on_progress=None):
         return arm(label, results[label])
 
-    def fake_propose(failed, by_id, memory, **kw):
+    async def fake_propose(failed, by_id, memory, **kw):
         seen_failures.extend(s["case_id"] for s in failed)
         return [{"kind": "tool_note", "tool": "get_upcoming_events", "note": "Always pass client_id."}]
 

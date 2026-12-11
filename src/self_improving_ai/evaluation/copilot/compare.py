@@ -9,16 +9,36 @@ from self_improving_ai.evaluation.copilot.batch import load_batch as _load_local
 log = logging.getLogger(__name__)
 
 
+def _ensure_passed(results: list[dict]) -> list[dict]:
+    """Ensure every result has a top-level ``passed`` boolean.
+
+    Firestore results may store ``passed`` inside ``stages`` or omit it;
+    derive it when missing so compare logic works reliably.
+    """
+    for r in results:
+        if "passed" not in r:
+            stages = r.get("stages") or {}
+            if stages:
+                r["passed"] = all(v >= 1.0 for v in stages.values())
+            else:
+                r["passed"] = False
+    return results
+
+
 def _load_batch(batch_id: str) -> dict:
     try:
         from self_improving_ai.eval_store import EvalStore
         store = EvalStore()
         summary = store.get_batch(batch_id)
         if summary:
-            return {"summary": summary, "results": store.get_results(batch_id)}
+            results = _ensure_passed(store.get_results(batch_id))
+            log.debug("Firestore loaded %d results for %s", len(results), batch_id)
+            return {"summary": summary, "results": results}
     except Exception:
         log.debug("Firestore load failed for %s, falling back to local", batch_id)
-    return _load_local(batch_id)
+    data = _load_local(batch_id)
+    data["results"] = _ensure_passed(data.get("results") or [])
+    return data
 
 
 def compare_batches(baseline_id: str, candidate_id: str) -> dict:

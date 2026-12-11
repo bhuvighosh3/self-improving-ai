@@ -97,13 +97,24 @@ class ArmResult:
 
 
 async def evaluate_arm(label: str, cases: list[dict], out_dir: Path, repeats: int, concurrency: int,
-                       timeout_s: float, runner) -> ArmResult:
+                       timeout_s: float, runner, on_progress=None) -> ArmResult:
     arm = ArmResult(label)
+    total = len(cases) * repeats
+    done = 0
 
     async def _run_repeat(rep: int) -> list[dict]:
+        nonlocal done
         print(f"[{label}] repeat {rep}/{repeats}", flush=True)
         rep_dir = out_dir / label / f"repeat_{rep}"
-        await run_golden(cases, rep_dir, concurrency=concurrency, timeout_s=timeout_s, runner=runner)
+
+        def _case_progress(completed, case_total, case_id, passed):
+            nonlocal done
+            done += 1
+            if on_progress:
+                on_progress(done, total, case_id, passed)
+
+        await run_golden(cases, rep_dir, concurrency=concurrency, timeout_s=timeout_s, runner=runner,
+                         on_progress=_case_progress)
         return [json.loads(line)["score"] for line in open(rep_dir / "traces.jsonl", encoding="utf-8")]
 
     results = await asyncio.gather(*(_run_repeat(r) for r in range(1, repeats + 1)))
@@ -158,8 +169,8 @@ def _describe_failure(score: dict, case: dict, feedback: dict | None = None) -> 
     return desc
 
 
-def propose_lessons(failed: list[dict], cases_by_id: dict, memory, client=None, model: str | None = None,
-                    feedback_by_case: dict | None = None) -> list[dict]:
+async def propose_lessons(failed: list[dict], cases_by_id: dict, memory, client=None, model: str | None = None,
+                          feedback_by_case: dict | None = None) -> list[dict]:
     from google.genai import Client, types
 
     from self_improving_ai.config import settings
@@ -173,9 +184,13 @@ def propose_lessons(failed: list[dict], cases_by_id: dict, memory, client=None, 
     failures_text = "\n\n".join(_describe_failure(s, cases_by_id[s["case_id"]], fb.get(s["case_id"])) for s in failed)
     prompt = PROPOSER_PROMPT.format(tools=tools, memory=mem_text, limit=LESSON_LIMIT, failures=failures_text)
     client = client or Client()
-    resp = client.models.generate_content(
-        model=model or settings.agent_model, contents=prompt,
-        config=types.GenerateContentConfig(temperature=0.3, response_mime_type="application/json"))
+
+    def _call():
+        return client.models.generate_content(
+            model=model or settings.agent_model, contents=prompt,
+            config=types.GenerateContentConfig(temperature=0.3, response_mime_type="application/json"))
+
+    resp = await asyncio.to_thread(_call)
     return json.loads(resp.text).get("lessons", [])[:LESSON_LIMIT]
 
 
@@ -313,16 +328,22 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
         if on_progress:
             on_progress({"status": "running", **event})
 
+    def _arm_progress(arm_label, cycle=0):
+        def _cb(done, total, case_id, passed):
+            _progress({"phase": "evaluating", "arm": arm_label, "cycle": cycle,
+                        "case_done": done, "case_total": total, "last_case": case_id})
+        return _cb
+
     try:
         _progress({"phase": "evaluating", "arm": "baseline", "cycle": 0})
         set_context_fixes(False)
         use_memory(OrchestratorMemory())
-        baseline = await evaluate_arm("baseline", **args)
+        baseline = await evaluate_arm("baseline", **args, on_progress=_arm_progress("baseline"))
         record(baseline)
 
         _progress({"phase": "evaluating", "arm": "hand_fixes", "cycle": 0})
         set_context_fixes(True)
-        hand = await evaluate_arm("hand_fixes", **args)
+        hand = await evaluate_arm("hand_fixes", **args, on_progress=_arm_progress("hand_fixes"))
         record(hand)
         if learner_start == "baseline":
             # Learn without the hand fixes: can the learner find comparable fixes from failures alone?
@@ -357,8 +378,8 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
                 log.warning("Inline judging of cycle failures failed", exc_info=True)
 
             _progress({"phase": "proposing", "cycle": cycle})
-            lessons = propose_lessons(failed, by_id, memory,
-                                      feedback_by_case=feedback_by_case)
+            lessons = await propose_lessons(failed, by_id, memory,
+                                            feedback_by_case=feedback_by_case)
             blocked: list = []
             candidate_mem, applied = apply_lessons(memory, lessons, world=world, rejected=blocked)
             entry.update({"proposed": lessons, "applied": applied, "blocked": blocked})
@@ -369,7 +390,8 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
             _progress({"phase": "evaluating", "cycle": cycle, "arm": f"learner_cycle_{cycle}",
                         "lessons_applied": applied})
             use_memory(candidate_mem)
-            cand = await evaluate_arm(f"learner_cycle_{cycle}", **args)
+            cand = await evaluate_arm(f"learner_cycle_{cycle}", **args,
+                                      on_progress=_arm_progress(f"learner_cycle_{cycle}", cycle))
             record(cand)
             _progress({"phase": "gating", "cycle": cycle})
             decision = gate(incumbent, cand, dev, holdout, groups=groups)
