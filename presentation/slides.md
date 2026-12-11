@@ -615,7 +615,7 @@ layout: center
 
 <section class="pa">
   <h1>What should AI learn from everyday work?</h1>
-  <p class="pa-intro">Portfolio was my first test. I’d next explore how corrections made in one workflow could improve decisions elsewhere.</p>
+  <p class="pa-intro">Portfolio was our first test. Next, we’d explore how corrections in one workflow could improve decisions elsewhere.</p>
   <div class="pa-cols">
     <div>
       <h2>Could another tool use the same evidence?</h2>
