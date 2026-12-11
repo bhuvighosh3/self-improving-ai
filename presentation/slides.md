@@ -220,6 +220,104 @@ layout: center
 
 ---
 
+<section class="pa-demo">
+  <header class="pa-demo-header">
+    <h1>Portfolio Agent Demo</h1>
+    <div class="pa-demo-actions">
+      <span aria-label="3 minutes 20 seconds">3:20</span>
+      <button type="button" :aria-label="playing ? 'Pause Portfolio Agent demo' : 'Play Portfolio Agent demo'" @click.stop="toggleDemo">
+        {{ playing ? 'Pause' : 'Play' }}
+      </button>
+    </div>
+  </header>
+  <SlidevVideo
+    ref="demo"
+    class="pa-demo-video"
+    aria-label="Portfolio Agent demo"
+    poster="/videos/Penny-Portfolio-Demo-poster.jpg"
+    :controls="started"
+    autoreset="slide"
+    preload="auto"
+    playsinline
+    @play="startPlaying"
+    @pause="playing = false"
+    @ended="playing = false"
+  >
+    <source src="/videos/Penny-Portfolio-Demo.mp4" type="video/mp4" />
+  </SlidevVideo>
+</section>
+
+<script setup>
+import { ref } from 'vue'
+
+const demo = ref(null)
+const playing = ref(false)
+const started = ref(false)
+
+function startPlaying() {
+  started.value = true
+  playing.value = true
+}
+
+function toggleDemo() {
+  const video = demo.value?.$el
+  if (!video) return
+  if (video.paused) video.play().catch(() => {})
+  else video.pause()
+}
+</script>
+
+<style scoped>
+.pa-demo {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 13px 29px 20px;
+  border-top: 4px solid #0d6e6e;
+  background: #fff;
+  font: 17px/1.3 "Times New Roman", Times, serif;
+}
+.pa-demo-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.pa-demo-header h1 {
+  margin: 0;
+  font: bold 36px/1.08 "Times New Roman", Times, serif;
+  letter-spacing: -.012em;
+  color: #0d6e6e;
+}
+.pa-demo-actions { display: flex; align-items: center; gap: 12px; }
+.pa-demo-actions span { color: #334155; font-variant-numeric: tabular-nums; }
+.pa-demo-actions button {
+  width: 68px;
+  padding: 3px 8px;
+  border: 1px solid #a9cccc;
+  border-radius: 5px;
+  color: #0d6e6e;
+  background: #edf6f6;
+  font: bold 16px/1.25 "Times New Roman", Times, serif;
+}
+.pa-demo-actions button:hover { background: #dceeee; }
+.pa-demo-actions button:focus-visible { outline: 2px solid #0d6e6e; outline-offset: 2px; }
+@media print { .pa-demo-actions button { display: none; } }
+.pa-demo-video {
+  display: block;
+  box-sizing: border-box;
+  width: min(824px, 100%);
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  margin: 9px auto 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #102534;
+  box-shadow: 0 4px 12px #0f2b461a;
+}
+</style>
+
+---
+
 <section class="pa">
   <h1>How is the risk-willingness score calculated?</h1>
   <p class="pa-intro">Portfolio estimates how much investment risk a household is willing to take.</p>
