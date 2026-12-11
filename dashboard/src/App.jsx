@@ -41,7 +41,7 @@ const ic={
   network:'<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><line x1="12" y1="7.5" x2="5" y2="16.5"/><line x1="12" y1="7.5" x2="19" y2="16.5"/>',
 };
 
-const PAGE_TITLE={calendar:"Calendar",email:"Inbox",portfolio:"Portfolio Analysis",copilot:"Penny",meeting:"Meeting Prep",dashboard:"Overview",clients:"Clients",requests:"Requests",eval:"Evaluation"};
+const PAGE_TITLE={calendar:"Calendar",email:"Inbox",portfolio:"Portfolio Analysis",copilot:"Penny",meeting:"Meeting Prep",dashboard:"Overview",clients:"Clients",eval:"Evaluation"};
 
 /* ════ Copilot ════ */
 function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief,sessions,setSessions,activeSessionId,setActiveSessionId}){
@@ -516,7 +516,6 @@ export default function App(){
     {id:"calendar",ic:ic.calendar,label:"Calendar"},
     {id:"dashboard",ic:ic.dash,label:"Overview"},
     {id:"clients",ic:ic.people,label:"Clients"},
-    {id:"requests",ic:ic.inbox,label:"Requests"},
     {id:"copilot",ic:ic.copilot,label:"Penny"},
     {id:"meeting",ic:ic.doc,label:"Meeting Prep"},
     {id:"portfolio",ic:ic.wrench,label:"Portfolio Analysis"},
@@ -534,9 +533,9 @@ export default function App(){
           <div className="nav-group-label">Personal</div>
           {menu.slice(0,2).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
           <div className="nav-group-label">Data</div>
-          {menu.slice(2,5).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
+          {menu.slice(2,4).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
           <div className="nav-group-label">Advisor</div>
-          {menu.slice(5).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
+          {menu.slice(4).map(m=><button key={m.id} className={`nav-btn ${page===m.id?"active":""}`} onClick={()=>nav(m.id)}><Ic d={m.ic}/>{m.label}</button>)}
         </nav>
         <div className="sidebar-bottom">
           <div className={`pulse-dot ${health?.status==="ok"?"":"off"}`}/>
@@ -560,7 +559,7 @@ export default function App(){
           {page==="dashboard"&&<Dashboard stats={stats} clients={clients} requests={requests}/>}
           {page==="clients"&&!selClient&&<Clients clients={clients} onSelect={setSelClient}/>}
           {page==="clients"&&selClient&&<ClientDetail client={selClient} onBack={()=>setSelClient(null)} onPrepare={prepareMeeting}/>}
-          {page==="requests"&&<Requests requests={requests}/>}
+
           {page==="portfolio"&&<PortfolioPanel clients={clients}/>}
           {page==="eval"&&<EvalDashboard/>}
         </div>
