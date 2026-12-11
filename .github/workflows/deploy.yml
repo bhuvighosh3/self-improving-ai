@@ -1,0 +1,38 @@
+name: Deploy to Cloud Run
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-cloud-run
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/89539631284/locations/global/workloadIdentityPools/github/providers/github
+          service_account: github-deployer@self-improving-ai-513000.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      # Service settings (project env vars, Twelve Data secret, CPU and memory)
+      # live on the Cloud Run service and are kept by each deploy.
+      - name: Build and deploy from source
+        run: |
+          gcloud run deploy self-improving-ai-git \
+            --source . \
+            --project self-improving-ai-513000 \
+            --region europe-west1 \
+            --quiet
