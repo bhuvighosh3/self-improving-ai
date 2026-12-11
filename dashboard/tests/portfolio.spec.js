@@ -109,3 +109,68 @@ test("unreadable analysis responses restore controls and allow retry",async({pag
   await page.getByRole("button",{name:"Run analysis",exact:true}).click();
   await expect(page.locator(".portfolio-results")).toContainText("19.8637");
 });
+
+test.describe("external history dates", () => {
+  test.use({ locale: "zh-CN", viewport: { width: 390, height: 844 } });
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/");
+    await page.getByLabel("Navigate to page").selectOption("portfolio");
+    await page.getByLabel("Analysis", { exact: true }).selectOption("history");
+  });
+
+  test("calendars stay English and submit the selected ISO dates", async ({ page }) => {
+    await page.route("**/api/portfolio/execute", route => route.fulfill({ json: {
+      status: "success", mode: "explicit_tool_execution",
+      result: { symbol: "AAPL", prices: [], count: 0, data_start: "2026-09-02", data_end: "2026-10-01", currency: "USD" },
+    }}));
+    expect(await page.evaluate(() => navigator.language)).toBe("zh-CN");
+
+    await page.getByRole("button", { name: "Open start date calendar" }).click();
+    const startCalendar = page.getByRole("dialog", { name: "Start date calendar" });
+    await expect(startCalendar).toContainText("September 2026");
+    await expect(startCalendar.getByText("Sun", { exact: true })).toBeVisible();
+    const septemberFirst = startCalendar.getByRole("button", { name: "Tuesday, September 1, 2026" });
+    await expect(septemberFirst).toBeFocused();
+    await septemberFirst.press("ArrowRight");
+    await startCalendar.getByRole("button", { name: "Wednesday, September 2, 2026" }).press("Enter");
+
+    const endTrigger = page.getByRole("button", { name: "Open end date calendar" });
+    await endTrigger.click();
+    const endCalendar = page.getByRole("dialog", { name: "End date calendar" });
+    await endCalendar.getByRole("button", { name: "Next month" }).click();
+    await expect(endCalendar).toContainText("October 2026");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await endCalendar.press("Escape");
+    await expect(endTrigger).toBeFocused();
+    await endTrigger.click();
+    const septemberLast = endCalendar.getByRole("button", { name: "Wednesday, September 30, 2026" });
+    await septemberLast.press("ArrowRight");
+    const octoberFirst = endCalendar.getByRole("button", { name: "Thursday, October 1, 2026" });
+    await expect(octoberFirst).toBeFocused();
+    await octoberFirst.press("Enter");
+
+    const submitted = page.waitForRequest("**/api/portfolio/execute");
+    await page.getByRole("button", { name: "Run analysis", exact: true }).click();
+    expect((await submitted).postDataJSON()).toMatchObject({
+      task: "history", start_date: "2026-09-02", end_date: "2026-10-01",
+      observation: { parameter_sources: { symbol: "default", start_date: "manual", end_date: "manual" } },
+    });
+    await expect(page.getByRole("heading", { name: "AAPL: 0 daily closes" })).toBeVisible();
+  });
+
+  test("invalid or reversed typed dates are rejected before analysis", async ({ page }) => {
+    let requests = 0;
+    await page.route("**/api/portfolio/execute", route => { requests++; return route.abort(); });
+    const start = page.getByLabel("Start date", { exact: true });
+    const submit = page.getByRole("button", { name: "Run analysis", exact: true });
+    await start.fill("2026-02-30");
+    await submit.click();
+    await expect(page.locator(".portfolio-error")).toHaveText("Enter a valid start date in YYYY-MM-DD format.");
+    await expect(start).toHaveAttribute("aria-invalid", "true");
+    await start.fill("2026-10-01");
+    await submit.click();
+    await expect(page.locator(".portfolio-error")).toHaveText("End date must be on or after the start date.");
+    expect(requests).toBe(0);
+  });
+});

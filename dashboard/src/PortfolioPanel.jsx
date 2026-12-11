@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import ConnectionSettings from "./ConnectionSettings";
+import PortfolioDateField, { isPortfolioDate } from "./PortfolioDateField";
 import {RiskInterpretation} from "./PreferenceEvidence";
 import {ScenarioCheck} from "./ScenarioCheck";
 import CustomerLearning from "./CustomerLearning";
@@ -29,6 +30,7 @@ export default function PortfolioPanel({clients}) {
   const [scoreHost,setScoreHost] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [invalidDate, setInvalidDate] = useState(null);
   const [notice, setNotice] = useState("");
   const pending = useRef(null);
   const lastAttempt = useRef(null);
@@ -37,7 +39,11 @@ export default function PortfolioPanel({clients}) {
   const [connectionsOpen, setConnectionsOpen] = useState(false);
   const changeScenario = (key, value) => {setOverrides({...overrides,[key]:value}); setRun(null); setError("");};
   const changeContext = setter => value => {reset(setter)(value); setOverrides({});};
-  const reset = fn => value => {fn(value); setRun(null); setError("");setNotice("");};
+  const reset = fn => value => {fn(value); setRun(null); setError("");setNotice("");setInvalidDate(null);};
+  const changeMarketDate = (key, setter) => value => {
+    reset(setter)(value);
+    setMarketSources(s=>({...s,[key]:'manual'}));
+  };
   function cancelAnalysis() {
     const controller=pending.current;
     pending.current=null;
@@ -47,6 +53,19 @@ export default function PortfolioPanel({clients}) {
   async function submit(event) {
     event.preventDefault();
     if(pending.current) return;
+    if (mode === "calculate" && task === "history") {
+      if (!isPortfolioDate(start) || !isPortfolioDate(end)) {
+        const field = !isPortfolioDate(start) ? "start" : "end";
+        setInvalidDate(field);
+        setError(`Enter a valid ${field} date in YYYY-MM-DD format.`);
+        return;
+      }
+      if (start > end) {
+        setInvalidDate("end");
+        setError("End date must be on or after the start date.");
+        return;
+      }
+    }
     const controller=new AbortController();
     pending.current=controller;
     setBusy(true); setError("");setNotice(""); setRun(null);
@@ -63,7 +82,9 @@ export default function PortfolioPanel({clients}) {
       const requestId=lastAttempt.current.id;
       const data = await requestJson(`/api/portfolio/${mode === "agent" ? "agent" : "execute"}`, {
         method:"POST",signal:controller.signal,timeoutMs:mode==="agent"?125000:15000,
-        timeoutMessage:"Analysis timed out. You can retry or choose another model in Connections.",
+        timeoutMessage:mode==="agent"
+          ? "Analysis timed out. You can retry or choose another model in Connections."
+          : "The calculation timed out. Try running it again.",
         body: JSON.stringify(mode === "agent" ? {message,client_id:client,observation:{event_id:requestId,evidence_group_id:round,text_source:textSource}} : {task, client_id:client,...market,...scenario,observation:{event_id:requestId,evidence_group_id:round,parameter_sources:{...Object.fromEntries(Object.keys(market).map(k=>[k,marketSources[k]])),...Object.fromEntries(Object.keys(scenario).map(k=>[k,'manual']))}}})
       });
       if(pending.current!==controller) return;
@@ -101,7 +122,12 @@ export default function PortfolioPanel({clients}) {
           <option value="quote">External quote</option><option value="history">External history</option>
         </select></label>
         {["quote","history"].includes(task) && <label>Symbol<input aria-label="Symbol" value={symbol} required disabled={busy} onChange={e=>{reset(setSymbol)(e.target.value);setMarketSources(s=>({...s,symbol:'manual'}));}}/></label>}
-        {task === "history" && <><label>Start date<input aria-label="Start date" type="date" value={start} required disabled={busy} onChange={e=>{reset(setStart)(e.target.value);setMarketSources(s=>({...s,start_date:'manual'}));}}/></label><label>End date<input aria-label="End date" type="date" value={end} required disabled={busy} onChange={e=>{reset(setEnd)(e.target.value);setMarketSources(s=>({...s,end_date:'manual'}));}}/></label></>}
+        {task === "history" && <>
+          <PortfolioDateField label="Start date" value={start} disabled={busy} invalid={invalidDate === "start"}
+            onChange={changeMarketDate("start_date", setStart)}/>
+          <PortfolioDateField label="End date" value={end} disabled={busy} invalid={invalidDate === "end"}
+            onChange={changeMarketDate("end_date", setEnd)}/>
+        </>}
         {["allocation","risk"].includes(task) && <label>Stock target (%)<input aria-label="Stock target (%)" type="number" min="0" max="100" step="any" placeholder="Use stored draft" value={overrides.target_stock_weight ?? ""} disabled={busy} onChange={e=>changeScenario("target_stock_weight",e.target.value)}/></label>}
         {task === "projection" && <>{[["target_amount","Goal amount (USD)",1],["years","Years",1],["annual_contribution","Annual contribution (USD)",0],["annual_withdrawal","Annual withdrawal (USD)",0]].map(([key,label,min])=><label key={key}>{label}<input aria-label={label} type="number" min={min} max={key === "years" ? 120 : undefined} step={key === "years" ? 1 : "any"} placeholder="Use stored draft" value={overrides[key] ?? ""} disabled={busy} onChange={e=>changeScenario(key,e.target.value)}/></label>)}<p className="portfolio-wide">Leave fields blank to use the stored draft. Entering zero explicitly replaces a stored cash flow.</p></>}
       </>}
