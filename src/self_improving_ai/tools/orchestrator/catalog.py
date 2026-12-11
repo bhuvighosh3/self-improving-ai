@@ -108,8 +108,8 @@ def live_catalog() -> Catalog:
     from self_improving_ai.tools.orchestrator import workspace
 
     tools = []
-    for fn in (workspace.get_upcoming_events, workspace.get_recent_emails, workspace.get_client_info,
-               workspace.get_crm_summary, workspace.get_client_holdings):
+    for fn in (workspace.get_upcoming_events, workspace.get_recent_emails, workspace.search_clients,
+               workspace.get_client_info, workspace.get_crm_summary, workspace.get_client_holdings):
         params = [{"name": p, "type": "string", "description": ""} for p in inspect.signature(fn).parameters]
         tools.append({"name": fn.__name__, "description": (inspect.getdoc(fn) or "").split("\n")[0],
                       "params": params, "returns": "dict"})

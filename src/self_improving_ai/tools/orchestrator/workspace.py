@@ -99,6 +99,26 @@ def get_crm_summary(client_id: str) -> dict:
     }
 
 
+def search_clients(query: str = "") -> dict:
+    """Search for clients by name, or list all client IDs when no query is given.
+
+    Args:
+        query: Optional name fragment to filter by (case-insensitive).
+
+    Returns:
+        Dictionary with matching client IDs and names.
+    """
+    from self_improving_ai.client_store import load_households
+
+    rows = []
+    q = query.strip().lower()
+    for c in load_households():
+        name = c.get("profile", {}).get("name", "")
+        if not q or q in name.lower() or q in c["client_id"].lower():
+            rows.append({"client_id": c["client_id"], "name": name})
+    return {"status": "ok", "clients": rows, "count": len(rows)}
+
+
 def get_client_holdings(client_id: str, account_id: str = "") -> dict:
     """Return current portfolio holdings for a client.
 

@@ -68,7 +68,7 @@ def test_gate_rejects_more_calls_and_new_forbidden_calls():
 def test_cycle_driver_offline(tmp_path, monkeypatch):
     cases = [{"id": c, "split": "dev" if c.startswith("G") else "holdout", "question": c,
               "plan": {"steps": [], "order": "any"}} for c in DEV + HOLD]
-    results = {"baseline": set(DEV[:3] + HOLD[:3]), "hand_fixes": set(DEV[:5] + HOLD[:5]),
+    results = {"baseline": set(DEV[:3] + HOLD[:3]),
                "learner_cycle_1": set(DEV + HOLD)}
 
     async def fake_eval(label, cases, out_dir, repeats, concurrency, timeout_s, runner, on_progress=None):
@@ -82,47 +82,10 @@ def test_cycle_driver_offline(tmp_path, monkeypatch):
     monkeypatch.setattr(improve, "propose_lessons", fake_propose)
     monkeypatch.setattr("self_improving_ai.evaluation.copilot.runner.build_runner", lambda: object())
     monkeypatch.setattr("self_improving_ai.evaluation.copilot.runner.load_world", _no_world)
-    # The real agent module builds ADK agents (and Firestore clients) on import; the loop only needs the switch.
-    import sys
-    import types
-    fake_agent = types.ModuleType("self_improving_ai.agents.orchestrator.agent")
-    fake_agent.set_context_fixes = lambda enabled: None
-    monkeypatch.setitem(sys.modules, "self_improving_ai.agents.orchestrator.agent", fake_agent)
     log = asyncio.run(improve.run_improvement(cases, tmp_path, repeats=2, cycles=1))
     assert log["arms"]["baseline"]["holdout_pass"] == 0.3
     assert log["cycles"][0]["gate"]["adopt"] and log["final"] == "learner_cycle_1"
     assert (tmp_path / "report.md").exists() and (tmp_path / "memory").exists()
-
-
-def test_learner_can_start_from_the_baseline(tmp_path, monkeypatch):
-    cases = [{"id": c, "split": "dev" if c.startswith("G") else "holdout", "question": c,
-              "plan": {"steps": [], "order": "any"}} for c in DEV + HOLD]
-    results = {"baseline": set(DEV[:3] + HOLD[:3]), "hand_fixes": set(DEV + HOLD),
-               "learner_cycle_1": set(DEV + HOLD)}
-    fixes = []
-    seen_failures = []
-
-    async def fake_eval(label, cases, out_dir, repeats, concurrency, timeout_s, runner, on_progress=None):
-        return arm(label, results[label])
-
-    async def fake_propose(failed, by_id, memory, **kw):
-        seen_failures.extend(s["case_id"] for s in failed)
-        return [{"kind": "tool_note", "tool": "get_upcoming_events", "note": "Always pass client_id."}]
-
-    import sys
-    import types
-    fake_agent = types.ModuleType("self_improving_ai.agents.orchestrator.agent")
-    fake_agent.set_context_fixes = fixes.append
-    monkeypatch.setitem(sys.modules, "self_improving_ai.agents.orchestrator.agent", fake_agent)
-    monkeypatch.setattr(improve, "evaluate_arm", fake_eval)
-    monkeypatch.setattr(improve, "propose_lessons", fake_propose)
-    monkeypatch.setattr(improve, "_load_feedback_for_improvement", lambda: {})
-    monkeypatch.setattr("self_improving_ai.evaluation.copilot.runner.build_runner", lambda: object())
-    monkeypatch.setattr("self_improving_ai.evaluation.copilot.runner.load_world", _no_world)
-    log = asyncio.run(improve.run_improvement(cases, tmp_path, repeats=2, cycles=1, learner_start="baseline"))
-    assert set(seen_failures) == set(DEV[3:])  # learned from the baseline's failures, not the hand fixes'
-    assert fixes[:3] == [False, True, False] and fixes[-1] is True  # learner ran without fixes; restored after
-    assert log["learner_start"] == "baseline" and log["final"] == "learner_cycle_1"
 
 
 def test_lessons_carrying_client_facts_are_blocked():

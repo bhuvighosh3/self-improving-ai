@@ -25,18 +25,6 @@ log = logging.getLogger(__name__)
 _MEMORY_KEYS = ("intent_corrections", "tool_notes", "plan_templates")
 
 
-# Hand fixes from the golden-set baseline (docs/evaluation): the model did not know today's
-# date, and had no way to map a client name to its ID. Switchable so the golden set can
-# measure their effect.
-CONTEXT_FIXES = True
-_client_directory_cache: tuple[float, str] | None = None
-
-
-def set_context_fixes(enabled: bool) -> None:
-    global CONTEXT_FIXES
-    CONTEXT_FIXES = enabled
-
-
 def today_line() -> str:
     from datetime import datetime
     from zoneinfo import ZoneInfo
@@ -46,23 +34,11 @@ def today_line() -> str:
             "happened; \"next\" or \"upcoming\" means today or later.")
 
 
-def client_directory() -> str:
-    """Household name -> client ID, read from the client store (cached for 5 minutes)."""
-    global _client_directory_cache
-    from time import monotonic
-
-    if _client_directory_cache and monotonic() - _client_directory_cache[0] < 300:
-        return _client_directory_cache[1]
-    from self_improving_ai.client_store import load_households
-
-    rows = []
-    for c in load_households():
-        p = c.get("profile", {})
-        rows.append(f"- {c['client_id']}: {p.get('name', '')} (primary contact {p.get('primary_contact', 'unknown')})")
-    text = ("## Client directory (every household; match names here, never guess an ID)\n" + "\n".join(rows)
-            + "\nIf a name matches no household here, say so and do not search further.")
-    _client_directory_cache = (monotonic(), text)
-    return text
+_CLIENT_LOOKUP_INSTRUCTION = (
+    "## Client lookup\n"
+    "Use the search_clients tool to find a client's ID from their name.\n"
+    "Never guess a client ID — always look it up first."
+)
 
 
 def inject_learned_memory(callback_context):
@@ -70,7 +46,7 @@ def inject_learned_memory(callback_context):
 
     Fills the {intent_corrections}, {tool_notes} and {plan_templates} placeholders in the
     instruction from the active version of the orchestrator's learned memory, plus the
-    {current_date} and {client_directory} context when CONTEXT_FIXES is on.
+    {current_date} and {client_directory} context.
     """
     text = ""
     content = getattr(callback_context, "user_content", None)
@@ -83,14 +59,8 @@ def inject_learned_memory(callback_context):
         blocks = {}
     for key in _MEMORY_KEYS:
         callback_context.state[key] = blocks.get(key, "")
-    callback_context.state["current_date"] = today_line() if CONTEXT_FIXES else ""
-    directory = ""
-    if CONTEXT_FIXES:
-        try:
-            directory = client_directory()
-        except Exception:
-            log.exception("Could not load the client directory")
-    callback_context.state["client_directory"] = directory
+    callback_context.state["current_date"] = today_line()
+    callback_context.state["client_directory"] = _CLIENT_LOOKUP_INSTRUCTION
 
 
 orchestrator = Agent(

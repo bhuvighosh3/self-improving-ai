@@ -292,10 +292,7 @@ def gate(incumbent: ArmResult, candidate: ArmResult, dev: list[str], holdout: li
 
 async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3, cycles: int = 2,
                           concurrency: int = 4, timeout_s: float = 300, promote: bool = False,
-                          learner_start: str = "hand_fixes", on_progress=None) -> dict:
-    if learner_start not in ("hand_fixes", "baseline"):
-        raise ValueError(f"learner_start must be hand_fixes or baseline, not {learner_start!r}")
-    from self_improving_ai.agents.orchestrator.agent import set_context_fixes
+                          on_progress=None) -> dict:
     from self_improving_ai.agents.orchestrator.memory import MemoryStore, OrchestratorMemory, default_store, use_memory
     from self_improving_ai.evaluation.copilot.runner import build_runner
 
@@ -313,7 +310,7 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
     runner = build_runner()
     args = dict(cases=cases, out_dir=out_dir, repeats=repeats, concurrency=concurrency, timeout_s=timeout_s, runner=runner)
     store = MemoryStore(out_dir / "memory")
-    log = {"repeats": repeats, "dev_cases": len(dev), "holdout_cases": len(holdout), "learner_start": learner_start,
+    log = {"repeats": repeats, "dev_cases": len(dev), "holdout_cases": len(holdout),
            "arms": {}, "cycles": []}
 
     def record(arm: ArmResult):
@@ -336,25 +333,12 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
 
     try:
         _progress({"phase": "evaluating", "arm": "baseline", "cycle": 0})
-        set_context_fixes(False)
         use_memory(OrchestratorMemory())
-        baseline = await evaluate_arm("baseline", **args, on_progress=_arm_progress("baseline"))
-        record(baseline)
-
-        _progress({"phase": "evaluating", "arm": "hand_fixes", "cycle": 0})
-        set_context_fixes(True)
-        hand = await evaluate_arm("hand_fixes", **args, on_progress=_arm_progress("hand_fixes"))
-        record(hand)
-        if learner_start == "baseline":
-            # Learn without the hand fixes: can the learner find comparable fixes from failures alone?
-            set_context_fixes(False)
-            incumbent = baseline
-        else:
-            incumbent = hand
+        incumbent = await evaluate_arm("baseline", **args, on_progress=_arm_progress("baseline"))
+        record(incumbent)
         memory = OrchestratorMemory()
-        store.adopt(memory, reason=f"{learner_start}, empty memory")
+        store.adopt(memory, reason="baseline, empty memory")
 
-        # Load feedback from Firestore (judgments + human) for enriching proposals
         feedback_by_case = _load_feedback_for_improvement()
 
         for cycle in range(1, cycles + 1):
@@ -366,7 +350,6 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
                 log["cycles"].append(entry)
                 break
 
-            # Inline-judge the current cycle's failures for richer feedback
             _progress({"phase": "judging_failures", "cycle": cycle})
             try:
                 from self_improving_ai.evaluation.copilot.judge import judge_batch
@@ -410,7 +393,6 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
             default_store().adopt(memory, reason="promoted from golden-set improvement run", run=str(out_dir))
     finally:
         use_memory(None)
-        set_context_fixes(True)
     (out_dir / "improvement.json").write_text(json.dumps(log, indent=2, default=str), encoding="utf-8")
     (out_dir / "report.md").write_text(render_improvement(log), encoding="utf-8")
     return log
@@ -420,8 +402,7 @@ def render_improvement(log: dict) -> str:
     pct = lambda x: f"{100 * x:.0f}%"
     lines = ["# Copilot improvement on the golden set", "",
              f"{log['dev_cases']} dev and {log['holdout_cases']} holdout cases, {log['repeats']} repeats per arm. "
-             "The learner only learns from dev failures; the gate decides on holdout. "
-             f"Learner starts from: **{log.get('learner_start', 'hand_fixes')}**.", "",
+             "The learner only learns from dev failures; the gate decides on holdout.", "",
              "| Arm | Dev pass | Holdout pass | Calls per question | Right tools | Right args | Facts |",
              "|---|---|---|---|---|---|---|"]
     for label, a in log["arms"].items():
@@ -465,8 +446,6 @@ def main() -> None:
     ap.add_argument("--include-slow", action="store_true", help="Also run the meeting-brief cases")
     ap.add_argument("--set", choices=["all", "core", "hard"], default="all",
                     help="core = G and V cases, hard = H and W cases")
-    ap.add_argument("--learner-start", choices=["hand_fixes", "baseline"], default="hand_fixes",
-                    help="What the learner builds on: the hand fixes, or the bare baseline")
     ap.add_argument("--promote", action="store_true", help="Adopt the final learned memory into the app's store")
     ap.add_argument("--out", type=Path, default=None)
     a = ap.parse_args()
@@ -480,7 +459,7 @@ def main() -> None:
     out = a.out or Path("results/copilot") / time.strftime("improve_%Y%m%d_%H%M%S")
     print(f"Improving on {len(cases)} cases -> {out}")
     asyncio.run(run_improvement(cases, out, repeats=a.repeats, cycles=a.cycles, concurrency=a.concurrency,
-                                timeout_s=a.timeout, promote=a.promote, learner_start=a.learner_start))
+                                timeout_s=a.timeout, promote=a.promote))
     print(f"Report: {out / 'report.md'}")
 
 
