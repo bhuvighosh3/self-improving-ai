@@ -65,12 +65,16 @@ npx playwright test
 
 ## Deployment
 
-The app is deployed on **GCP Cloud Run** with continuous deployment from the `main` branch. Every push triggers a build via the multi-stage Dockerfile (Node frontend + Python backend).
+The app is deployed on **GCP Cloud Run** (service `self-improving-ai-git`, region `europe-west1`) in the GCP project `self-improving-ai-513000`, which also holds the Firestore database. It is built from source with the multi-stage Dockerfile (Node frontend + Python backend). The service sets `GOOGLE_CLOUD_PROJECT` and `SIA_GOOGLE_CLOUD_PROJECT`, which override the Dockerfile defaults, and reads the Twelve Data key from Secret Manager. To redeploy:
+
+```bash
+gcloud run deploy self-improving-ai-git --source . --project self-improving-ai-513000 --region europe-west1
+```
 
 Portfolio uses the Cloud Run service identity for Gemini questions and preference
 extraction. [Portfolio deployment and verification](docs/usage.md#team-deployment)
 
-**Live URL:** [self-improving-ai-git-470264573612.europe-west1.run.app](https://self-improving-ai-git-470264573612.europe-west1.run.app)
+**Live URL:** [self-improving-ai-git-89539631284.europe-west1.run.app](https://self-improving-ai-git-89539631284.europe-west1.run.app)
 
 **Observability:** All copilot requests are traced via **GCP Cloud Trace**. Each trace captures the full request lifecycle — query text, tool calls with arguments and results, completion checker verdicts, loop count, timing, and the final response. View traces at [Cloud Trace Explorer](https://console.cloud.google.com/traces/list?project=self-improving-ai-513915).
 
@@ -135,7 +139,7 @@ The agents use the following learning strategies. Meeting Prep evaluates shared 
 - **Eval judge**: Gemini 3.8 Flash via Vertex AI (independent LLM-as-judge for qualitative assessment; set by `eval_judge_model`)
 - **Backend**: FastAPI + Uvicorn
 - **Frontend**: React + Vite
-- **Deployment**: GCP Cloud Run (continuous deployment from `main`)
+- **Deployment**: GCP Cloud Run (built from source with the Dockerfile)
 - **Observability**: OpenTelemetry → GCP Cloud Trace
 - **Testing**: Playwright (10-question copilot suite + Q8 variant phrasings)
 

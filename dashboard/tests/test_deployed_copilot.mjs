@@ -13,7 +13,7 @@ import { test, expect } from "@playwright/test";
 import fs from "fs";
 
 const BASE_URL =
-  "https://self-improving-ai-git-470264573612.europe-west1.run.app";
+  "https://self-improving-ai-git-89539631284.europe-west1.run.app";
 const AUTH_FILE = "/tmp/playwright-auth.json";
 
 const TEST_QUESTIONS = [
