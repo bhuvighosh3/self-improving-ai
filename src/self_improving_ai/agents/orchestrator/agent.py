@@ -19,6 +19,7 @@ from self_improving_ai.tools.orchestrator.workspace import (
     get_crm_summary,
     get_recent_emails,
     get_upcoming_events,
+    search_clients,
 )
 
 log = logging.getLogger(__name__)
@@ -69,6 +70,7 @@ orchestrator = Agent(
     instruction=ORCHESTRATOR_INSTRUCTION,
     tools=[
         # Direct lookup tools (fast, no sub-agent overhead)
+        search_clients,
         get_upcoming_events,
         get_recent_emails,
         get_client_info,
