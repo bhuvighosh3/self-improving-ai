@@ -145,78 +145,542 @@ layout: center
 
 ---
 
-<div style="border-top: 4px solid #0d6e6e; margin: -1.2rem -1.8rem 0.5rem; padding: 0"></div>
+<section class="pa">
+  <h1>Agent A: Portfolio Agent</h1>
+  <p class="pa-intro">Portfolio helps advisors prepare for client conversations about holdings, investment risk and financial goals.</p>
+  <div class="pa-cols">
+    <div>
+      <h2>What can the advisor analyze?</h2>
+      <ul>
+        <li><b>Holdings and allocation.</b> See what a household owns and how far its allocation is from a proposed target.</li>
+        <li><b>Risk and goals.</b> Estimate risk and return or project progress toward a financial goal under stated assumptions.</li>
+        <li><b>Market data.</b> Look up a security’s quote or historical prices.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Where do the numbers come from?</h2>
+      <p>An advisor can run a calculation directly or ask a question in chat. In chat, Gemini calls the relevant tools and explains their results.</p>
+      <p class="pa-overview-detail">For a portfolio calculation, the tools use the selected household’s data and the scenario assumptions. The advisor can inspect the result behind the answer.</p>
+    </div>
+  </div>
+  <div class="pa-call"><b>What carries into the next review?</b> Portfolio builds a picture of the household’s willingness to take risk and uses it to choose a follow-up comparison.</div>
+</section>
 
-# <span style="color:#0d6e6e">Agent A: Portfolio Agent</span>
+<style scoped>
+.pa {
+  --ink: #1a1a1a;
+  --teal: #0d6e6e;
+  --line: #cbd5e1;
+  --muted: #334155;
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 13px 29px 20px;
+  background: #fff;
+  border-top: 4px solid var(--teal);
+  color: var(--ink);
+  font: 17px/1.3 "Times New Roman", Times, serif;
+}
+.pa *, .pa *::before, .pa *::after { box-sizing: border-box; }
+.pa h1, .pa h2, .pa p, .pa ol, .pa ul, .pa table, .pa li { margin: 0; }
+.pa h1 {
+  font: bold 36px/1.08 "Times New Roman", Times, serif;
+  color: var(--teal);
+  letter-spacing: -.012em;
+}
+.pa h2 {
+  margin: 0 0 9px;
+  padding: 0 0 4px;
+  border-bottom: 1.5px solid var(--teal);
+  font: bold 17px/1.2 "Times New Roman", Times, serif;
+  color: var(--teal);
+}
+.pa p, .pa li { font: inherit; color: inherit; }
+.pa .pa-intro {
+  margin: 10px 0 22px;
+  font: 18px/1.27 "Times New Roman", Times, serif;
+  color: var(--muted);
+  opacity: 1;
+}
+.pa .pa-cols { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.pa ul, .pa ol { padding-left: 20px; }
+.pa ul { list-style-type: square; }
+.pa li + li { margin-top: 10px; }
+.pa .pa-call {
+  margin-top: 19px;
+  padding: 13px 14px;
+  border-left: 3px solid var(--teal);
+  border-radius: 4px;
+  background: #e0f0f0;
+  font: 18px/1.29 "Times New Roman", Times, serif;
+}
+.pa ul, .pa ol { font: inherit; }
+.pa .pa-overview-detail { margin-top: 14px; }
+</style>
 
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px">
-<div>
+---
 
-<div style="font-size:0.65rem;font-weight:700;color:#0d6e6e;border-bottom:2px solid #0d6e6e;padding-bottom:2px">What it does</div>
+<section class="pa">
+  <h1>How is the risk-willingness score calculated?</h1>
+  <p class="pa-intro">Portfolio estimates how much investment risk a household is willing to take.</p>
+  <div class="pa-cols pa-score">
+    <div>
+      <h2>Start at 50</h2>
+      <p>A lasting risk preference sets the anchor. Its direction and strength determine the starting score.</p>
+      <table class="pa-anchor-values" aria-label="Starting scores for conservative and growth-oriented declarations"><thead><tr><th>Strength</th><th>Conservative</th><th>Growth-oriented</th></tr></thead><tbody>
+        <tr><th>Mild</th><td>40</td><td>60</td></tr>
+        <tr><th>Moderate</th><td>25</td><td>75</td></tr>
+        <tr><th>Strong</th><td>15</td><td>85</td></tr>
+      </tbody></table>
+    </div>
+    <div>
+      <h2>Adjust for eligible evidence</h2>
+      <ul>
+        <li><b>Allocation trials.</b> A higher stock target adds points. A lower one subtracts them. At a change of 20 percentage points or more, the raw weight reaches 2 for a manual target or 0.25 for a prefilled one.</li>
+        <li><b>Behavior.</b> A directional question carries 1 raw point in that direction. An intention or observed choice carries 2.</li>
+        <li><b>Temporary attitude.</b> A current risk preference can add or subtract 3, 5 or 7 points for up to seven days.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="pa-call"><b>Reference score</b> = anchor + trial effects + behavior effects + temporary attitude.<br>Portfolio keeps the result within 0–100 before any advisor adjustment.</div>
+  <p class="pa-small">Related trials count together. Daily raw contributions are capped at ±3 for trials and ±2 for behavior. Their cumulative effects taper.</p>
+</section>
 
-<div class="text-xs" style="margin-top:6px;line-height:1.6">
+<style scoped>
+.pa {
+  --ink: #1a1a1a;
+  --teal: #0d6e6e;
+  --line: #cbd5e1;
+  --muted: #334155;
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 13px 29px 20px;
+  background: #fff;
+  border-top: 4px solid var(--teal);
+  color: var(--ink);
+  font: 17px/1.3 "Times New Roman", Times, serif;
+}
+.pa *, .pa *::before, .pa *::after { box-sizing: border-box; }
+.pa h1, .pa h2, .pa p, .pa ol, .pa ul, .pa table, .pa li { margin: 0; }
+.pa h1 {
+  font: bold 36px/1.08 "Times New Roman", Times, serif;
+  color: var(--teal);
+  letter-spacing: -.012em;
+}
+.pa h2 {
+  margin: 0 0 9px;
+  padding: 0 0 4px;
+  border-bottom: 1.5px solid var(--teal);
+  font: bold 17px/1.2 "Times New Roman", Times, serif;
+  color: var(--teal);
+}
+.pa p, .pa li { font: inherit; color: inherit; }
+.pa .pa-intro {
+  margin: 10px 0 22px;
+  font: 18px/1.27 "Times New Roman", Times, serif;
+  color: var(--muted);
+  opacity: 1;
+}
+.pa .pa-cols { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.pa ul, .pa ol { padding-left: 20px; }
+.pa ul { list-style-type: square; }
+.pa li + li { margin-top: 10px; }
+.pa table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font: 16.5px/1.23 "Times New Roman", Times, serif;
+}
+.pa th, .pa td {
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: white;
+  font: inherit;
+  text-align: left;
+  vertical-align: middle;
+}
+.pa thead th { background: #f1f5f9; color: var(--muted); font-weight: 700; }
+.pa tbody th { font-weight: 700; }
+.pa p + table { margin-top: 15px; }
+.pa .pa-call {
+  margin-top: 19px;
+  padding: 13px 14px;
+  border-left: 3px solid var(--teal);
+  border-radius: 4px;
+  background: #e0f0f0;
+  font: 18px/1.29 "Times New Roman", Times, serif;
+}
+.pa .pa-small {
+  margin-top: 10px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.pa .pa-anchor-values th:first-child { width: 29%; }
+.pa .pa-anchor-values :is(td, th):not(:first-child) { text-align: right; }
+.pa ul, .pa ol { font: inherit; }
+</style>
 
-- Handles **numeric portfolio questions**: risk/return, projections, drift analysis
-- Computes **tax-loss harvesting** opportunities, income projections, fee drag
-- Every answer has a **ground-truth** computed by deterministic reference code
-- Uses **Twelve Data API** for live market prices and historical returns
-- Builds **composite risk scores** per client with tracked history
+---
 
-</div>
+<section class="pa">
+  <h1>Which observations count as evidence?</h1>
+  <p class="pa-intro">Gemini proposes an interpretation. Versioned rules in Portfolio decide what enters the score.</p>
+  <div class="pa-cols">
+    <div>
+      <h2>Did the advisor request this allocation?</h2>
+      <p>Match the submitted target to a tool result for the same client. For a chat request, the advisor’s own words must support the target.</p>
+    </div>
+    <div>
+      <h2>Did the advisor state a preference?</h2>
+      <p>Check the supporting quote. Who expressed the preference, and does it apply beyond this analysis?</p>
+    </div>
+  </div>
+  <table class="pa-pair"><thead><tr><th>Advisor’s words</th><th>How Portfolio uses them</th></tr></thead><tbody>
+    <tr><td>“The client is conservative.”</td><td>Can establish a lasting preference.</td></tr>
+    <tr><td>“What if the client were conservative?”</td><td>A hypothetical for this analysis.</td></tr>
+  </tbody></table>
+  <div class="pa-call"><b>Why the source matters.</b> Portfolio excludes its own suggested scenarios from evidence of advisor intent. Otherwise, the agent could reinforce a preference it had inferred itself.</div>
+</section>
 
-<div class="p-2 rounded mt-2" style="background: #e0f0f0; border-left: 3px solid #0d6e6e;font-size:0.6rem">
+<style scoped>
+.pa {
+  --ink: #1a1a1a;
+  --teal: #0d6e6e;
+  --line: #cbd5e1;
+  --muted: #334155;
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 13px 29px 20px;
+  background: #fff;
+  border-top: 4px solid var(--teal);
+  color: var(--ink);
+  font: 17px/1.3 "Times New Roman", Times, serif;
+}
+.pa *, .pa *::before, .pa *::after { box-sizing: border-box; }
+.pa h1, .pa h2, .pa p, .pa ol, .pa ul, .pa table, .pa li { margin: 0; }
+.pa h1 {
+  font: bold 36px/1.08 "Times New Roman", Times, serif;
+  color: var(--teal);
+  letter-spacing: -.012em;
+}
+.pa h2 {
+  margin: 0 0 9px;
+  padding: 0 0 4px;
+  border-bottom: 1.5px solid var(--teal);
+  font: bold 17px/1.2 "Times New Roman", Times, serif;
+  color: var(--teal);
+}
+.pa p, .pa li { font: inherit; color: inherit; }
+.pa .pa-intro {
+  margin: 10px 0 22px;
+  font: 18px/1.27 "Times New Roman", Times, serif;
+  color: var(--muted);
+  opacity: 1;
+}
+.pa .pa-cols { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.pa table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font: 16.5px/1.23 "Times New Roman", Times, serif;
+}
+.pa th, .pa td {
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: white;
+  font: inherit;
+  text-align: left;
+  vertical-align: middle;
+}
+.pa thead th { background: #f1f5f9; color: var(--muted); font-weight: 700; }
+.pa .pa-call {
+  margin-top: 19px;
+  padding: 13px 14px;
+  border-left: 3px solid var(--teal);
+  border-radius: 4px;
+  background: #e0f0f0;
+  font: 18px/1.29 "Times New Roman", Times, serif;
+}
+.pa .pa-pair { margin-top: 22px; }
+</style>
 
-**Ground truth:** Each portfolio question has a reference answer computed by Python code — the eval suite scores the agent's response against this deterministic output.
+---
 
-</div>
+<section class="pa">
+  <h1>With fixed rules, what improves over time?</h1>
+  <p class="pa-intro">The scoring policy stays fixed. What develops over time is the agent’s understanding of each household.</p>
+  <div class="pa-flow" aria-label="Client preference learning loop">
+    <div><b>Advisor activity</b><span>A note or tool request</span></div><i>→</i>
+    <div><b>Evidence</b><span>Check source and scope</span></div><i>→</i>
+    <div class="pa-focus"><b>Client profile</b><span>Update what is known</span></div><i>→</i>
+    <div><b>Next analysis</b><span>Select a comparison</span></div>
+  </div>
+  <div class="pa-return"><span>New observations and corrections feed the next review</span></div>
+  <div class="pa-cols">
+    <div>
+      <h2>What carries forward</h2>
+      <ul>
+        <li>A declared preference retains the advisor’s original wording.</li>
+        <li>Independent observations can support a tentative inference. Later evidence can revise it.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>What still needs a conversation?</h2>
+      <p>What is the largest loss this client would accept? Even with a clear risk preference, Portfolio leaves that limit open until the advisor records it.</p>
+    </div>
+  </div>
+  <div class="pa-call"><b>When evidence disagrees.</b> If a household preference and an applicable account preference conflict, Portfolio flags the disagreement for the advisor to resolve.</div>
+</section>
 
-</div>
-<div>
+<style scoped>
+.pa {
+  --ink: #1a1a1a;
+  --teal: #0d6e6e;
+  --line: #cbd5e1;
+  --muted: #334155;
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 13px 29px 20px;
+  background: #fff;
+  border-top: 4px solid var(--teal);
+  color: var(--ink);
+  font: 17px/1.3 "Times New Roman", Times, serif;
+}
+.pa *, .pa *::before, .pa *::after { box-sizing: border-box; }
+.pa h1, .pa h2, .pa p, .pa ol, .pa ul, .pa table, .pa li { margin: 0; }
+.pa h1 {
+  font: bold 36px/1.08 "Times New Roman", Times, serif;
+  color: var(--teal);
+  letter-spacing: -.012em;
+}
+.pa h2 {
+  margin: 0 0 9px;
+  padding: 0 0 4px;
+  border-bottom: 1.5px solid var(--teal);
+  font: bold 17px/1.2 "Times New Roman", Times, serif;
+  color: var(--teal);
+}
+.pa p, .pa li { font: inherit; color: inherit; }
+.pa .pa-intro {
+  margin: 10px 0 22px;
+  font: 18px/1.27 "Times New Roman", Times, serif;
+  color: var(--muted);
+  opacity: 1;
+}
+.pa .pa-cols { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.pa ul, .pa ol { padding-left: 20px; }
+.pa ul { list-style-type: square; }
+.pa li + li { margin-top: 10px; }
+.pa .pa-call {
+  margin-top: 19px;
+  padding: 13px 14px;
+  border-left: 3px solid var(--teal);
+  border-radius: 4px;
+  background: #e0f0f0;
+  font: 18px/1.29 "Times New Roman", Times, serif;
+}
+.pa .pa-flow {
+  display: grid;
+  grid-template-columns: 1fr 26px 1fr 26px 1fr 26px 1fr;
+  align-items: stretch;
+}
+.pa .pa-flow > div { padding: 9px 7px; border: 1px solid var(--line); background: #f1f5f9; text-align: center; }
+.pa .pa-flow b { color: var(--teal); }
+.pa .pa-flow span { display: block; font-size: 15px; margin-top: 2px; }
+.pa .pa-flow i { align-self: center; color: var(--teal); text-align: center; font-style: normal; }
+.pa .pa-flow .pa-focus { background: #e0f0f0; border-color: #76a4a4; }
+.pa .pa-return {
+  position: relative;
+  height: 24px;
+  margin: 0 10% 28px;
+  border: 1px solid var(--teal);
+  border-top: 0;
+  text-align: center;
+}
+.pa .pa-return::before {
+  content: ''; position: absolute; left: -4px; top: 1px; width: 7px; height: 7px;
+  border-left: 1px solid var(--teal); border-top: 1px solid var(--teal); transform: rotate(45deg);
+}
+.pa .pa-return span { position: relative; top: 13px; padding: 0 8px; background: white; color: var(--teal); font-size: 15px; }
+.pa ul, .pa ol { font: inherit; }
+</style>
 
-<div style="font-size:0.65rem;font-weight:700;color:#0d6e6e;border-bottom:2px solid #0d6e6e;padding-bottom:2px">Self-improvement strategies</div>
+---
 
-<div class="compact-table" style="margin-top:6px">
+<section class="pa">
+  <h1>Which trade-off does the advisor see next?</h1>
+  <p class="pa-intro">The score guides which alternative to stress-test alongside the advisor’s target.</p>
+  <figure class="pa-review" aria-label="Three example risk-willingness scores, their supplemental allocations and the trade-off each helps an advisor examine">
+    <div class="pa-review-row pa-review-head">
+      <b>Risk-willingness score</b>
+      <div class="pa-axis-heading"><span>Less stock</span><span>More stock</span></div>
+      <b>Question the advisor can explore</b>
+    </div>
+    <div class="pa-review-row">
+      <div class="pa-band"><b>Below 45</b><small>Example score 25</small></div>
+      <div class="pa-plot"><span class="pa-segment" style="left:12%;width:38%"></span><span class="pa-dot" style="left:12%"></span><b class="pa-dot-label" style="left:12%">−10 pp</b></div>
+      <div class="pa-question">How much would holding less stock reduce the loss in a downturn?</div>
+    </div>
+    <div class="pa-review-row">
+      <div class="pa-band"><b>45–55</b><small>Example score 50</small></div>
+      <div class="pa-plot"><span class="pa-segment" style="left:31%;width:38%"></span><span class="pa-dot" style="left:31%"></span><b class="pa-dot-label" style="left:31%">−5 pp</b><span class="pa-dot" style="left:69%"></span><b class="pa-dot-label" style="left:69%">+5 pp</b></div>
+      <div class="pa-question">How do gains and losses compare on either side of the target?</div>
+    </div>
+    <div class="pa-review-row">
+      <div class="pa-band"><b>Above 55</b><small>Example score 75</small></div>
+      <div class="pa-plot"><span class="pa-segment" style="left:50%;width:38%"></span><span class="pa-dot" style="left:88%"></span><b class="pa-dot-label" style="left:88%">+10 pp</b></div>
+      <div class="pa-question">How much more could we gain or lose by holding more stock?</div>
+    </div>
+    <div class="pa-review-origin"><span>Advisor’s target</span></div>
+    <figcaption>Dots show percentage-point changes from the target, assuming room on both sides. Every comparison uses a ±20% stock shock.</figcaption>
+  </figure>
+  <div class="pa-call"><b>Controlled API test.</b> Across three runs of the same request, a change in client evidence altered the supplemental comparison. The underlying portfolio calculation returned identical results each time.</div>
+</section>
 
-| Strategy | What it stores | When it triggers |
-|----------|---------------|-----------------|
-| **Reflective lessons** | Failure-driven short lessons | After calculation error |
-| **Skill library** | Multi-step reusable procedures | After complex success |
-| **Tool preferences** | Success/cost stats per tool | Per tool call outcome |
-| **Client preferences** | Per-client investment signals | From advisor feedback |
-| **Risk scoring** | Composite scores with history | After risk assessment |
+<style scoped>
+.pa {
+  --ink: #1a1a1a;
+  --teal: #0d6e6e;
+  --line: #cbd5e1;
+  --muted: #334155;
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 13px 29px 20px;
+  background: #fff;
+  border-top: 4px solid var(--teal);
+  color: var(--ink);
+  font: 17px/1.3 "Times New Roman", Times, serif;
+}
+.pa *, .pa *::before, .pa *::after { box-sizing: border-box; }
+.pa h1, .pa h2, .pa p, .pa ol, .pa ul, .pa table, .pa li { margin: 0; }
+.pa h1 {
+  font: bold 36px/1.08 "Times New Roman", Times, serif;
+  color: var(--teal);
+  letter-spacing: -.012em;
+}
+.pa p, .pa li { font: inherit; color: inherit; }
+.pa .pa-intro {
+  margin: 10px 0 22px;
+  font: 18px/1.27 "Times New Roman", Times, serif;
+  color: var(--muted);
+  opacity: 1;
+}
+.pa .pa-call {
+  margin-top: 19px;
+  padding: 13px 14px;
+  border-left: 3px solid var(--teal);
+  border-radius: 4px;
+  background: #e0f0f0;
+  font: 18px/1.29 "Times New Roman", Times, serif;
+}
+.pa .pa-review {
+  --review-columns: 151px minmax(0, 1.02fr) minmax(0, 1fr);
+  margin: 0;
+}
+.pa .pa-review-row, .pa .pa-review-origin {
+  display: grid;
+  grid-template-columns: var(--review-columns);
+}
+.pa .pa-review-row { border-bottom: 1px solid var(--line); min-height: 58px; }
+.pa .pa-review-head {
+  min-height: 34px;
+  align-items: center;
+  border-top: 1.5px solid var(--teal);
+  background: #f1f5f9;
+  font-size: 16px;
+  color: var(--muted);
+}
+.pa .pa-review-head > b { padding: 6px 8px; }
+.pa .pa-review-head > b:last-child { padding-left: 18px; }
+.pa .pa-axis-heading { display: flex; justify-content: space-around; }
+.pa .pa-band, .pa .pa-question { align-self: center; padding: 8px; }
+.pa .pa-band small { display: block; font-size: 15px; color: var(--muted); }
+.pa .pa-question { padding-left: 18px; font-size: 17px; line-height: 1.24; }
+.pa .pa-plot { position: relative; }
+.pa .pa-plot::before { content: ''; position: absolute; left: 50%; top: 0; bottom: -1px; border-left: 2px solid #60777a; }
+.pa .pa-segment { position: absolute; top: 66%; height: 2px; background: #5d9696; }
+.pa .pa-dot { position: absolute; top: 66%; width: 10px; height: 10px; border-radius: 50%; background: var(--teal); transform: translate(-50%,-40%); }
+.pa .pa-review-origin span { grid-column: 2; text-align: center; font-weight: 700; padding-top: 3px; font-size: 15px; color: var(--muted); }
+.pa .pa-review figcaption { margin-top: 12px; font-size: 15px; color: var(--muted); }
+.pa .pa-dot-label { position: absolute; top: 66%; width: 60px; margin-top: -22px; margin-left: -30px; text-align: center; white-space: nowrap; font-size: 15px; line-height: 15px; color: var(--teal); }
+</style>
 
-</div>
+---
 
-<div class="p-2 rounded mt-2" style="background: #f1f5f9; border-left: 3px solid #94a3b8;font-size:0.6rem">
+<section class="pa">
+  <h1>What should AI learn from everyday work?</h1>
+  <p class="pa-intro">Portfolio was my first test. I’d next explore how corrections made in one workflow could improve decisions elsewhere.</p>
+  <div class="pa-cols">
+    <div>
+      <h2>Could another tool use the same evidence?</h2>
+      <p>A team could record a confirmed fact once. Each tool could check its source, read the current version for that case and apply its own decision rule.</p>
+    </div>
+    <div>
+      <h2>When is a rule worth revisiting?</h2>
+      <p>Look for the same correction across independent cases. If one rule explains the pattern, test a revision on cases where the old rule failed and where it worked.</p>
+    </div>
+  </div>
+  <div class="pa-continuity">
+    <b>Beyond advisory work</b>
+    <span>Suppose support engineers keep replacing fixes meant for the wrong software version. Try asking for the version before suggesting a fix that depends on it.</span>
+  </div>
+  <div class="pa-call"><b>What would justify investment?</b> Compare the old and new rules on the same unseen cases with the same model. Expand if total handling time, including follow-up and corrections, falls while quality holds up in a blind review.</div>
+</section>
 
-**5 learning strategies** — the most of any agent. Portfolio calculations have the richest failure modes and benefit most from accumulated experience.
-
-</div>
-
-</div>
-</div>
-
-<div style="display:flex;gap:8px;margin-top:auto;justify-content:center;padding-top:8px">
-<div style="background:#0d6e6e;color:white;border-radius:4px;padding:5px 16px;text-align:center">
-<div style="font-size:0.8rem;font-weight:700">5</div>
-<div style="font-size:0.4rem;opacity:0.85">learning strategies</div>
-</div>
-<div style="background:#0d6e6e;color:white;border-radius:4px;padding:5px 16px;text-align:center">
-<div style="font-size:0.8rem;font-weight:700">100%</div>
-<div style="font-size:0.4rem;opacity:0.85">ground-truth coverage</div>
-</div>
-<div style="background:#0d6e6e;color:white;border-radius:4px;padding:5px 16px;text-align:center">
-<div style="font-size:0.8rem;font-weight:700">Live</div>
-<div style="font-size:0.4rem;opacity:0.85">market data (Twelve Data)</div>
-</div>
-</div>
-
-<!--
-The portfolio agent is the most complex sub-agent.
-Every question has a deterministic ground-truth answer, so we can score accuracy objectively.
-It has 5 learning strategies — the most of any agent — because portfolio calculations
-have rich failure modes: wrong tools, wrong order, missing data, rounding errors.
--->
+<style scoped>
+.pa {
+  --ink: #1a1a1a;
+  --teal: #0d6e6e;
+  --line: #cbd5e1;
+  --muted: #334155;
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 13px 29px 20px;
+  background: #fff;
+  border-top: 4px solid var(--teal);
+  color: var(--ink);
+  font: 17px/1.3 "Times New Roman", Times, serif;
+}
+.pa *, .pa *::before, .pa *::after { box-sizing: border-box; }
+.pa h1, .pa h2, .pa p, .pa ol, .pa ul, .pa table, .pa li { margin: 0; }
+.pa h1 {
+  font: bold 36px/1.08 "Times New Roman", Times, serif;
+  color: var(--teal);
+  letter-spacing: -.012em;
+}
+.pa h2 {
+  margin: 0 0 9px;
+  padding: 0 0 4px;
+  border-bottom: 1.5px solid var(--teal);
+  font: bold 17px/1.2 "Times New Roman", Times, serif;
+  color: var(--teal);
+}
+.pa p, .pa li { font: inherit; color: inherit; }
+.pa .pa-intro {
+  margin: 10px 0 22px;
+  font: 18px/1.27 "Times New Roman", Times, serif;
+  color: var(--muted);
+  opacity: 1;
+}
+.pa .pa-cols { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.pa .pa-call {
+  margin-top: 19px;
+  padding: 13px 14px;
+  border-left: 3px solid var(--teal);
+  border-radius: 4px;
+  background: #e0f0f0;
+  font: 18px/1.29 "Times New Roman", Times, serif;
+}
+.pa .pa-continuity { display: grid; grid-template-columns: 190px 1fr; gap: 16px; border-block: 1px solid var(--line); margin-top: 22px; padding: 13px 0; }
+.pa .pa-continuity b { color: var(--teal); }
+</style>
 
 ---
 layout: default
