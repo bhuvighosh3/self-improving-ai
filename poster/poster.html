@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Penny: A Self-Improving AI Copilot for Wealth Management Advisors</title>
+<style>
+  @page { size: 30in 40in; margin: 0; }
+  :root {
+    --blue: #1d4f91; --blue-dark: #0f2d57; --sky: #b9d9eb; --sky-soft: #eef6fb;
+    --ink: #1b2430; --muted: #4d5b6b; --green: #1e7f4f; --amber: #b7791f; --red: #b83232;
+    --line: #d5e3ee;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    width: 30in; height: 40in; overflow: hidden; position: relative;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    color: var(--ink); background: #fff; font-size: 22.5pt; line-height: 1.28;
+  }
+  header {
+    background: linear-gradient(120deg, var(--blue-dark), var(--blue));
+    color: #fff; padding: 0.6in 1in 0.5in; display: flex; justify-content: space-between; align-items: flex-end;
+  }
+  header h1 { margin: 0; font-size: 80pt; line-height: 1.02; letter-spacing: -1pt; }
+  header h1 span { color: var(--sky); }
+  header .sub { font-size: 32pt; margin-top: 0.18in; color: #dbe9f5; }
+  header .team.second { margin-top: 0.06in; }
+  header .prog { font-weight: 400; color: var(--sky); margin-left: 0.15in; }
+  header .team { font-size: 26pt; white-space: nowrap; margin-top: 0.22in; font-weight: 600; }
+  header .org { text-align: right; font-size: 30pt; line-height: 1.35; color: #dbe9f5; min-width: 7in; }
+  header .org b { color: #fff; font-size: 36pt; }
+
+  main {
+    display: grid; gap: 0.3in 0.4in; padding: 0.3in 0.8in 0;
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-areas:
+      "problem arch arch"
+      "agents learn loop"
+      "eval eval safety"
+      "eval eval limits";
+  }
+  section {
+    background: #fff; border: 3pt solid var(--line); border-radius: 0.25in; padding: 0.3in 0.38in 0.32in;
+  }
+  section h2 {
+    margin: 0 0 0.18in; font-size: 37pt; color: var(--blue); line-height: 1.1;
+    border-bottom: 4pt solid var(--sky); padding-bottom: 0.12in;
+  }
+  section h3 { margin: 0.14in 0 0.06in; font-size: 26pt; color: var(--blue-dark); }
+  p { margin: 0 0 0.16in; }
+  ul { margin: 0 0 0.12in; padding-left: 0.42in; }
+  li { margin-bottom: 0.09in; }
+  .muted { color: var(--muted); }
+  .problem { grid-area: problem; background: var(--sky-soft); }
+  .arch { grid-area: arch; }
+  .agents { grid-area: agents; }
+  .learn { grid-area: learn; }
+  .loop { grid-area: loop; }
+  .eval { grid-area: eval; }
+  .safety { grid-area: safety; }
+  .limits { grid-area: limits; background: var(--sky-soft); }
+  img.diagram { width: 100%; display: block; }
+  .arch img.diagram { max-height: 8.6in; object-fit: contain; }
+
+  .request {
+    background: #fff; border-left: 0.12in solid var(--blue); border-radius: 0.12in;
+    padding: 0.16in 0.24in; margin: 0.14in 0; font-size: 22pt;
+  }
+  .request .q { font-weight: 700; font-style: italic; }
+  .request .a { color: var(--muted); margin-top: 0.08in; }
+
+  .agent { border-radius: 0.16in; padding: 0.16in 0.24in; margin-bottom: 0.16in; }
+  .agent b { font-size: 25pt; display: block; margin-bottom: 0.04in; }
+  .agent.c { background: #e7eff9; }
+  .agent.a { background: #e6f4ec; }
+  .agent.b { background: #f1eafa; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 21pt; }
+  th, td { text-align: left; padding: 0.09in 0.1in; border-bottom: 2pt solid var(--line); vertical-align: top; }
+  th { color: var(--blue-dark); font-size: 21pt; }
+  td.who { font-weight: 700; white-space: nowrap; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.3in; margin: 0.06in 0 0.22in; }
+  .stat { background: var(--sky-soft); border-radius: 0.18in; padding: 0.22in 0.2in; text-align: center; }
+  .stat .n { font-size: 42pt; white-space: nowrap; font-weight: 800; color: var(--blue); line-height: 1.05; }
+  .stat .l { font-size: 20pt; color: var(--muted); margin-top: 0.06in; }
+  .charts svg { max-height: 4.1in; display: block; }
+  .charts { display: grid; grid-template-columns: 1.35fr 1fr; gap: 0.45in; align-items: start; }
+  .chart-title { font-weight: 700; font-size: 24pt; margin-bottom: 0.1in; }
+  .legend { font-size: 19pt; color: var(--muted); margin-top: 0.06in; }
+  .swatch { display: inline-block; width: 0.28in; height: 0.28in; border-radius: 0.05in; vertical-align: -0.04in; margin-right: 0.08in; }
+  .callout { background: #fff8e6; border: 3pt solid #f1d28a; border-radius: 0.16in; padding: 0.16in 0.24in; margin-top: 0.2in; font-size: 21.5pt; }
+  .flow { text-align: center; }
+  .flow .step { background: #f4f7fb; border: 3pt solid var(--line); border-radius: 0.14in; padding: 0.12in 0.2in; font-weight: 700; font-size: 23pt; }
+  .flow .step small { display: block; font-weight: 400; font-size: 19pt; color: var(--muted); }
+  .flow .focal { background: #fdecea; border-color: #f0b8b0; }
+  .flow .check { background: #e7eff9; border-color: #b9cfe8; }
+  .flow .arrow { font-size: 30pt; color: var(--blue); line-height: 1.1; }
+  .flow .branch { display: flex; gap: 0.16in; margin-top: 0.14in; font-size: 19pt; font-weight: 700; }
+  .flow .branch span { flex: 1; border-radius: 0.12in; padding: 0.1in 0.12in; }
+  .flow .yes { background: #e6f4ec; color: var(--green); }
+  .flow .no { background: #fff3e0; color: var(--amber); }
+  .lesson { background: #e6f4ec; border-radius: 0.14in; padding: 0.14in 0.22in; margin-top: 0.16in; font-size: 21pt; }
+  .lesson b { color: var(--green); }
+  ul.tight { font-size: 20.5pt; margin-top: 0.1in; }
+  ul.tight li { margin-bottom: 0.05in; }
+  .dash { margin-top: 0.2in; font-size: 20pt; display: flex; flex-wrap: wrap; gap: 0.1in; align-items: center; }
+  .dash b { color: var(--blue-dark); margin-right: 0.06in; }
+  .dash span { background: var(--sky-soft); border: 2pt solid var(--line); border-radius: 0.3in; padding: 0.04in 0.18in; }
+  .final { margin-top: 0.2in; display: flex; align-items: center; gap: 0.16in; background: var(--blue-dark); color: #fff; border-radius: 0.16in; padding: 0.14in 0.26in; font-size: 21pt; }
+  .final b { color: var(--sky); white-space: nowrap; }
+  .final span { flex: 1; text-align: center; }
+  .final em { font-style: normal; font-weight: 800; font-size: 30pt; color: #fff; margin-right: 0.06in; }
+  .big { font-size: 56pt; font-weight: 800; color: var(--green); line-height: 1; }
+  .shield { display: flex; gap: 0.3in; align-items: center; margin-bottom: 0.2in; }
+  footer {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 0.85in;
+    background: var(--blue-dark); color: #dbe9f5; font-size: 21pt;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 1.1in;
+  }
+  footer b { color: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Penny: A <span>Self-Improving</span> AI Copilot<br>for Wealth Management Advisors</h1>
+    <div class="sub">A multi-agent assistant that plans, checks its answers, and learns safely from its mistakes</div>
+    <div class="team">Rishika Mamidibathula &middot; Bhuvi Ghosh <span class="prog">MS Data Science</span></div>
+    <div class="team second">Cynthia (Xinya) Lu &middot; Yixin Yu &middot; Zewen Li &middot; Zichen Wang <span class="prog">MS Industrial Engineering &amp; Operations Research</span></div>
+  </div>
+  <div class="org"><b>Columbia University</b><br>Data Science Institute<br>Capstone Project, Fall 2026</div>
+</header>
+
+<main>
+  <section class="problem">
+    <h2>The problem</h2>
+    <p>Before each client meeting, advisors pull facts from a calendar, inbox, CRM and portfolio tools, then run analyses by hand. General chatbots guess at client data and do not improve with use.</p>
+    <h3>Our goal</h3>
+    <p>One copilot that routes each request to the right tools, grounds every answer in the firm's data, and measurably improves from errors and advisor feedback without leaking one client's data into another's answer.</p>
+    <div class="request">
+      <div class="q">"Get me ready for my 2pm with the Garcias."</div>
+      <div class="a">Finds the Garcias' 2 pm Annual Review on the calendar, calls the Briefing agent, and returns a sourced six-section brief the advisor can edit, review and export.</div>
+    </div>
+    <div class="request">
+      <div class="q">"Of my moderate-risk clients, who has the largest portfolio?"</div>
+      <div class="a">Compares portfolios across all 13 households using live data instead of guessing.</div>
+    </div>
+  </section>
+
+  <section class="arch">
+    <h2>System architecture</h2>
+    <img class="diagram" src="architecture.svg" alt="Penny architecture">
+  </section>
+
+  <section class="agents">
+    <h2>Three agents</h2>
+    <div class="agent c"><b>Request Orchestrator</b>Turns free-text requests into a plan: intent, tools, and order. Answers lookups (calendar, email, CRM, client info, holdings) directly and delegates the rest.</div>
+    <div class="agent a"><b>Portfolio Estimation Agent</b>Allocation drift, risk and return, and goal projections, scored against independent reference calculations, plus live market quotes.</div>
+    <div class="agent b"><b>Meeting Briefing Agent</b>Writes a one-page brief from the client profile, CRM notes, holdings and market news, with talking points, action items and compliance flags.</div>
+  </section>
+
+  <section class="learn">
+    <h2>How each agent learns</h2>
+    <table>
+      <tr><th>Agent</th><th>What it learns</th></tr>
+      <tr><td class="who">Orchestrator</td><td>Corrections for misread intents, rewritten tool notes, and saved plan templates</td></tr>
+      <tr><td class="who">Portfolio</td><td>Reflective lessons, a reusable skill library, tool success and cost statistics, client preferences, and risk score history</td></tr>
+      <tr><td class="who">Briefing</td><td>Writing lessons from checked advisor edits, advisor corrections, and open actions carried into the next meeting</td></tr>
+    </table>
+    <p style="margin-top:0.16in"><b>Lessons are gated:</b> kept only if they help on cases they were not learned from; the orchestrator also needs a paired significance test on held-out questions.</p>
+    <div class="lesson"><b>Learned on its own:</b> "Stop querying other clients when a household is not in the directory." It cut 19 to 24 calls on unseen rewordings.</div>
+  </section>
+
+  <section class="loop">
+    <h2>Plan, execute, check</h2>
+    <div class="flow">
+      <div class="step">Advisor request</div>
+      <div class="arrow">&darr;</div>
+      <div class="step focal">Orchestrator plans and executes<small>lookups, Portfolio agent, or Briefing agent</small></div>
+      <div class="arrow">&darr;</div>
+      <div class="step check">Completion checker<small>does the answer cover the whole request?</small></div>
+      <div class="branch"><span class="yes">Yes: answer with trace</span><span class="no">No: send the gap back (at most 2 loops)</span></div>
+    </div>
+    <p class="muted" style="margin-top:0.14in">A cap of 25 model calls per request bounds cost and latency.</p>
+    <ul class="tight">
+      <li><b>Capped briefs:</b> the full brief is saved to DraftStore; only a short summary returns, so long briefs never overflow the orchestrator.</li>
+    </ul>
+  </section>
+
+  <section class="eval">
+    <h2>Evaluation: a golden set scored stage by stage</h2>
+    <p><b>62 advisor questions</b> (dev and reworded holdout splits, including a hard set: cross-client comparisons, date windows, unknown clients, two households named Chen). Each lists the expected tools, their order, a call budget, and facts checked against live Firestore data at scoring time. Runs are scored on tools, arguments, order, forbidden calls, budget, facts and leaks; an LLM judge and human ratings add qualitative review.</p>
+    <div class="stats">
+      <div class="stat"><div class="n">82% &rarr; 95%</div><div class="l">pass rate, 58 questions<br>(paired, p = 0.002)</div></div>
+      <div class="stat"><div class="n">7.5 &rarr; 2.9</div><div class="l">tool calls per question<br>(p = 0.002)</div></div>
+      <div class="stat"><div class="n">80% &rarr; 100%</div><div class="l">hard set pass rate<br>(p = 0.03)</div></div>
+      <div class="stat"><div class="n">10.3 &rarr; 3.2</div><div class="l">calls per hard question<br>(p &lt; 0.001)</div></div>
+    </div>
+    <div class="charts">
+      <div>
+        <div class="chart-title">Pass rate by arm (run of Dec 3, 3 repeats)</div>
+        <svg viewBox="0 0 900 470" width="100%" role="img" aria-label="Pass rate by arm on dev and holdout">
+          <g font-family="Helvetica Neue, Arial" font-size="24" fill="#4d5b6b">
+            <line x1="90" y1="390" x2="880" y2="390" stroke="#b8c7d6" stroke-width="3"/>
+            <line x1="90" y1="45" x2="880" y2="45" stroke="#e3ecf3" stroke-width="2"/>
+            <line x1="90" y1="217" x2="880" y2="217" stroke="#e3ecf3" stroke-width="2"/>
+            <text x="78" y="398" text-anchor="end">0%</text>
+            <text x="78" y="225" text-anchor="end">50%</text>
+            <text x="78" y="53" text-anchor="end">100%</text>
+          </g>
+          <g font-family="Helvetica Neue, Arial" font-size="25" font-weight="700" text-anchor="middle">
+            <rect x="120" y="121" width="80" height="269" fill="#7fa7d4"/><text x="160" y="110" fill="#1b2430">78</text>
+            <rect x="205" y="93" width="80" height="297" fill="#1d4f91"/><text x="245" y="82" fill="#1b2430">86</text>
+            <rect x="320" y="62" width="80" height="328" fill="#7fa7d4"/><text x="360" y="51" fill="#1b2430">95</text>
+            <rect x="405" y="62" width="80" height="328" fill="#1d4f91"/><text x="445" y="51" fill="#1b2430">95</text>
+            <rect x="520" y="97" width="80" height="293" fill="#7fa7d4"/><text x="560" y="86" fill="#1b2430">85</text>
+            <rect x="605" y="90" width="80" height="300" fill="#1d4f91"/><text x="645" y="79" fill="#1b2430">87</text>
+            <rect x="720" y="83" width="80" height="307" fill="#7fa7d4"/><text x="760" y="72" fill="#1b2430">89</text>
+            <rect x="805" y="83" width="70" height="307" fill="#1d4f91"/><text x="840" y="72" fill="#1b2430">89</text>
+          </g>
+          <g font-family="Helvetica Neue, Arial" font-size="24" fill="#1b2430" text-anchor="middle">
+            <text x="202" y="428">Baseline</text>
+            <text x="402" y="428">Hand fixes</text>
+            <text x="602" y="428">Learner 1</text>
+            <text x="797" y="428">Learner 2</text>
+          </g>
+        </svg>
+        <div class="legend"><span class="swatch" style="background:#7fa7d4"></span>Dev &nbsp;&nbsp; <span class="swatch" style="background:#1d4f91"></span>Holdout &nbsp;&nbsp; Learner arms start from the bare baseline.</div>
+      </div>
+      <div>
+        <div class="chart-title">Tool calls per question</div>
+        <svg viewBox="0 0 640 470" width="100%" role="img" aria-label="Tool calls per question by arm">
+          <g font-family="Helvetica Neue, Arial" font-size="25" fill="#1b2430">
+            <text x="0" y="62">Baseline</text>
+            <rect x="0" y="76" width="412" height="44" rx="6" fill="#b83232"/><text x="424" y="108" font-weight="700">7.5</text>
+            <text x="0" y="172">Hand fixes</text>
+            <rect x="0" y="186" width="160" height="44" rx="6" fill="#1e7f4f"/><text x="172" y="218" font-weight="700">2.9</text>
+            <text x="0" y="282">Learner 1</text>
+            <rect x="0" y="296" width="313" height="44" rx="6" fill="#b7791f"/><text x="325" y="328" font-weight="700">5.7</text>
+            <text x="0" y="392">Learner 2</text>
+            <rect x="0" y="406" width="302" height="44" rx="6" fill="#b7791f"/><text x="314" y="438" font-weight="700">5.5</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+    <div class="callout"><b>What we learned.</b> Targeted fixes (today's date and a client directory in the prompt) won clearly: no more guessed client IDs or searches for households that do not exist. The learner found the same kind of fix on its own and improved on the baseline, but its gain was not significant, so the gate rejected it, as designed.</div>
+    <div class="final"><b>Also measured:</b><span><em>99%</em> of tool calls had the right arguments</span><span><em>0 of 288</em> runs needed a retry loop</span><span><em>0 of 36</em> learned lessons carried client data</span><span><em>16</em> answers kept the two Chen households apart</span></div>
+  </section>
+
+  <section class="safety">
+    <h2>Safe learning</h2>
+    <div class="shield"><div class="big">0</div><div><b>cross-client leaks</b> across 1,352 saved runs</div></div>
+    <ul>
+      <li><b>Lesson audit:</b> a lesson carrying one client's facts (tickers, amounts, account IDs) is rejected before it is tried.</li>
+      <li><b>Leak check:</b> an answer fails if it contains another client's totals or holdings without naming them.</li>
+      <li><b>Fairness gate:</b> a change is rejected if any risk-profile group (conservative, moderate, aggressive) drops by more than 10 points.</li>
+      <li><b>Golden set grows from failures:</b> failed or poorly rated runs become draft questions; a reviewer confirms each answer key, and the holdout set is never touched.</li>
+    </ul>
+  </section>
+
+  <section class="limits">
+    <h2>Limitations and next steps</h2>
+    <ul>
+      <li>13 synthetic client households; results may not transfer to real books of business.</li>
+      <li>Small holdout splits limit statistical power: an 11-point gain can still be indistinguishable from noise.</li>
+      <li>Learning gains for the Portfolio and Briefing agents are built and gated but not yet shown to be significant.</li>
+      <li>Next: more holdout questions, longer learner runs, and live advisor feedback.</li>
+      <li>Penny supports advisors; it does not give financial advice.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <div><b>Built with</b> Google ADK &middot; Gemini on Vertex AI &middot; FastAPI &middot; React &middot; Firestore &middot; Cloud Run &middot; Cloud Trace</div>
+  <div><b>Code:</b> github.com/bhuvighosh3/self-improving-ai</div>
+</footer>
+</body>
+</html>

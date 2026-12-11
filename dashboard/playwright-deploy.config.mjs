@@ -5,7 +5,7 @@ export default defineConfig({
   testMatch: "test_deployed_copilot.mjs",
   timeout: 180_000,
   use: {
-    baseURL: "https://self-improving-ai-git-470264573612.europe-west1.run.app",
+    baseURL: "https://self-improving-ai-git-89539631284.europe-west1.run.app",
     headless: false,
   },
 });
