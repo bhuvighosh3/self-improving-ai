@@ -79,8 +79,8 @@
 .cal-event-entry.is-short .cal-event-chip {justify-content:center;padding:0 4px;}
 .cal-event-entry.is-short .cal-event-time,.cal-event-entry.is-short .cal-prep-link>span {display:none;}
 .cal-event-entry.is-short .cal-prep-link {padding:0 4px;}
-.cal-now-line {position:absolute;left:0;right:0;border-top:1px solid #c44747;z-index:2;pointer-events:none;}
-.cal-now-line::before {content:"";position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:#c44747;}
+.cal-now-line {position:absolute;left:0;right:0;border-top:1px solid var(--c-c44747);z-index:2;pointer-events:none;}
+.cal-now-line::before {content:"";position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:var(--c-c44747);}
 .cal-week-empty,.cal-day-empty {padding:10px 16px;border-bottom:1px solid var(--border-subtle);color:var(--text-3);font-size:12px;line-height:1.6;}
 .cal-day-empty {display:none;}
 .cal-error {color:var(--red);background:var(--red-soft);padding:12px;border-radius:6px;font-size:12px;line-height:1.6;margin-bottom:14px;}
