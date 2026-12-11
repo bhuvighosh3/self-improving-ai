@@ -65,7 +65,7 @@ npx playwright test
 
 ## Deployment
 
-The app is deployed on **GCP Cloud Run** (service `self-improving-ai-git`, region `europe-west1`) in the GCP project `self-improving-ai-513000`, which also holds the Firestore database. It is built from source with the multi-stage Dockerfile (Node frontend + Python backend). The service sets `GOOGLE_CLOUD_PROJECT` and `SIA_GOOGLE_CLOUD_PROJECT`, which override the Dockerfile defaults, and reads the Twelve Data key from Secret Manager. To redeploy:
+The app is deployed on **GCP Cloud Run** (service `self-improving-ai-git`, region `europe-west1`) in the GCP project `self-improving-ai-513000`, which also holds the Firestore database. Every push to `main` deploys it through GitHub Actions ([deploy.yml](.github/workflows/deploy.yml)), which builds from source with the multi-stage Dockerfile (Node frontend + Python backend) and signs in to GCP with Workload Identity Federation, so no keys are stored. The service sets `GOOGLE_CLOUD_PROJECT` and `SIA_GOOGLE_CLOUD_PROJECT`, which override the Dockerfile defaults, and reads the Twelve Data key from Secret Manager. To redeploy by hand:
 
 ```bash
 gcloud run deploy self-improving-ai-git --source . --project self-improving-ai-513000 --region europe-west1
@@ -139,7 +139,7 @@ The agents use the following learning strategies. Meeting Prep evaluates shared 
 - **Eval judge**: Gemini 3.8 Flash via Vertex AI (independent LLM-as-judge for qualitative assessment; set by `eval_judge_model`)
 - **Backend**: FastAPI + Uvicorn
 - **Frontend**: React + Vite
-- **Deployment**: GCP Cloud Run (built from source with the Dockerfile)
+- **Deployment**: GCP Cloud Run (continuous deployment from `main` via GitHub Actions)
 - **Observability**: OpenTelemetry → GCP Cloud Trace
 - **Testing**: Playwright (10-question copilot suite + Q8 variant phrasings)
 
