@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from self_improving_ai.tools.portfolio.allocation import allocation_target, classified_values
+from self_improving_ai.tools.portfolio.allocation import allocation_target, classified_holdings
 from self_improving_ai.tools.portfolio.scenarios import (
     PortfolioInputError,
     failure,
@@ -40,19 +40,24 @@ def estimate_portfolio_risk(client_id: str, account_id: str = "",
             Without an override, compare with the household draft. Current statistics always use holdings.
     """
     try:
-        values = classified_values(client_id, account_id)
+        values, warnings = classified_holdings(client_id, account_id)
         inputs = read_portfolio("market_assumptions.json")
         classes = inputs["asset_classes"]
-        if set(classes) != set(values) or len(classes) != len(values):
+        if set(classes) != {"stock", "bond"} or len(classes) != 2:
             raise ValueError("Asset-class labels do not align.")
-        weights = [values[key] / sum(values.values()) for key in classes]
-        stats = portfolio_statistics(weights, inputs["annual_expected_returns"],
-                                     inputs["annual_covariance"])
+        total = sum(values.values())
+        weights = {key: value / total for key, value in values.items()}
+        # Uninvested cash contributes no return, variance or covariance in this demo.
+        returns, covariance = inputs["annual_expected_returns"], inputs["annual_covariance"]
+        if "cash" in weights:
+            classes = [*classes, "cash"]
+            returns = [*returns, 0.0]
+            covariance = [[*row, 0.0] for row in covariance] + [[0.0, 0.0, 0.0]]
+        stats = portfolio_statistics([weights[key] for key in classes], returns, covariance)
         # The comparison uses the same market assumptions and valuation scope as the holdings.
         try:
             target = allocation_target(client_id, target_stock_weight)
-            target_stats = portfolio_statistics([target[key] for key in classes], inputs["annual_expected_returns"],
-                                                inputs["annual_covariance"])
+            target_stats = portfolio_statistics([target.get(key, 0.0) for key in classes], returns, covariance)
             comparison = {"status": "success", "weights": target, **target_stats,
                           "source": "stored_household_draft" if target_stock_weight is None else "manual_scenario",
                           "volatility_delta_pp": 100 * (target_stats["annual_volatility"] - stats["annual_volatility"]),
@@ -61,9 +66,10 @@ def estimate_portfolio_risk(client_id: str, account_id: str = "",
             if isinstance(exc, PortfolioInputError):
                 raise
             comparison = {"status": "unavailable"}
-        return {"status": "success", "scenario_comparison": comparison, **metadata(), "client_id": client_id,
-                "account_id": account_id or None, "model_level": inputs["model_level"],
-                "weights": dict(zip(classes, weights, strict=True)), **stats}
+        return {"status": "success", "scenario_comparison": comparison, **metadata(warnings),
+                "client_id": client_id, "account_id": account_id or None, "total_market_value": total,
+                "model_level": "stock_bond_and_cash" if "cash" in weights else inputs["model_level"],
+                "weights": weights, **stats}
     except PortfolioInputError as exc:
         return exc.result
     except (OSError, ValueError, TypeError, KeyError, np.linalg.LinAlgError):

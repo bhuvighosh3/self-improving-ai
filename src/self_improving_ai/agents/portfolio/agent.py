@@ -36,10 +36,11 @@ def create_portfolio_agent(model=None, *, client_id=None, learning_context=None,
                            connection=None) -> Agent:
     # Provide identity context for ordinary name-only requests, not benchmark answers.
     # A callback returns literal text so names cannot become ADK state placeholders.
-    directory = [{"client_id": row["client_id"], "name": row["profile"]["name"],
-                  "account_ids": [account["account_id"] for account in row["accounts"]]}
-                 for row in _load_households()]
     def instruction(context):
+        # Resolve on use. Importing a dashboard module must not require a live database.
+        directory = [{"client_id": row["client_id"], "name": (row.get("profile") or {}).get("name") or row["client_id"],
+                      "account_ids": [account["account_id"] for account in row.get("accounts") or [] if account.get("account_id")]}
+                     for row in _load_households()]
         text = PORTFOLIO_INSTRUCTION
         for key in ("relevant_lessons", "skill_procedures", "tool_preferences"):
             text = text.replace("{" + key + "}", str(context.state.get(key, "")))

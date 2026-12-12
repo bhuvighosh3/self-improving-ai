@@ -114,7 +114,7 @@ export default function PortfolioPanel({clients}) {
       <label>Client<select aria-label="Client" value={client} disabled={busy} onChange={e=>{
         changeContext(setClient)(e.target.value);setGroup(crypto.randomUUID());
         setMessage(initialQuestion);setTextSource('default');lastAttempt.current=null;
-      }}>{clients.map(c=><option key={c.client_id} value={c.client_id}>{englishText(c.profile.name,c.client_id)}</option>)}</select></label>
+      }}>{clients.map(c=><option key={c.client_id} value={c.client_id}>{englishText(c.profile?.name,c.client_id)}</option>)}</select></label>
       {mode === "agent" ? <label className="portfolio-wide">Your question<textarea aria-label="Your question" value={message} required maxLength={3000} disabled={busy} onChange={e=>{reset(setMessage)(e.target.value);setTextSource('manual');}}/></label> : <>
         <label>Analysis<select aria-label="Analysis" value={task} disabled={busy} onChange={e=>changeContext(setTask)(e.target.value)}>
           <option value="allocation">Allocation drift</option><option value="risk">Risk and return</option>
@@ -136,13 +136,13 @@ export default function PortfolioPanel({clients}) {
     </form>
     {busy&&<p role="status">{mode==="agent"?"Asking Gemini and checking portfolio tools… This can take up to two minutes.":"Running the selected calculation…"} You can cancel waiting.</p>}
     {notice&&<p role="status">{notice}</p>}
-    {run?.learning&&<p role="status">{run.learning.status==='storage_error'?'The learning record could not be saved. The calculation is available below.':run.learning.status==='cleared'?'Client learning records were cleared.':run.learning.status==='connected'?'This operation was sent to the learning module.':'Operation saved. The preference update is pending.'}</p>}
+    {run?.learning && run.status==="success" && <p role="status">{run.learning.status==='storage_error'?'The learning record could not be saved. The calculation is available below.':run.learning.status==='cleared'?'Client learning records were cleared.':run.learning.status==='connected'?'This operation was sent to the learning module.':'Operation saved. The preference update is pending.'}</p>}
     {mode === "agent" && <p>Uses the Gemini connection configured for this application.</p>}
     {error && <div className="portfolio-error" role="alert">{error}{(["MISSING_API_KEY","MISSING_MODEL_CONFIGURATION"].includes(run?.result?.error?.code)||run?.result?.source==="gemini")&&<button type="button" className="portfolio-configure-link" onClick={()=>setConnectionsOpen(true)}>Open connection settings</button>}{run?.result?.error?.retryable&&<button type="button" className="portfolio-configure-link" disabled={busy} onClick={submit}>Retry analysis</button>}</div>}
     {run && <div className="portfolio-results" aria-live="polite">
       <p>{run.status==="error"?"Execution stopped":run.mode === "explicit_tool_execution" ? "Calculated directly with portfolio tools" : "Portfolio Agent response"}{run.model?` · ${run.model}`:""}</p>
       {result?.asset_classes && <><h3>Current value: {money(result.total_market_value)}</h3><div className="portfolio-table"><table><thead><tr><th>Asset class</th><th>Current</th><th>Target</th><th>Drift (pp)</th><th>Hypothetical adjustment</th></tr></thead><tbody>{Object.entries(result.asset_classes).map(([key,value])=><tr key={key}><td>{key}</td><td>{percent(value.current_weight)}</td><td>{percent(value.target_weight)}</td><td>{value.drift_percentage_points.toFixed(4)}</td><td>{money(value.hypothetical_adjustment_usd)}</td></tr>)}</tbody></table></div></>}
-      {result?.annual_volatility !== undefined && <><h3>Annual expected return: {percent(result.annual_expected_return)}</h3><p>Annual volatility: {percent(result.annual_volatility)} · Draft stock/bond model</p></>}
+      {result?.annual_volatility !== undefined && <><h3>Annual expected return: {percent(result.annual_expected_return)}</h3><p>Annual volatility: {percent(result.annual_volatility)} · Draft {result.weights?.cash!==undefined?'stock/bond/cash':'stock/bond'} model</p></>}
       {Number.isFinite(result?.annual_volatility) && <RiskInterpretation result={result} snapshot={run.learning_context_used} onFollowUp={changeContext(setTask)}/>}
       {run.mode==='adk_gemini' && run.learning_context_used && <p>{run.learning_context_used.context
         ? 'The agent received client learning context for this run. See Execution evidence for the sources.'
@@ -162,7 +162,7 @@ export default function PortfolioPanel({clients}) {
         metadata:run.metadata,trace:run.trace,client_context:run.learning_context_used})}</pre></details>
     </div>}
     <button className="learning-new-round" type="button" disabled={busy} onClick={()=>{setGroup(crypto.randomUUID());setNotice('A new analysis round has started. The learning module evaluates which operations count as independent evidence.');}}>Start a new analysis round</button>
-    <CustomerLearning key={client} client={client} clientName={englishText(clients.find(c=>c.client_id===client)?.profile.name,client)} group={group} refresh={learningRefresh} disabled={busy} scoreHost={scoreHost}
+    <CustomerLearning key={client} client={client} clientName={englishText(clients.find(c=>c.client_id===client)?.profile?.name,client)} group={group} refresh={learningRefresh} disabled={busy} scoreHost={scoreHost}
       onClear={()=>{setRun(null);setError('');setNotice('');setGroup(crypto.randomUUID());lastAttempt.current=null;}}/>
   </section>;
 }

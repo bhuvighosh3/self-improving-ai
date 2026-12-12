@@ -45,8 +45,9 @@ def validate_project(root: Path = ROOT) -> dict:
     try:
         from self_improving_ai.client_store import load_households
         households = load_households()
-    except Exception:
+    except Exception:  # noqa: BLE001 - report provider and credential failures without details
         households = None
+        errors.append("Firestore unavailable. Cannot verify household or asset coverage.")
     asset_doc = read(portfolio / "asset_class_map.json")
     target_doc = read(portfolio / "target_allocations.json")
     goal_doc = read(portfolio / "financial_goals.json")
@@ -63,41 +64,43 @@ def validate_project(root: Path = ROOT) -> dict:
         errors.append("Expected four portfolio JSON objects.")
         return report()
     clients, tickers = set(), set()
-    if isinstance(households, list):
+    if isinstance(households, list) and households:
         try:
             for household in households:
                 cid = household["client_id"]
                 if not isinstance(cid, str) or cid in clients:
                     raise ValueError("Invalid or duplicated client_id")
                 clients.add(cid)
+                if not household.get("accounts"):
+                    raise ValueError(f"{cid} has no accounts")
                 for account in household["accounts"]:
+                    if not account.get("holdings"):
+                        raise ValueError(f"{cid} has an account without holdings")
                     for holding in account["holdings"]:
                         ticker = holding["ticker"]
                         if not isinstance(ticker, str):
-                            raise ValueError("Invalid holding ticker")
+                            raise TypeError("Invalid holding ticker")
                         tickers.add(ticker)
         except (KeyError, TypeError, ValueError) as exc:
-            errors.append(f"households.json structure: {exc}")
+            errors.append(f"Firestore client data: {exc}")
             return report()
     else:
-        # Firestore unavailable — derive clients from portfolio files; skip holdings cross-check
-        for alloc in target_doc.get("allocations", []):
-            cid = alloc.get("client_id")
-            if isinstance(cid, str):
-                clients.add(cid)
-        warnings.append("Firestore unavailable; skipping holdings/asset cross-check.")
+        errors.append("No Firestore households to verify.")
+        return report()
     assets = asset_doc.get("assets")
     if not isinstance(assets, dict):
         errors.append("asset_class_map.json: assets must be an object.")
         return report(len(clients), len(tickers))
-    if not tickers:
-        tickers = set(assets)
-    if tickers and set(assets) != tickers:
+    if tickers != set(assets):
         errors.append(f"Asset coverage mismatch; missing={sorted(tickers-set(assets))}, "
-                      f"extra={sorted(set(assets)-tickers)}")
+                      f"unverified={sorted(set(assets)-tickers)}")
+    from self_improving_ai.tools.portfolio.allocation import exposures
     for ticker, entry in assets.items():
-        if (not isinstance(entry, dict) or entry.get("asset_class") not in {"stock", "bond"}
-                or entry.get("instrument_type") not in {"common_stock", "ETF", "mutual_fund"}):
+        try:
+            exposures(entry)
+            if entry.get("instrument_type") not in {"common_stock", "ETF", "mutual_fund"}:
+                raise ValueError
+        except (TypeError, ValueError, KeyError):
             errors.append(f"{ticker}: invalid asset class or instrument type.")
 
     for label, doc in (("target_allocations", target_doc), ("financial_goals", goal_doc)):
@@ -132,11 +135,18 @@ def validate_project(root: Path = ROOT) -> dict:
             found.append(record["client_id"])
         if len(set(found)) != len(found):
             errors.append(f"{key}: duplicate client_id.")
-        if set(found) != clients:
-            errors.append(f"{key}: client_id coverage does not match households.json.")
+        if clients - set(found):
+            errors.append(f"{key}: missing coverage for {sorted(clients-set(found))}.")
+        if set(found) - clients:
+            errors.append(f"{key}: only {len(clients)} Firestore households checked. "
+                          f"Unverified scenarios: {sorted(set(found)-clients)}.")
         return [record for record in records if isinstance(record, dict)]
 
-    for record in client_records(target_doc, "allocations"):
+    targets = client_records(target_doc, "allocations")
+    goals = client_records(goal_doc, "goals")
+    if {r.get("client_id") for r in targets} != {r.get("client_id") for r in goals}:
+        errors.append("Draft targets and goals have different household coverage.")
+    for record in targets:
         weights = record.get("weights")
         if (not isinstance(weights, dict) or set(weights) != {"stock", "bond"}
                 or not all(_number(v) and 0 <= v <= 1 for v in weights.values())
@@ -145,7 +155,7 @@ def validate_project(root: Path = ROOT) -> dict:
         if not record.get("assumption"):
             errors.append(f"{record.get('client_id')}: target assumption is missing.")
 
-    for record in client_records(goal_doc, "goals"):
+    for record in goals:
         cid = record.get("client_id")
         amount, years = record.get("target_amount"), record.get("years")
         if not _number(amount) or amount <= 0:
@@ -209,6 +219,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-root", type=Path, default=ROOT)
     args = parser.parse_args()
+    from dotenv import load_dotenv
+    load_dotenv(args.project_root / ".env")
     result = validate_project(args.project_root)
     print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))
     return 0 if result["status"] == "success" else 1

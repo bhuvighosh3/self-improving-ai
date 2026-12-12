@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "data_kind": "classification_of_synthetic_holdings",
-  "classification_level": "coarse_stock_bond",
-  "note": "Underlying exposure determines stock/bond, not the ETF or mutual-fund wrapper.",
+  "classification_level": "stock_bond_and_cash",
+  "note": "Classify underlying exposure. Balanced weights and cash assumptions are illustrative demo inputs.",
   "assets": {
     "AAPL": {
       "asset_class": "stock",
@@ -53,6 +53,52 @@
       "asset_class": "stock",
       "instrument_type": "ETF",
       "description": "Dividend equities"
+    },
+    "MSFT": {
+      "asset_class": "stock",
+      "instrument_type": "common_stock",
+      "description": "Microsoft"
+    },
+    "VGIT": {
+      "asset_class": "bond",
+      "instrument_type": "ETF",
+      "description": "Intermediate-term US Treasury bonds"
+    },
+    "VGSTX": {
+      "asset_class": "balanced",
+      "instrument_type": "mutual_fund",
+      "description": "STAR Fund, illustrative 65% stock and 35% bond split",
+      "source": "https://advisors.vanguard.com/investments/products/vgstx/vanguard-star-fund",
+      "weights": {
+        "stock": 0.65,
+        "bond": 0.35
+      }
+    },
+    "VGT": {
+      "asset_class": "stock",
+      "instrument_type": "ETF",
+      "description": "Information technology equities"
+    },
+    "VMFXX": {
+      "asset_class": "cash",
+      "instrument_type": "mutual_fund",
+      "description": "Federal money market fund, modeled as cash",
+      "source": "https://investor.vanguard.com/investment-products/mutual-funds/profile/vmfxx"
+    },
+    "VNQ": {
+      "asset_class": "stock",
+      "instrument_type": "ETF",
+      "description": "Listed real estate equities and REITs"
+    },
+    "VTI": {
+      "asset_class": "stock",
+      "instrument_type": "ETF",
+      "description": "US total stock market"
+    },
+    "VXUS": {
+      "asset_class": "stock",
+      "instrument_type": "ETF",
+      "description": "International stocks excluding the US"
     }
   }
 }

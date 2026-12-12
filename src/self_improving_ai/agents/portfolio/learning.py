@@ -36,9 +36,17 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
+DEFAULT_FACTORY = "self_improving_ai.agents.portfolio.preference_learning.adapter:create_adapter"
+
+
+def learner_factory():
+    spec = os.getenv("SIA_PORTFOLIO_LEARNER_FACTORY", DEFAULT_FACTORY).strip()
+    return "" if spec.lower() == "off" else spec or DEFAULT_FACTORY
+
+
 def workspace():
-    return Path(os.environ.get('SIA_PORTFOLIO_LEARNING_DIR',
-                str(Path(settings.db_path).parent / 'portfolio-learning')))
+    directory = os.getenv("SIA_PORTFOLIO_LEARNING_DIR", "").strip()
+    return Path(directory) if directory else Path(settings.db_path).parent / 'portfolio-learning'
 
 
 @lru_cache(maxsize=8)
@@ -160,7 +168,8 @@ def conflict_sources(context, events):
 
 
 class Journal:
-    def __init__(self, directory=None):
+    def __init__(self, directory=None, *, adapter=None):
+        self._adapter = adapter
         self.directory = Path(directory) if directory else workspace()
         self.directory.mkdir(parents=True, exist_ok=True)
         self.path = self.directory/'observations.sqlite3'
@@ -194,6 +203,9 @@ class Journal:
                     db.execute('BEGIN IMMEDIATE')
                 if 'processed_at' not in {r['name'] for r in db.execute('PRAGMA table_info(deliveries)')}:
                     db.execute('ALTER TABLE deliveries ADD COLUMN processed_at TEXT')
+
+    def adapter(self):
+        return self._adapter if self._adapter is not None else adapter_for(learner_factory(), str(self.directory))
 
     @contextmanager
     def db(self):
@@ -229,7 +241,7 @@ class Journal:
         if not _adapter_gate.acquire(blocking=False):
             raise ValueError("The learning module is processing records. Try clearing them again shortly.")
         try:
-            adapter = adapter_for(os.environ.get('SIA_PORTFOLIO_LEARNER_FACTORY', ''), str(self.directory))
+            adapter = self.adapter()
             attach = getattr(adapter, "attach_reset_storage", None)
             if not attach and (adapter is not None or (self.directory / 'learner' / 'preferences.sqlite3').exists()):
                 raise ValueError("The current learning connection cannot clear the full history. Reconnect a module that supports clearing and try again.")
@@ -350,7 +362,7 @@ class Journal:
         # retractions remain available while the adapter is slow or unresponsive.
         def deliver():
             try:
-                adapter = adapter_for(os.environ.get('SIA_PORTFOLIO_LEARNER_FACTORY',''),str(self.directory))
+                adapter = self.adapter()
                 if adapter is None:
                     return 'waiting_for_module'
                 deadline = monotonic() + 1.0
@@ -423,7 +435,7 @@ class Journal:
         context, status = None, 'waiting_for_module'
         try:
             def read_context():
-                adapter = adapter_for(os.environ.get('SIA_PORTFOLIO_LEARNER_FACTORY',''),str(self.directory))
+                adapter = self.adapter()
                 if adapter is None:
                     return False,None
                 read = getattr(adapter, 'get_analysis_context', adapter.get_context)

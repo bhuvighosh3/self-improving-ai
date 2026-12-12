@@ -3,7 +3,7 @@ import re
 import asyncio
 from contextlib import contextmanager
 from threading import Lock
-from self_improving_ai.tools.portfolio.holdings import _load_households
+from self_improving_ai.tools.portfolio.holdings import _load_households, household_snapshot
 from self_improving_ai.agents.portfolio.learning import (
     Journal, event_from, read_analysis_context, record_finish, record_start, valid_client,
 )
@@ -46,19 +46,20 @@ def require_matching_message(message, client_id, account_id=None):
     if account_id and not any(
         account["account_id"] == account_id
         for row in households if row["client_id"] == client_id
-        for account in row.get("accounts", [])
+        for account in row.get("accounts") or []
     ):
         raise ValueError("The specified account does not belong to the selected client.")
     for row in households:
         if row['client_id'] == client_id:
             if account_id:
-                other_accounts = [a["account_id"] for a in row.get("accounts", [])
+                other_accounts = [a["account_id"] for a in row.get("accounts") or []
                                   if a["account_id"] != account_id]
                 if any(identifier_in_message(label, message) for label in other_accounts):
                     raise ValueError("The message names an account other than the specified account.")
             continue
-        labels=(row['client_id'],row['profile']['name'],*[a['account_id'] for a in row.get('accounts',[])])
-        if any(identifier_in_message(label, message) for label in labels):
+        labels = [row["client_id"], (row.get("profile") or {}).get("name")]
+        labels.extend(a.get("account_id") for a in row.get("accounts") or [])
+        if any(identifier_in_message(label, message) for label in labels if label):
             raise ValueError('The message names another client. Select that client or clarify the message before saving.')
 
 
@@ -68,6 +69,11 @@ def identifier_in_message(identifier, message):
 
 
 def calculate_for_client(task, arguments, client_id, metadata):
+    with household_snapshot(_load_households()):
+        return _calculate(task, arguments, client_id, metadata)
+
+
+def _calculate(task, arguments, client_id, metadata):
     require_client(client_id)
     event = event_from(client_id, 'allocation_drift' if task=='allocation' else task,arguments,metadata)
     with request_slot(client_id,event['event_id']):

@@ -17,7 +17,9 @@ export default defineConfig({
   webServer: [
     {
       command: `"${python}" -m uvicorn self_improving_ai.dashboard.app:app --host 127.0.0.1 --port ${backendPort}`,
-      env: {PYTHONPATH: `${root}/src`, PYTHONUTF8: "1"},
+      env: {PYTHONPATH: `${root}/src`, PYTHONUTF8: "1",
+        SIA_PORTFOLIO_DEMO_SEED: "0",
+        SIA_PORTFOLIO_LEARNER_FACTORY: process.env.PORTFOLIO_BROWSER_FACTORY || "off"},
       url: `${backend}/api/health`,
       reuseExistingServer: false,
     },

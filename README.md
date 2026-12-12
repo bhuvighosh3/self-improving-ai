@@ -28,6 +28,8 @@ GOOGLE_CLOUD_LOCATION=global
 SIA_GOOGLE_CLOUD_PROJECT=self-improving-ai-513915
 SIA_WORKSPACE_STORE=firestore
 SIA_OTEL_EXPORTER=gcp
+SIA_PORTFOLIO_LEARNER_FACTORY=self_improving_ai.agents.portfolio.preference_learning.adapter:create_adapter
+SIA_PORTFOLIO_DEMO_SEED=1
 ```
 
 ### Run the Dashboard (Local)
@@ -44,8 +46,17 @@ npx vite --port 5173
 
 Open [http://localhost:5173](http://localhost:5173) in your browser.
 
-For the Portfolio preference-learning walkthrough and optional key-free synthetic records, see the
-[Portfolio demo guide](docs/portfolio-demo-guide.md).
+The built-in Portfolio learner starts automatically. The example above and the Docker image
+also enable synthetic rehearsal data. On a fresh store, Garcia Family has seven operations,
+Thompson Trust has three and the other households start at 50. Set `SIA_PORTFOLIO_DEMO_SEED=0`
+before starting with a fresh directory for an empty rehearsal. Existing histories and manual
+adjustments are preserved. [Portfolio demo guide](docs/portfolio-demo-guide.md)
+
+Before a team demo, with the same Firestore project and credentials as the dashboard,
+run `python scripts/validate_portfolio_data.py`. Check for all 13 households and 18
+symbols. A local emulator with only the five original households cannot verify the others.
+Firestore access is required for household data. Live market requests also require
+`TWELVE_DATA_API_KEY`. Prepared notes and calculations need no model key.
 
 ### Run Tests
 
@@ -65,7 +76,7 @@ npx playwright test
 
 ## Deployment
 
-The app is deployed on **GCP Cloud Run** (service `self-improving-ai-git`, region `europe-west1`) in the GCP project `self-improving-ai-513000`, which also holds the Firestore database. Every push to `main` deploys it through GitHub Actions ([deploy.yml](.github/workflows/deploy.yml)), which builds from source with the multi-stage Dockerfile (Node frontend + Python backend) and signs in to GCP with Workload Identity Federation, so no keys are stored. The service sets `GOOGLE_CLOUD_PROJECT` and `SIA_GOOGLE_CLOUD_PROJECT`, which override the Dockerfile defaults, and reads the Twelve Data key from Secret Manager. To redeploy by hand:
+The app is deployed on **GCP Cloud Run** (service `self-improving-ai-git`, region `europe-west1`) in the GCP project `self-improving-ai-513000`, with Firestore selected separately by the service environment. Every push to `main` deploys it through GitHub Actions ([deploy.yml](.github/workflows/deploy.yml)), which builds from source with the multi-stage Dockerfile (Node frontend + Python backend) and signs in to GCP with Workload Identity Federation, so no keys are stored. The service sets `GOOGLE_CLOUD_PROJECT` and `SIA_GOOGLE_CLOUD_PROJECT`, which override the Dockerfile defaults, and reads the Twelve Data key from Secret Manager. To redeploy by hand:
 
 ```bash
 gcloud run deploy self-improving-ai-git --source . --project self-improving-ai-513000 --region europe-west1
@@ -82,7 +93,7 @@ extraction. [Portfolio deployment and verification](docs/usage.md#team-deploymen
 
 ### Overall System Architecture
 
-![Copilot architecture: the React app calls the FastAPI backend on Cloud Run; the Request Orchestrator loads its learned memory, answers simple lookups with five workspace tools (calendar, email and CRM from Firestore, holdings from a local fixture) and delegates to the Portfolio and Briefing sub-agents, which use Twelve Data; the Briefing agent saves full briefs to DraftStore; a completion checker sends gaps back for up to two loops; requests are traced to Cloud Trace and all agents run on Gemini via Vertex AI](docs/architecture.svg)
+![Copilot architecture: the React app calls the FastAPI backend on Cloud Run; the Request Orchestrator loads its learned memory, answers simple lookups with five workspace tools (calendar, email and CRM from Firestore, holdings from Firestore) and delegates to the Portfolio and Briefing sub-agents, which use Twelve Data; the Briefing agent saves full briefs to DraftStore; a completion checker sends gaps back for up to two loops; requests are traced to Cloud Trace and all agents run on Gemini via Vertex AI](docs/architecture.svg)
 
 ### Agent Architecture
 
@@ -135,7 +146,7 @@ The agents use the following learning strategies. Meeting Prep evaluates shared 
 
 - **Agent framework**: Google ADK v1.32.0 (`LlmAgent`, `AgentTool`, `Runner`)
 - **LLM**: Gemini 3.8 Flash via Vertex AI (fallback: Gemini 3.5 Flash Lite)
-- **Database**: Cloud Firestore (13 client households, CRM, calendar, email, holdings, eval batches, judgments, feedback — all data served from Firestore, no static JSON)
+- **Database**: Cloud Firestore (13 client households, CRM, calendar, email, holdings, eval batches, judgments, feedback — Portfolio scenarios use packaged synthetic JSON and the Portfolio learning journal uses SQLite)
 - **Eval judge**: Gemini 3.8 Flash via Vertex AI (independent LLM-as-judge for qualitative assessment; set by `eval_judge_model`)
 - **Backend**: FastAPI + Uvicorn
 - **Frontend**: React + Vite

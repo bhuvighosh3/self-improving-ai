@@ -5,7 +5,6 @@ import math
 
 import numpy as np
 
-from self_improving_ai.tools.portfolio.allocation import classified_values
 from self_improving_ai.tools.portfolio.risk import estimate_portfolio_risk
 from self_improving_ai.tools.portfolio.scenarios import (
     PortfolioInputError,
@@ -89,21 +88,21 @@ def project_financial_goal(client_id: str, num_simulations: int = 5000, seed: in
         annual_withdrawal: Optional explicit end-year withdrawal in USD, including zero.
     """
     try:
-        initial = sum(classified_values(client_id).values())
+        risk = estimate_portfolio_risk(client_id)
+        if risk["status"] != "success":
+            return risk
+        initial = risk["total_market_value"]
         stored_goal = client_record("financial_goals.json", "goals", client_id)
         overrides = {key: value for key, value in {
             "target_amount": target_amount, "years": years,
             "annual_contribution": annual_contribution, "annual_withdrawal": annual_withdrawal,
         }.items() if value is not None}
         goal = {**stored_goal, **overrides}
-        risk = estimate_portfolio_risk(client_id)
-        if risk["status"] != "success":
-            return risk
         result = simulate_projection(initial, goal["target_amount"], goal["years"],
                                      goal["annual_contribution"], goal["annual_withdrawal"],
                                      risk["annual_expected_return"], risk["annual_volatility"],
                                      num_simulations, seed)
-        return {"status": "success", **metadata(), "client_id": client_id,
+        return {"status": "success", **metadata(), "warnings": risk["warnings"], "client_id": client_id,
                 "initial_value": initial, "goal": goal, "risk_inputs": risk,
                 "scenario_source": "request_overrides_with_draft_defaults" if overrides else "stored_draft",
                 "scenario_overrides": overrides, "stored_goal": stored_goal,
@@ -111,7 +110,7 @@ def project_financial_goal(client_id: str, num_simulations: int = 5000, seed: in
                                   for key in ("target_amount", "years", "annual_contribution", "annual_withdrawal")},
                 "model": "iid annual lognormal gross returns matched to simple-return moments",
                 "cash_flow_timing": "end_of_year", "inflation_basis": "nominal",
-                "rebalancing_assumption": "constant current fixture stock/bond weights",
+                "rebalancing_assumption": "constant current fixture asset weights",
                 "depletion_rule": "absorbing zero; future contributions do not restart failed paths",
                 "success_definition": "no depletion and final balance >= target_amount", **result}
     except PortfolioInputError as exc:

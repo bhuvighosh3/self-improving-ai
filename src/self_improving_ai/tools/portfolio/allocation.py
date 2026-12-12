@@ -13,12 +13,25 @@ from self_improving_ai.tools.portfolio.scenarios import (
 )
 
 
-def classified_values(client_id: str, account_id: str = "") -> dict:
+def exposures(asset: dict) -> dict:
+    kind = asset["asset_class"]
+    if kind in {"stock", "bond", "cash"}:
+        return {kind: 1.0}
+    weights = asset.get("weights", {})
+    if (kind != "balanced" or not isinstance(weights, dict) or set(weights) != {"stock", "bond"}
+            or any(type(w) not in (int, float) or not 0 < w < 1 for w in weights.values())
+            or not math.isclose(sum(weights.values()), 1, rel_tol=0, abs_tol=1e-9)):
+        raise ValueError("Invalid asset exposure.")
+    return weights
+
+
+def classified_holdings(client_id: str, account_id: str = "") -> tuple[dict, list[str]]:
     holdings = get_holdings(client_id, account_id)
     if "error" in holdings:
         raise PortfolioInputError(holdings)
     assets = read_portfolio("asset_class_map.json")["assets"]
     values = {"stock": 0.0, "bond": 0.0}
+    warnings = {}
     for account in holdings["accounts"]:
         for holding in account["holdings"]:
             amount = holding["market_value"]
@@ -26,10 +39,26 @@ def classified_values(client_id: str, account_id: str = "") -> dict:
                 raise ValueError("Invalid holding value.")
             if not math.isfinite(amount) or amount < 0:
                 raise ValueError("Holdings must have finite nonnegative values.")
-            values[assets[holding["ticker"]]["asset_class"]] += amount
+            ticker = holding["ticker"]
+            if ticker not in assets:
+                raise PortfolioInputError(failure("UNCLASSIFIED_ASSET",
+                    f"No Portfolio classification for {ticker}. Add its exposure before running this analysis."))
+            weights = exposures(assets[ticker])
+            for kind, weight in weights.items():
+                values[kind] = values.get(kind, 0.0) + amount * weight
+            if len(weights) > 1:
+                warnings[ticker] = (f"{ticker} uses an illustrative split of {weights['stock']:.0%} stocks "
+                                    f"and {weights['bond']:.0%} bonds. Actual weights may vary.")
+            if "cash" in weights:
+                warnings[ticker] = (f"{ticker} is modeled as cash with zero return and volatility. "
+                                    "Stock/bond comparison targets assume all cash is reinvested.")
     if sum(values.values()) <= 0:
         raise ValueError("A positive portfolio value is required.")
-    return values
+    return values, list(warnings.values())
+
+
+def classified_values(client_id: str, account_id: str = "") -> dict:
+    return classified_holdings(client_id, account_id)[0]
 
 
 def allocation_target(client_id, target_stock_weight=None):
@@ -62,15 +91,17 @@ def calculate_allocation_drift(client_id: str, account_id: str = "",
             Bond weight is 1 minus this value. Omit to use the stored draft target.
     """
     try:
-        values = classified_values(client_id, account_id)
+        values, warnings = classified_holdings(client_id, account_id)
         target = allocation_target(client_id, target_stock_weight)
+        if "cash" in values:
+            target = {**target, "cash": 0.0}
         total = sum(values.values())
         classes = {key: {"market_value": value, "current_weight": value / total,
                          "target_weight": target[key],
                          "drift_percentage_points": (value / total - target[key]) * 100,
                          "hypothetical_adjustment_usd": total * target[key] - value}
                    for key, value in values.items()}
-        return {"status": "success", **metadata(), "client_id": client_id,
+        return {"status": "success", **metadata(warnings), "client_id": client_id,
                 "account_id": account_id or None, "total_market_value": total,
                 "asset_classes": classes,
                 "target_source": "request_override" if target_stock_weight is not None else "stored_draft",

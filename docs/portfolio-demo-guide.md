@@ -2,6 +2,17 @@
 
 In about seven minutes, show how routine portfolio work updates a client-specific risk willingness score, how the score changes the next analysis, and how an advisor can trace or override it. Use Garcia Family (CLI-001), a synthetic household, for the figures below.
 
+## Team rehearsal and fresh starts
+
+The Docker image and README example start with prepared examples. Garcia Family has
+seven demo operations, including the $17,000 loss limit, and Thompson Trust has three.
+Select each one and try the same 60% stock target to compare the extra scenarios.
+Look for **Demo example** in Operation history. Only these prepared notes use scripted
+interpretations. New notes use the normal Portfolio parser.
+
+The neutral walkthrough below uses a new directory with `SIA_PORTFOLIO_DEMO_SEED=0`.
+The flag controls initialization only. Turning it off leaves existing records in place.
+
 ## Before the demo
 
 - Open the dashboard and select **Portfolio Analysis**. The [checkout setup](#start-with-a-fresh-local-learning-store) serves it at [localhost:8000](http://localhost:8000/). Use a fresh learning store for the example scores, or note the starting score if the household already has records.
@@ -73,6 +84,7 @@ $env:GOOGLE_CLOUD_PROJECT = $env:SIA_GOOGLE_CLOUD_PROJECT
 $env:SIA_WORKSPACE_STORE = 'local'
 $env:GOOGLE_GENAI_USE_VERTEXAI = 'FALSE'
 $env:SIA_PORTFOLIO_AUTH_MODE = 'developer_api'
+$env:SIA_PORTFOLIO_DEMO_SEED = '0'
 $env:SIA_OTEL_EXPORTER = 'console'
 $env:SIA_PORTFOLIO_LEARNER_FACTORY = 'self_improving_ai.agents.portfolio.preference_learning.adapter:create_adapter'
 $demoDirectory = Join-Path $PWD ('.local-settings/portfolio-demo-' + [guid]::NewGuid())

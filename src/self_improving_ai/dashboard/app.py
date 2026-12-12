@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).resolve().parents[3] / ".env", override=True)
+load_dotenv(Path(__file__).resolve().parents[3] / ".env")
 
 from self_improving_ai.connection_store import restore_connections
 
@@ -49,18 +49,18 @@ from self_improving_ai.agents.model_errors import (
     ModelOutputLimitError, model_error_code, model_error_message,
 )
 
-load_dotenv(Path(__file__).resolve().parents[3] / ".env")
-
 log = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app):
+    from self_improving_ai.agents.portfolio.demo import initialize_demo
     from self_improving_ai.dashboard.preparation import MeetingPreparationMonitor
     from self_improving_ai.telemetry import init_telemetry
 
     init_telemetry()
     log.info("Telemetry initialized (exporter=%s)", settings.otel_exporter)
 
+    await run_in_threadpool(initialize_demo)
     app.state.preparations = MeetingPreparationMonitor(settings.db_path, create_meeting_brief)
     worker = asyncio.create_task(app.state.preparations.serve())
     try:

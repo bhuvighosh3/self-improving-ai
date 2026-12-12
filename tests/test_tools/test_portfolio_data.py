@@ -7,6 +7,7 @@ import json
 import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,6 +20,14 @@ spec.loader.exec_module(validator)
 
 class PortfolioDataTests(unittest.TestCase):
     def setUp(self):
+        tickers = ["VTSAX VTIAX BND AAPL VTIP", "BND VTIAX MUB VYM", "QQQ ARKK TSLA VTSAX VTIAX",
+                   "VTSAX BND", "BND VYM MUB"]
+        clients = [{"client_id": f"CLI-{idx:03}", "accounts": [
+            {"holdings": [{"ticker": t} for t in symbols.split()]}]}
+            for idx, symbols in enumerate(tickers, 1)]
+        extra = json.loads((ROOT / "scripts/demo_client_accounts.json").read_text(encoding="utf-8"))
+        clients.extend({"client_id": cid, "accounts": accounts} for cid, accounts in extra.items())
+        self.load = self.enterContext(patch("self_improving_ai.client_store.load_households", return_value=clients))
         scratch = ROOT / "work"
         scratch.mkdir(exist_ok=True)
         self.temporary = tempfile.TemporaryDirectory(dir=scratch)
@@ -39,19 +48,33 @@ class PortfolioDataTests(unittest.TestCase):
         self.assertEqual(result["status"], "error", result)
         self.assertTrue(any(fragment in error for error in result["errors"]), result)
 
-    def test_original_data_covers_five_clients_ten_assets_fifteen_cases(self):
+    def test_full_data_covers_thirteen_clients_eighteen_assets_fifteen_cases(self):
         result = validator.validate_project(self.root)
         self.assertEqual(result["status"], "success", result)
         self.assertEqual((result["client_count"], result["ticker_count"], result["case_count"]),
-                         (5, 10, 15))
+                         (13, 18, 15))
         self.assertTrue(any("withdrawals" in warning for warning in result["warnings"]))
 
+    def test_partial_emulator_is_identified(self):
+        self.load.return_value = self.load.return_value[:5]
+        result = validator.validate_project(self.root)
+        self.assertEqual(result["status"], "error")
+        self.assertTrue(any("only 5" in error for error in result["errors"]))
+        self.assertEqual(result["client_count"], 5)
+
+    def test_no_unverified_success(self):
+        self.load.side_effect = OSError("missing credentials")
+        self.assert_rejected("Firestore unavailable")
+
+    def test_new_asset_must_be_classified(self):
+        self.edit("asset_class_map.json", lambda d: d["assets"].pop("VXUS"))
+        self.assert_rejected("VXUS")
+
+    def test_balanced_split_must_sum_to_one(self):
+        self.edit("asset_class_map.json", lambda d: d["assets"]["VGSTX"]["weights"].update(stock=.90))
+        self.assert_rejected("VGSTX")
+
     def test_missing_asset(self):
-        try:
-            from self_improving_ai.client_store import load_households
-            load_households()
-        except Exception:
-            self.skipTest("Firestore unavailable — asset cross-check requires holdings data")
         self.edit("asset_class_map.json", lambda d: d["assets"].pop("AAPL"))
         self.assert_rejected("Asset coverage")
 

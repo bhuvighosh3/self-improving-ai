@@ -108,6 +108,6 @@ export function ScenarioCheck({analysis, snapshot}) {
       </table>
     </div>}
     {analysis.rows.length === 2 && <p>The comparison target is already at the stock-weight boundary in the selected direction (0% or 100%).</p>}
-    <p className="scenario-footnote">Bond prices are held flat. Results show the one-time change in the synthetic portfolio under this stock shock.</p>
+    <p className="scenario-footnote">Bonds and any cash are held flat. Results show the one-time change in the synthetic portfolio under this stock shock.</p>
   </section>;
 }

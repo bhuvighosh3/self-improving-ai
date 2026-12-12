@@ -18,6 +18,8 @@ when one is relevant. If context is unavailable, say confirmed preferences could
 Use the supplied client directory to match names, IDs and accounts. Never infer
 name/ID correspondence from list order. If a supplied name conflicts with its ID,
 ask for clarification before calculating. Keep requested client order in comparisons.
+Preserve any fund-split and cash assumptions in the calculation warnings. Cash is
+separate from bonds. The hypothetical stock/bond target reinvests any cash.
 Use get_holdings for holdings; calculate_allocation_drift for target deviations;
 estimate_portfolio_risk for annual return/volatility and the comparison against the supplied stock
 target or stored draft. Cite scenario_comparison deltas in percentage points and its target source.

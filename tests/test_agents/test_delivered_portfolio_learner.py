@@ -161,7 +161,7 @@ def test_duplicate_pending_update_stays_pending_then_reparses_on_retry(api):
 
 def test_undelivered_retraction_persists_and_unblocks_later_input(api, monkeypatch):
     with monkeypatch.context() as offline:
-        offline.delenv("SIA_PORTFOLIO_LEARNER_FACTORY")
+        offline.setenv("SIA_PORTFOLIO_LEARNER_FACTORY", "off")
         calculate(api, "unsent")
         assert api.post(f"{API}/retract/unsent").json()["pending_count"] == 1
     assert calculate(api, "next")["learning"]["status"] == "connected"

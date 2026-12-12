@@ -56,6 +56,78 @@
       "annual_contribution": 0,
       "annual_withdrawal": 50400,
       "assumption": "3 years comes from the profile; withdrawal is the CRM's $4200/month times 12. Target is invented. Do not use a projection that ignores withdrawals."
+    },
+    {
+      "client_id": "CLI-006",
+      "goal_type": "estate_planning",
+      "target_amount": 130000,
+      "years": 10,
+      "annual_contribution": 0,
+      "annual_withdrawal": 0,
+      "assumption": "Uses the profile horizon. The target is a synthetic example with no assumed contributions or withdrawals."
+    },
+    {
+      "client_id": "CLI-007",
+      "goal_type": "retirement",
+      "target_amount": 300000,
+      "years": 20,
+      "annual_contribution": 0,
+      "annual_withdrawal": 0,
+      "assumption": "Uses the profile horizon. The target is a synthetic example with no assumed contributions or withdrawals."
+    },
+    {
+      "client_id": "CLI-008",
+      "goal_type": "wealth_accumulation",
+      "target_amount": 650000,
+      "years": 25,
+      "annual_contribution": 0,
+      "annual_withdrawal": 0,
+      "assumption": "Uses the profile horizon. The target is a synthetic example with no assumed contributions or withdrawals."
+    },
+    {
+      "client_id": "CLI-009",
+      "goal_type": "retirement",
+      "target_amount": 175000,
+      "years": 12,
+      "annual_contribution": 0,
+      "annual_withdrawal": 0,
+      "assumption": "Uses the profile horizon. The target is a synthetic example with no assumed contributions or withdrawals."
+    },
+    {
+      "client_id": "CLI-010",
+      "goal_type": "retirement",
+      "target_amount": 160000,
+      "years": 8,
+      "annual_contribution": 0,
+      "annual_withdrawal": 0,
+      "assumption": "Uses the profile horizon. The target is a synthetic example with no assumed contributions or withdrawals."
+    },
+    {
+      "client_id": "CLI-011",
+      "goal_type": "wealth_accumulation",
+      "target_amount": 430000,
+      "years": 22,
+      "annual_contribution": 0,
+      "annual_withdrawal": 0,
+      "assumption": "Uses the profile horizon. The target is a synthetic example with no assumed contributions or withdrawals."
+    },
+    {
+      "client_id": "CLI-012",
+      "goal_type": "retirement",
+      "target_amount": 290000,
+      "years": 15,
+      "annual_contribution": 0,
+      "annual_withdrawal": 0,
+      "assumption": "Uses the profile horizon. The target is a synthetic example with no assumed contributions or withdrawals."
+    },
+    {
+      "client_id": "CLI-013",
+      "goal_type": "wealth_accumulation",
+      "target_amount": 1000000,
+      "years": 30,
+      "annual_contribution": 0,
+      "annual_withdrawal": 0,
+      "assumption": "Uses the profile horizon. The target is a synthetic example with no assumed contributions or withdrawals."
     }
   ]
 }

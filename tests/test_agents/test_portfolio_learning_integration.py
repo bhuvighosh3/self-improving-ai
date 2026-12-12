@@ -13,7 +13,7 @@ from self_improving_ai.dashboard.app import app
 @pytest.fixture
 def api(tmp_path,monkeypatch):
     monkeypatch.setenv('SIA_PORTFOLIO_LEARNING_DIR',str(tmp_path))
-    monkeypatch.delenv('SIA_PORTFOLIO_LEARNER_FACTORY',raising=False)
+    monkeypatch.setenv('SIA_PORTFOLIO_LEARNER_FACTORY', 'off')
     return TestClient(app)
 
 

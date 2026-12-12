@@ -3,8 +3,27 @@
 from __future__ import annotations
 
 import math
+from contextlib import contextmanager
+from contextvars import ContextVar
 
-from self_improving_ai.client_store import load_households as _load_households
+from self_improving_ai.client_store import load_households
+
+_snapshot = ContextVar("portfolio_households", default=None)
+
+
+def _load_households():
+    snapshot = _snapshot.get()
+    return load_households() if snapshot is None else snapshot
+
+
+@contextmanager
+def household_snapshot(households):
+    """Use one consistent Firestore read per calculation or batch of synthetic operations."""
+    token = _snapshot.set(households)
+    try:
+        yield
+    finally:
+        _snapshot.reset(token)
 
 
 def get_holdings(client_id: str, account_id: str = "") -> dict:
@@ -24,7 +43,11 @@ def get_holdings(client_id: str, account_id: str = "") -> dict:
                 "message":"Could not load the holdings fixture.","retryable":False}}
     for household in households:
         if household.get("client_id") == client_id:
-            accounts = household.get("accounts", [])
+            accounts = household.get("accounts") or []
+            if not accounts:
+                return {"status": "error", "error": {"code": "MISSING_ACCOUNTS",
+                        "message": "This household has no accounts. Add its synthetic holdings in Firestore.",
+                        "retryable": False}}
             if account_id:
                 accounts = [a for a in accounts if a.get("account_id") == account_id]
                 if not accounts:

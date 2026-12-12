@@ -1,0 +1,74 @@
+{
+  "CLI-006": [
+    {"account_id": "ACC-006A", "type": "trust", "holdings": [
+      {"ticker": "VGIT", "shares": 400, "cost_basis": 40000, "market_value": 39200},
+      {"ticker": "MUB", "shares": 300, "cost_basis": 31500, "market_value": 30900},
+      {"ticker": "VYM", "shares": 200, "cost_basis": 22000, "market_value": 24600}
+    ]}
+  ],
+  "CLI-007": [
+    {"account_id": "ACC-007A", "type": "joint_brokerage", "holdings": [
+      {"ticker": "VTI", "shares": 300, "cost_basis": 45000, "market_value": 52500},
+      {"ticker": "VXUS", "shares": 150, "cost_basis": 12000, "market_value": 11400},
+      {"ticker": "BND", "shares": 200, "cost_basis": 15000, "market_value": 14600}
+    ]},
+    {"account_id": "ACC-007B", "type": "401k", "holdings": [
+      {"ticker": "VTSAX", "shares": 250, "cost_basis": 30000, "market_value": 36250}
+    ]}
+  ],
+  "CLI-008": [
+    {"account_id": "ACC-008A", "type": "joint_brokerage", "holdings": [
+      {"ticker": "QQQ", "shares": 200, "cost_basis": 68000, "market_value": 82000},
+      {"ticker": "VGT", "shares": 150, "cost_basis": 48000, "market_value": 55500},
+      {"ticker": "ARKK", "shares": 100, "cost_basis": 8500, "market_value": 6200}
+    ]},
+    {"account_id": "ACC-008B", "type": "529", "holdings": [
+      {"ticker": "VTSAX", "shares": 400, "cost_basis": 35000, "market_value": 46400}
+    ]}
+  ],
+  "CLI-009": [
+    {"account_id": "ACC-009A", "type": "joint_brokerage", "holdings": [
+      {"ticker": "VTI", "shares": 250, "cost_basis": 37500, "market_value": 43750},
+      {"ticker": "MSFT", "shares": 80, "cost_basis": 12000, "market_value": 33600},
+      {"ticker": "BND", "shares": 300, "cost_basis": 22500, "market_value": 21900}
+    ]}
+  ],
+  "CLI-010": [
+    {"account_id": "ACC-010A", "type": "ira", "holdings": [
+      {"ticker": "VGIT", "shares": 500, "cost_basis": 50000, "market_value": 49000},
+      {"ticker": "VYM", "shares": 300, "cost_basis": 27000, "market_value": 36900},
+      {"ticker": "VTIP", "shares": 200, "cost_basis": 10000, "market_value": 9800}
+    ]},
+    {"account_id": "ACC-010B", "type": "roth_ira", "holdings": [
+      {"ticker": "VTI", "shares": 150, "cost_basis": 18000, "market_value": 26250}
+    ]}
+  ],
+  "CLI-011": [
+    {"account_id": "ACC-011A", "type": "joint_brokerage", "holdings": [
+      {"ticker": "VTI", "shares": 400, "cost_basis": 60000, "market_value": 70000},
+      {"ticker": "QQQ", "shares": 150, "cost_basis": 51000, "market_value": 61500},
+      {"ticker": "VNQ", "shares": 100, "cost_basis": 8000, "market_value": 8700}
+    ]}
+  ],
+  "CLI-012": [
+    {"account_id": "ACC-012A", "type": "joint_brokerage", "holdings": [
+      {"ticker": "VTI", "shares": 200, "cost_basis": 28000, "market_value": 35000},
+      {"ticker": "BND", "shares": 250, "cost_basis": 18750, "market_value": 18250}
+    ]},
+    {"account_id": "ACC-012B", "type": "529", "holdings": [
+      {"ticker": "VGSTX", "shares": 600, "cost_basis": 78000, "market_value": 95400}
+    ]}
+  ],
+  "CLI-013": [
+    {"account_id": "ACC-013A", "type": "joint_brokerage", "holdings": [
+      {"ticker": "VTI", "shares": 300, "cost_basis": 42000, "market_value": 52500},
+      {"ticker": "QQQ", "shares": 100, "cost_basis": 34000, "market_value": 41000}
+    ]},
+    {"account_id": "ACC-013B", "type": "roth_ira", "holdings": [
+      {"ticker": "VTSAX", "shares": 200, "cost_basis": 22000, "market_value": 29000}
+    ]},
+    {"account_id": "ACC-013C", "type": "money_market", "holdings": [
+      {"ticker": "VMFXX", "shares": 110000, "cost_basis": 110000, "market_value": 110000}
+    ]}
+  ]
+}

@@ -29,10 +29,11 @@ def client_record(name: str, key: str, client_id: str) -> dict:
     for record in doc[key]:
         if record["client_id"] == client_id:
             return record
-    raise ValueError(f"No {key} scenario for client {client_id}.")
+    raise PortfolioInputError(failure("SCENARIO_UNAVAILABLE",
+        f"No draft {key} for {client_id}. Check the Portfolio scenario configuration."))
 
 
-def metadata() -> dict:
+def metadata(extra_warnings=()) -> dict:
     assumptions = read_portfolio("market_assumptions.json")
     return {
         "source": "synthetic_portfolio", "currency": "USD",
@@ -41,6 +42,7 @@ def metadata() -> dict:
         "assumptions_version": assumptions["version"],
         "review_status": assumptions["review_status"],
         "warnings": [
+            *extra_warnings,
             "Synthetic demonstration; target and market assumptions are unapproved draft inputs.",
             "Fixture valuation date is unspecified; live quotes do not revalue these holdings.",
             "Stock/bond model excludes security-specific risk, taxes, fees and account restrictions.",

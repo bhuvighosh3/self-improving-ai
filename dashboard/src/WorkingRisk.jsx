@@ -31,7 +31,7 @@ function ScoreBreakdown({index}) {
       <dt>{name}</dt><dd className={i===0?'risk-base':score>0?'risk-increase':score<0?'risk-decrease':'risk-neutral'}>{value}</dd>
     </div>)}</dl>:<p className="risk-muted">The score breakdown is temporarily unavailable.</p>}
     <div className="risk-breakdown-foot">
-      <p>Score from routine operations <b>{show(index.automatic)}</b><span aria-hidden="true"> · </span>{index.groups} evidence groups</p>
+      <p>Score from routine operations <b>{show(index.automatic)}</b><span aria-hidden="true"> · </span>{index.groups} evidence {index.groups===1?'group':'groups'}</p>
       {detail&&<details className="risk-evidence"><summary>View score drivers</summary>
         <dl>
           <div><dt>Long-term baseline</dt><dd>{index.anchor_source?
@@ -89,7 +89,7 @@ export function WorkingRisk({context, lastConfirmed, status, disabled, onSave, l
     displayedScore<45?'Test a lower stock allocation':
     displayedScore>55?'Test a higher stock allocation':'Test both higher and lower stock allocations';
   const change=movement?Number((movement.after-movement.before).toFixed(1)):0;
-  const latestOperation=englishText(latest?.event.user_text || latest?.event.task,'Original-language input');
+  const latestOperation=englishText(latest?.event.user_text || latest?.event.task?.replaceAll("_"," "),'Original-language input');
   return <section className="working-risk" aria-label="Client risk willingness">
     <header className="risk-header"><h3>Client risk willingness</h3>
       <button className="risk-button" type="button" disabled={disabled} aria-expanded={editing} aria-controls="risk-calibration-editor"

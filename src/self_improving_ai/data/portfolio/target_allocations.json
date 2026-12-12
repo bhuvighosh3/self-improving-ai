@@ -45,6 +45,70 @@
         "bond": 0.7
       },
       "assumption": "Illustrative demo target; confirm with the Component A owner."
+    },
+    {
+      "client_id": "CLI-006",
+      "weights": {
+        "stock": 0.3,
+        "bond": 0.7
+      },
+      "assumption": "Illustrative stock/bond comparison for the synthetic household. No client approval is implied."
+    },
+    {
+      "client_id": "CLI-007",
+      "weights": {
+        "stock": 0.6,
+        "bond": 0.4
+      },
+      "assumption": "Illustrative stock/bond comparison for the synthetic household. No client approval is implied."
+    },
+    {
+      "client_id": "CLI-008",
+      "weights": {
+        "stock": 0.9,
+        "bond": 0.1
+      },
+      "assumption": "Illustrative stock/bond comparison for the synthetic household. No client approval is implied."
+    },
+    {
+      "client_id": "CLI-009",
+      "weights": {
+        "stock": 0.6,
+        "bond": 0.4
+      },
+      "assumption": "Illustrative stock/bond comparison for the synthetic household. No client approval is implied."
+    },
+    {
+      "client_id": "CLI-010",
+      "weights": {
+        "stock": 0.3,
+        "bond": 0.7
+      },
+      "assumption": "Illustrative stock/bond comparison for the synthetic household. No client approval is implied."
+    },
+    {
+      "client_id": "CLI-011",
+      "weights": {
+        "stock": 0.9,
+        "bond": 0.1
+      },
+      "assumption": "Illustrative stock/bond comparison for the synthetic household. No client approval is implied."
+    },
+    {
+      "client_id": "CLI-012",
+      "weights": {
+        "stock": 0.6,
+        "bond": 0.4
+      },
+      "assumption": "Illustrative stock/bond comparison for the synthetic household. No client approval is implied."
+    },
+    {
+      "client_id": "CLI-013",
+      "weights": {
+        "stock": 0.9,
+        "bond": 0.1
+      },
+      "assumption": "Illustrative stock/bond comparison for the synthetic household. No client approval is implied."
     }
   ]
 }

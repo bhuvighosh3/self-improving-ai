@@ -345,6 +345,7 @@ export default function CustomerLearning({client,clientName,group,refresh,disabl
           <strong>{englishText(row.event.user_text)||({allocation_drift:'Allocation drift calculation',risk:'Risk and return calculation',projection:'Goal projection',holdings:'Holdings lookup',quote:'External quote lookup',history:'Price history lookup',client_statement:'Client note',advisor_request:'Agent question'}[row.event.task]||row.event.task)}</strong>
           <div className="learning-event-meta">
             <OperationNumber number={row.operation_number}/>
+            {row.event_id?.startsWith("portfolio-demo-v1-") && <span className="learning-badge">Demo example</span>}
             <time dateTime={row.event.occurred_at}>{new Date(row.event.occurred_at).toLocaleString('en-US')}</time>
             <span className={'learning-badge '+(row.delivery_status==='applied'?'is-ready':'')}>{deliveryLabels[row.delivery_status] || deliveryLabels.pending}</span>
             {retracts.has(row.event_id) && <span className="learning-badge">{retracts.get(row.event_id).delivery_status==='applied'?'Withdrawn':'Withdrawal pending'}</span>}

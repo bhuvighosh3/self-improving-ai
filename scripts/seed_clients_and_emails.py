@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
+from pathlib import Path
+
+from dotenv import load_dotenv
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-os.environ.setdefault("GOOGLE_CLOUD_PROJECT", "self-improving-ai-513915")
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 from self_improving_ai.client_store import ClientStore
 from self_improving_ai.email_store import EmailStore
@@ -283,7 +287,11 @@ NEW_EMAILS = [
 
 def main():
     print("Seeding new clients...")
-    cs = ClientStore(project="self-improving-ai-513915")
+    accounts = json.loads(Path(__file__).with_name("demo_client_accounts.json").read_text(encoding="utf-8"))
+    project = os.getenv("SIA_GOOGLE_CLOUD_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT")
+    if not project:
+        raise SystemExit("Set SIA_GOOGLE_CLOUD_PROJECT to the intended synthetic data project.")
+    cs = ClientStore(project=project)
     existing = {c["client_id"] for c in cs.list_clients()}
 
     for client in NEW_CLIENTS:
@@ -291,11 +299,11 @@ def main():
         if cid in existing:
             print(f"  {cid} already exists, skipping")
             continue
-        cs.create_client(client)
+        cs.create_client({**client, "accounts": accounts[cid]})
         print(f"  {cid} ({client['profile']['name']}) created")
 
     print(f"\nSeeding {len(NEW_EMAILS)} new emails...")
-    es = EmailStore(project="self-improving-ai-513915")
+    es = EmailStore(project=project)
     existing_emails = {e["id"] for e in es.list_all_emails()}
 
     for email in NEW_EMAILS:

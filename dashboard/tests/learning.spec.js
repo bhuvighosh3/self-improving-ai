@@ -23,7 +23,7 @@ test('ordinary actions update the visible score and change the supplemental calc
   await page.getByLabel('Stock target (%)').fill('60');
   await page.getByRole('button',{name:'Run analysis',exact:true}).click();
   await expect(score).toContainText('48.1 / 100');
-  await expect(score).toContainText('1 evidence groups');
+  await expect(score).toContainText('1 evidence group');
   await page.getByLabel('Analysis',{exact:true}).selectOption('holdings');
   await page.getByRole('button',{name:'Run analysis',exact:true}).click();
   await expect(plan).toContainText('Extra scenario · Lower stocks');
@@ -150,7 +150,7 @@ test('clear all records requires a second click and survives reload',async({page
   const score=page.getByRole('region',{name:'Client risk willingness'});
   await page.getByLabel('Stock target (%)').fill('10');
   await page.getByRole('button',{name:'Run analysis',exact:true}).click();
-  await expect(score).toContainText('1 evidence groups');
+  await expect(score).toContainText('1 evidence group');
   await score.getByRole('button',{name:'Adjust score'}).click();
   await score.getByRole('slider').press('End');
   await score.getByRole('button',{name:'Save score'}).click();

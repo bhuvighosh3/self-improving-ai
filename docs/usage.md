@@ -53,13 +53,21 @@ test the selection before saving. The local account needs permission
 `aiplatform.endpoints.predict` in the shared project. A hosted
 review can verify the deployed connection by running **Ask Portfolio Agent**.
 
-For a team rehearsal with client learning enabled, set
-`SIA_PORTFOLIO_LEARNER_FACTORY=self_improving_ai.agents.portfolio.preference_learning.adapter:create_adapter`
-and point `SIA_PORTFOLIO_LEARNING_DIR` at the learning workspace. For ongoing use,
-that directory must preserve both SQLite files across revisions and support SQLite
-locking and atomic writes. Keep a single writer instance for this filesystem-backed
-store. The default Cloud Run container filesystem can be used for a disposable
-synthetic session. [Cloud Run filesystem behavior](https://docs.cloud.google.com/run/docs/container-contract#filesystem)
+Portfolio uses its packaged preference learner when `SIA_PORTFOLIO_LEARNER_FACTORY`
+is unset. The Docker image sets it explicitly. Set it to `off` to keep a journal
+without a score. Environment variables take precedence over the dashboard's .env file.
+
+The team Docker image sets `SIA_PORTFOLIO_DEMO_SEED=1`. Startup reads Garcia Family and
+Thompson Trust from Firestore and creates their synthetic examples in the instance's
+learning directory. Startup never writes to client documents. It skips each profile
+with existing history, manual calibration or a recorded clear. A custom learner or
+a disabled learner skips seeding. Set the flag to 0 outside synthetic demos.
+
+Each new instance with empty storage gets the same examples. Changes made afterward
+belong to that instance. Another instance or revision will not see them automatically.
+For durable sessions, `SIA_PORTFOLIO_LEARNING_DIR` must preserve observations.sqlite3
+and learner/preferences.sqlite3 together on SQLite-compatible storage with one writer.
+[Cloud Run filesystem behavior](https://docs.cloud.google.com/run/docs/container-contract#file_system_access)
 
 To verify the same model powers both workflows, ask Portfolio to calculate allocation
 drift for a synthetic client. Check that **Execution evidence** contains the allocation
