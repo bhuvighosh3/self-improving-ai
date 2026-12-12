@@ -33,7 +33,10 @@ code, pre, .shiki, .slidev-code {
 .slidev-layout {
   color: #1a1a1a;
   background: #ffffff;
-  padding: 1.2rem 1.8rem;
+  padding: 1rem 1.8rem;
+  overflow: hidden;
+  box-sizing: border-box;
+  max-height: 100%;
 }
 
 h1 {
@@ -126,8 +129,8 @@ p {
 .compact-table table { font-size: 0.65rem; line-height: 1.25; }
 .compact-table th, .compact-table td { padding: 2px 6px; }
 /* Part B additions. All selectors are confined to the inserted slides. */
-.pb-slide{position:relative;height:100%;display:flex;flex-direction:column;gap:16px;font-size:19px;line-height:1.4;--ink:#0f2b46;--text:#263445;--muted:#64748b;--line:#cbd5e1;--accent:#5b2a86;--green:#0d6e6e;--panel:#f5f2fa}
-.pb-slide .pb-topline{position:absolute;height:4px;top:-1.2rem;left:-1.8rem;right:-1.8rem;background:#5b2a86}
+.pb-slide{position:relative;height:100%;display:flex;flex-direction:column;gap:12px;font-size:19px;line-height:1.4;--ink:#0f2b46;--text:#263445;--muted:#64748b;--line:#cbd5e1;--accent:#5b2a86;--green:#0d6e6e;--panel:#f5f2fa}
+.pb-slide .pb-topline{position:absolute;height:4px;top:-1rem;left:-1.8rem;right:-1.8rem;background:#5b2a86}
 .pb-slide .pb-kicker{font-size:13px;letter-spacing:.04em;color:#5b2a86;margin-top:5px}
 .pb-slide h1{font-size:31px;color:#5b2a86;line-height:1.15;margin:0}
 .pb-slide h3{font-size:21px;line-height:1.25;color:#0f2b46;margin:0 0 7px}
@@ -152,7 +155,7 @@ p {
 
 
 
-.revision-svg{display:block;width:100%;height:auto;max-height:365px;flex:1;min-height:0;overflow:visible}
+.revision-svg{display:block;width:100%;height:auto;max-height:340px;flex:1;min-height:0;overflow:visible}
 
 
 .revision-svg text{font-family:'Times New Roman',Times,serif!important;fill:#0f2b46}
@@ -185,9 +188,9 @@ p {
 .b-original-augmented .b-original-columns th,.b-original-augmented .b-original-columns td{padding:3px 6px}
 .b-original-augmented .b-original-badges{padding-top:5px!important;margin-top:4px!important}
 .b-original-augmented .b-original-badges>div{padding:3px 12px!important}
-.b-embedded-workflow.pb-slide{display:block;height:154px;flex:0 0 154px;margin-top:7px;font-size:11px}
-.b-embedded-workflow .pb-journey{height:154px;align-items:center;gap:9px;grid-template-columns:1fr 18px 1fr 18px 1.1fr}
-.b-embedded-workflow .pb-window{height:150px;min-height:0;padding:10px}
+.b-embedded-workflow.pb-slide{display:block;height:140px;flex:0 0 140px;margin-top:4px;font-size:11px}
+.b-embedded-workflow .pb-journey{height:140px;align-items:center;gap:9px;grid-template-columns:1fr 18px 1fr 18px 1.1fr}
+.b-embedded-workflow .pb-window{height:136px;min-height:0;padding:8px}
 .b-embedded-workflow .pb-window h3{font-size:16px;margin-bottom:3px}
 .b-embedded-workflow .pb-date{font-size:10px;margin-top:3px}
 .b-embedded-workflow .pb-days{font-size:9px;line-height:1.2;margin-top:6px;gap:2px}
@@ -203,7 +206,7 @@ p {
 
 /* Only the Part B executive evaluation page. */
 .pb-eval-page{height:100%;position:relative;display:grid;grid-template-rows:auto auto 1fr auto;row-gap:12px;color:#0f2b46}
-.pb-eval-page .pb-topline{position:absolute;top:-1.2rem;left:-1.8rem;right:-1.8rem;height:4px;background:#5b2a86}
+.pb-eval-page .pb-topline{position:absolute;top:-1rem;left:-1.8rem;right:-1.8rem;height:4px;background:#5b2a86}
 .pb-eval-page h1{font-size:28px;line-height:1.12;margin:2px 0 0;color:#5b2a86;font-weight:700}
 .pb-eval-page h3{font-size:18px;line-height:1.2;color:#0f2b46;margin:0}
 .pb-eval-page p{font-size:16px;line-height:1.35;margin:0}

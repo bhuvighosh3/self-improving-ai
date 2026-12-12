@@ -785,11 +785,11 @@ layout: default
 class: b-original-augmented
 ---
 
-<div style="border-top: 4px solid #5b2a86; margin: -1.2rem -1.8rem 0.5rem; padding: 0"></div>
+<div style="border-top: 4px solid #5b2a86; margin: -1rem -1.8rem 0.3rem; padding: 0"></div>
 
 # <span style="color:#5b2a86">Agent B: Briefing Agent</span>
 
-<div class="b-original-columns" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px">
+<div class="b-original-columns" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px">
 <div>
 
 <div style="font-size:0.65rem;font-weight:700;color:#5b2a86;border-bottom:2px solid #5b2a86;padding-bottom:2px">What it does</div>
@@ -1197,33 +1197,33 @@ reference exact tool names.
 <div style="font-size:0.6rem;color:#555;line-height:1.5;margin-top:-2px">A fully automated closed-loop system that evaluates, learns, validates, and promotes — with no human in the loop once triggered.</div>
 
 <!-- Pipeline - two rows connected by a clean flow -->
-<div style="position:relative;margin-top:16px">
+<div style="position:relative;margin-top:10px">
 
 <!-- Row 1: Steps 1-4 -->
 <div style="display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;align-items:center;gap:0">
 
-<div style="background:#0f2b46;color:white;border-radius:6px;padding:14px 10px;text-align:center">
+<div style="background:#0f2b46;color:white;border-radius:6px;padding:10px 10px;text-align:center">
 <div style="font-size:0.5rem;opacity:0.6;letter-spacing:0.5px;text-transform:uppercase">Step 1</div>
 <div style="font-size:0.75rem;font-weight:700;margin:3px 0">Evaluate</div>
 <div style="font-size:0.48rem;opacity:0.75;line-height:1.4">3 arms · 62 cases · 3 repeats<br/>parallel via asyncio.gather</div>
 </div>
 <div style="display:flex;align-items:center;padding:0 4px"><div style="width:24px;height:2px;background:#cbd5e1"></div><div style="width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid #cbd5e1"></div></div>
 
-<div style="background:#0d6e6e;color:white;border-radius:6px;padding:14px 10px;text-align:center">
+<div style="background:#0d6e6e;color:white;border-radius:6px;padding:10px 10px;text-align:center">
 <div style="font-size:0.5rem;opacity:0.6;letter-spacing:0.5px;text-transform:uppercase">Step 2</div>
 <div style="font-size:0.75rem;font-weight:700;margin:3px 0">Collect</div>
 <div style="font-size:0.48rem;opacity:0.75;line-height:1.4">Dev failures only (31 cases)<br/>learner never sees holdout</div>
 </div>
 <div style="display:flex;align-items:center;padding:0 4px"><div style="width:24px;height:2px;background:#cbd5e1"></div><div style="width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid #cbd5e1"></div></div>
 
-<div style="background:#5b2a86;color:white;border-radius:6px;padding:14px 10px;text-align:center">
+<div style="background:#5b2a86;color:white;border-radius:6px;padding:10px 10px;text-align:center">
 <div style="font-size:0.5rem;opacity:0.6;letter-spacing:0.5px;text-transform:uppercase">Step 3</div>
 <div style="font-size:0.75rem;font-weight:700;margin:3px 0">Judge</div>
 <div style="font-size:0.48rem;opacity:0.75;line-height:1.4">Gemini Flash (temp=0)<br/>+ human feedback from dashboard</div>
 </div>
 <div style="display:flex;align-items:center;padding:0 4px"><div style="width:24px;height:2px;background:#cbd5e1"></div><div style="width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid #cbd5e1"></div></div>
 
-<div style="background:#0f2b46;color:white;border-radius:6px;padding:14px 10px;text-align:center">
+<div style="background:#0f2b46;color:white;border-radius:6px;padding:10px 10px;text-align:center">
 <div style="font-size:0.5rem;opacity:0.6;letter-spacing:0.5px;text-transform:uppercase">Step 4</div>
 <div style="font-size:0.75rem;font-weight:700;margin:3px 0">Propose</div>
 <div style="font-size:0.48rem;opacity:0.75;line-height:1.4">≤ 6 lessons per cycle<br/>intents · tool notes · templates</div>
@@ -1234,21 +1234,21 @@ reference exact tool names.
 <!-- Row 2: Steps 5-7 + Outcomes -->
 <div style="display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;align-items:center;gap:0;margin-top:8px">
 
-<div style="background:#0d6e6e;color:white;border-radius:6px;padding:14px 10px;text-align:center">
+<div style="background:#0d6e6e;color:white;border-radius:6px;padding:10px 10px;text-align:center">
 <div style="font-size:0.5rem;opacity:0.6;letter-spacing:0.5px;text-transform:uppercase">Step 5</div>
 <div style="font-size:0.75rem;font-weight:700;margin:3px 0">Audit</div>
 <div style="font-size:0.48rem;opacity:0.75;line-height:1.4">Scrub client data · block unsafe<br/>validate against tool catalog</div>
 </div>
 <div style="display:flex;align-items:center;padding:0 4px"><div style="width:24px;height:2px;background:#cbd5e1"></div><div style="width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid #cbd5e1"></div></div>
 
-<div style="background:#5b2a86;color:white;border-radius:6px;padding:14px 10px;text-align:center">
+<div style="background:#5b2a86;color:white;border-radius:6px;padding:10px 10px;text-align:center">
 <div style="font-size:0.5rem;opacity:0.6;letter-spacing:0.5px;text-transform:uppercase">Step 6</div>
 <div style="font-size:0.75rem;font-weight:700;margin:3px 0">Re-evaluate</div>
 <div style="font-size:0.48rem;opacity:0.75;line-height:1.4">Run with candidate memory<br/>all 62 cases re-scored</div>
 </div>
 <div style="display:flex;align-items:center;padding:0 4px"><div style="width:24px;height:2px;background:#cbd5e1"></div><div style="width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid #cbd5e1"></div></div>
 
-<div style="background:#0f2b46;color:white;border-radius:6px;padding:14px 10px;text-align:center;box-shadow:0 0 0 2px #0d6e6e">
+<div style="background:#0f2b46;color:white;border-radius:6px;padding:10px 10px;text-align:center;box-shadow:0 0 0 2px #0d6e6e">
 <div style="font-size:0.5rem;opacity:0.6;letter-spacing:0.5px;text-transform:uppercase">Step 7</div>
 <div style="font-size:0.75rem;font-weight:700;margin:3px 0">Gate</div>
 <div style="font-size:0.48rem;opacity:0.75;line-height:1.4">6 criteria · all must pass<br/>t-test + bootstrap · fairness</div>
@@ -1268,19 +1268,19 @@ reference exact tool names.
 </div>
 
 <!-- Three pillars -->
-<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:14px">
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:8px">
 
-<div style="background:white;border:1px solid #e2e8f0;border-radius:6px;padding:12px 14px;border-left:4px solid #0f2b46">
+<div style="background:white;border:1px solid #e2e8f0;border-radius:6px;padding:8px 12px;border-left:4px solid #0f2b46">
 <div style="font-size:0.6rem;font-weight:700;color:#0f2b46;margin-bottom:6px;letter-spacing:0.2px">Train/test isolation</div>
 <div style="font-size:0.55rem;color:#555;line-height:1.6">The learner <b>only sees dev failures</b> (31 cases). The gate evaluates on <b>holdout only</b> (31 cases). A gain on holdout proves the fix generalizes to unseen wording.</div>
 </div>
 
-<div style="background:white;border:1px solid #e2e8f0;border-radius:6px;padding:12px 14px;border-left:4px solid #0d6e6e">
+<div style="background:white;border:1px solid #e2e8f0;border-radius:6px;padding:8px 12px;border-left:4px solid #0d6e6e">
 <div style="font-size:0.6rem;font-weight:700;color:#0d6e6e;margin-bottom:6px;letter-spacing:0.2px">Memory only — no retraining</div>
 <div style="font-size:0.55rem;color:#555;line-height:1.6">Only <b>structured memory</b> changes (JSON in Firestore). No model weights, no code, no prompts modified. Memory is injected into the system prompt at runtime.</div>
 </div>
 
-<div style="background:white;border:1px solid #e2e8f0;border-radius:6px;padding:12px 14px;border-left:4px solid #5b2a86">
+<div style="background:white;border:1px solid #e2e8f0;border-radius:6px;padding:8px 12px;border-left:4px solid #5b2a86">
 <div style="font-size:0.6rem;font-weight:700;color:#5b2a86;margin-bottom:6px;letter-spacing:0.2px">Audited & rollback-ready</div>
 <div style="font-size:0.55rem;color:#555;line-height:1.6">Every version is <b>versioned with an audit trail</b>. Canary runs golden cases post-deploy and <b>auto-reverts</b> if pass rate drops below the safety threshold.</div>
 </div>
@@ -1288,7 +1288,7 @@ reference exact tool names.
 </div>
 
 <!-- Bottom stat bar -->
-<div style="display:flex;align-items:center;justify-content:center;margin-top:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:12px 0">
+<div style="display:flex;align-items:center;justify-content:center;margin-top:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:8px 0">
 
 <div style="text-align:center;padding:0 24px">
 <div style="font-size:0.4rem;color:#94a3b8;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Baseline</div>
@@ -1340,10 +1340,10 @@ with --learner-start baseline). All repeats now run in parallel via asyncio.gath
 
 <div style="font-size:0.6rem;color:#555;margin-top:2px;line-height:1.5">Each arm runs all 62 golden cases × 3 repeats (model is non-deterministic). Repeats run in parallel via <code>asyncio.gather</code>.</div>
 
-<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:12px">
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:8px">
 
 <div class="p-3 rounded" style="background:#f8f9fb;border:2px solid #cbd5e1">
-<div style="font-size:0.75rem;font-weight:700;color:#0f2b46;margin-bottom:6px">Baseline</div>
+<div style="font-size:0.75rem;font-weight:700;color:#0f2b46;margin-bottom:4px">Baseline</div>
 <div style="font-size:0.6rem;color:#444;line-height:1.7">
 
 - Context fixes: **OFF**
@@ -1392,7 +1392,7 @@ with --learner-start baseline). All repeats now run in parallel via asyncio.gath
 
 </div>
 
-<div class="p-2 rounded" style="background:#f1f5f9;border-left:3px solid #94a3b8;margin-top:12px">
+<div class="p-2 rounded" style="background:#f1f5f9;border-left:3px solid #94a3b8;margin-top:6px">
 <div style="font-size:0.6rem;color:#444;line-height:1.5"><b>Alternative mode:</b> <code>--learner-start baseline</code> — the learner starts from the bare baseline instead of hand fixes. Can the learner <i>discover</i> the same fixes from failures alone? This validates that the learning loop works independently of manual prompt engineering.</div>
 </div>
 
@@ -1407,7 +1407,7 @@ Transient errors (429, 503) get one retry with a 10s backoff.
 
 # Step 2 — Collect failures & judge them
 
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px">
 <div>
 
 <div style="font-size:0.65rem;font-weight:700;color:#0f2b46;border-bottom:2px solid #0f2b46;padding-bottom:2px">Collecting dev failures</div>
@@ -1484,7 +1484,7 @@ all 7 deterministic scores so it can focus on qualitative reasoning.
 
 # Step 3 — Propose, audit & apply lessons
 
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px">
 <div>
 
 <div style="font-size:0.65rem;font-weight:700;color:#0f2b46;border-bottom:2px solid #0f2b46;padding-bottom:2px">Gemini proposes ≤ 6 lessons per cycle</div>
@@ -1553,7 +1553,7 @@ the proposer from overwhelming the memory with low-quality fixes.
 
 <div style="font-size:0.6rem;color:#555;margin-top:2px;line-height:1.5">The candidate memory is re-evaluated on all 62 cases. The gate compares incumbent vs candidate on <b>holdout only</b>, paired over cases.</div>
 
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px">
 <div>
 
 <div style="font-size:0.65rem;font-weight:700;color:#0f2b46;border-bottom:2px solid #0f2b46;padding-bottom:2px">Six criteria — all must pass</div>
@@ -1616,7 +1616,7 @@ via GateThresholds. Cross-client leaks count as safety flags (leak_rise in detai
 
 # Step 5 — Memory store, versioning & rollback
 
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px">
 <div>
 
 <div style="font-size:0.65rem;font-weight:700;color:#0f2b46;border-bottom:2px solid #0f2b46;padding-bottom:2px">Versioned memory store</div>
