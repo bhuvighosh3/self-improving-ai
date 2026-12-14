@@ -220,27 +220,77 @@ function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief,sessions,setSess
   );
 }
 
+/* ════ Animated counter hook ════ */
+function useCountUp(end,duration=1200){
+  const [val,setVal]=useState(0);
+  const prev=useRef(0);
+  useEffect(()=>{
+    if(!end)return;
+    const start=prev.current;
+    const diff=end-start;
+    const t0=performance.now();
+    let raf;
+    const step=(now)=>{
+      const p=Math.min((now-t0)/duration,1);
+      const ease=1-Math.pow(1-p,3);
+      setVal(Math.round(start+diff*ease));
+      if(p<1)raf=requestAnimationFrame(step);
+      else prev.current=end;
+    };
+    raf=requestAnimationFrame(step);
+    return()=>cancelAnimationFrame(raf);
+  },[end,duration]);
+  return val;
+}
+
+function greeting(){
+  const h=new Date().getHours();
+  if(h<12)return"Good morning";
+  if(h<17)return"Good afternoon";
+  return"Good evening";
+}
+
 /* ════ Dashboard ════ */
 function Dashboard({stats,clients,requests}){
   const allH={};
   (clients||[]).forEach(c=>c.accounts?.forEach(a=>a.holdings?.forEach(h=>{allH[h.ticker]=(allH[h.ticker]||0)+h.market_value})));
   const tot=Object.values(allH).reduce((s,v)=>s+v,0)||1;
   const sorted=Object.entries(allH).sort((a,b)=>b[1]-a[1]);
+  const [mounted,setMounted]=useState(false);
+  useEffect(()=>{requestAnimationFrame(()=>setMounted(true))},[]);
+
+  const aumVal=useCountUp(stats?.total_aum||0);
+  const clientVal=useCountUp(stats?.total_clients||0,800);
+  const reqVal=useCountUp(stats?.total_requests||0,800);
+  const toolVal=useCountUp(stats?.total_tools||0,800);
+
+  const maxIntent=Math.max(...Object.values(stats?.intent_breakdown||{1:1}));
 
   return(<>
+    <div className="dash-greeting" style={{opacity:mounted?1:0,transform:mounted?"translateY(0)":"translateY(-8px)",transition:"opacity 0.5s, transform 0.5s"}}>
+      <span style={{fontSize:15,color:"var(--text-3)"}}>{greeting()} — here's your practice at a glance</span>
+    </div>
     <div className="kpi-row">
-      <div className="kpi"><div className="kpi-label">Total AUM</div><div className="kpi-num c-accent">{fmt$(stats?.total_aum||0)}</div><div className="kpi-hint">{stats?.total_accounts||0} accounts</div></div>
-      <div className="kpi"><div className="kpi-label">Clients</div><div className="kpi-num c-green">{stats?.total_clients||0}</div><div className="kpi-hint">active households</div></div>
-      <div className="kpi"><div className="kpi-label">Requests</div><div className="kpi-num c-amber">{stats?.total_requests||0}</div><div className="kpi-hint">{Object.keys(stats?.intent_breakdown||{}).length} intent types</div></div>
-      <div className="kpi"><div className="kpi-label">Tools</div><div className="kpi-num c-violet">{stats?.total_tools||0}</div><div className="kpi-hint">across 3 agents</div></div>
+      {[
+        {label:"Total AUM",value:fmt$(aumVal),hint:`${stats?.total_accounts||0} accounts`,color:"c-accent",delay:0},
+        {label:"Clients",value:clientVal,hint:"active households",color:"c-green",delay:80},
+        {label:"Requests",value:reqVal,hint:`${Object.keys(stats?.intent_breakdown||{}).length} intent types`,color:"c-amber",delay:160},
+        {label:"Tools",value:toolVal,hint:"across 3 agents",color:"c-violet",delay:240},
+      ].map((k,i)=>(
+        <div key={i} className="kpi kpi-animated" style={{opacity:mounted?1:0,transform:mounted?"translateY(0)":"translateY(16px)",transition:`opacity 0.5s ${k.delay}ms, transform 0.5s ${k.delay}ms`}}>
+          <div className="kpi-label">{k.label}</div>
+          <div className={`kpi-num ${k.color}`}>{k.value}</div>
+          <div className="kpi-hint">{k.hint}</div>
+        </div>
+      ))}
     </div>
 
-    <div className="row-2">
+    <div className="row-2" style={{opacity:mounted?1:0,transform:mounted?"translateY(0)":"translateY(12px)",transition:"opacity 0.6s 0.3s, transform 0.6s 0.3s"}}>
       <div className="card">
-        <div className="card-head"><span>Portfolio Allocation</span></div>
+        <div className="card-head"><span>Portfolio Allocation</span><span style={{fontSize:12,color:"var(--text-4)"}}>{fmt$(tot)}</span></div>
         <div className="card-body">
-          <div className="alloc-bar">
-            {sorted.map(([t,v])=><div key={t} className="alloc-seg" style={{flex:v/tot,background:tickerColor(t)}}>{v/tot>0.06?t:""}</div>)}
+          <div className="alloc-bar" style={{overflow:"hidden"}}>
+            {sorted.map(([t,v],i)=><div key={t} className="alloc-seg" style={{flex:mounted?v/tot:0,background:tickerColor(t),transition:`flex 0.8s cubic-bezier(0.22,1,0.36,1) ${i*30}ms`}}>{v/tot>0.06?t:""}</div>)}
           </div>
           <div className="alloc-legend">
             {sorted.map(([t,v])=><div key={t} className="alloc-legend-item"><div className="alloc-swatch" style={{background:tickerColor(t)}}/>{t} {pct(v,tot)}%</div>)}
@@ -248,28 +298,28 @@ function Dashboard({stats,clients,requests}){
         </div>
       </div>
       <div className="card">
-        <div className="card-head"><span>Intent Breakdown</span></div>
+        <div className="card-head"><span>Intent Breakdown</span><span style={{fontSize:12,color:"var(--text-4)"}}>{stats?.total_requests||0} total</span></div>
         <div className="card-body">
-          {Object.entries(stats?.intent_breakdown||{}).map(([k,v])=>(
+          {Object.entries(stats?.intent_breakdown||{}).map(([k,v],i)=>(
             <div key={k} style={{marginBottom:10}}>
               <div style={{display:"flex",justifyContent:"space-between",marginBottom:3}}>
                 <span style={{fontSize:12.5}}>{k.replace(/_/g," ")}</span>
-                <span style={{fontSize:12.5,color:"var(--text-4)"}}>{v}</span>
+                <span style={{fontSize:12.5,color:"var(--text-4)",fontVariantNumeric:"tabular-nums"}}>{v}</span>
               </div>
-              <div className="bar-track"><div className="bar-fill" style={{width:`${(v/(stats?.total_requests||1))*100}%`,background:"var(--accent)"}}/></div>
+              <div className="bar-track"><div className="bar-fill" style={{width:mounted?`${(v/maxIntent)*100}%`:"0%",background:`hsl(${220+i*25}, 65%, 55%)`,transition:`width 0.7s cubic-bezier(0.22,1,0.36,1) ${0.4+i*0.08}s`}}/></div>
             </div>
           ))}
         </div>
       </div>
     </div>
 
-    <div className="row-2" style={{marginTop:12}}>
+    <div className="row-2" style={{marginTop:12,opacity:mounted?1:0,transform:mounted?"translateY(0)":"translateY(12px)",transition:"opacity 0.6s 0.5s, transform 0.6s 0.5s"}}>
       <div className="card">
-        <div className="card-head"><span>Recent Requests</span></div>
+        <div className="card-head"><span>Recent Requests</span><span style={{fontSize:12,color:"var(--text-4)"}}>{(requests||[]).length} logged</span></div>
         <div className="card-body flush">
           <table><thead><tr><th>ID</th><th>Request</th><th>Intent</th></tr></thead>
-          <tbody>{(requests||[]).slice(0,5).map(r=>(
-            <tr key={r.id}><td className="mono">{r.id}</td><td style={{maxWidth:260,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{r.request_text}</td><td><span className={`chip ${INTENT_CHIP[r.intent]||"chip-accent"}`}>{r.intent?.replace(/_/g," ")}</span></td></tr>
+          <tbody>{(requests||[]).slice(0,5).map((r,i)=>(
+            <tr key={r.id} style={{opacity:mounted?1:0,transform:mounted?"translateX(0)":"translateX(-8px)",transition:`opacity 0.4s ${0.55+i*0.07}s, transform 0.4s ${0.55+i*0.07}s`}}><td className="mono">{r.id}</td><td style={{maxWidth:260,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{r.request_text}</td><td><span className={`chip ${INTENT_CHIP[r.intent]||"chip-accent"}`}>{r.intent?.replace(/_/g," ")}</span></td></tr>
           ))}</tbody></table>
         </div>
       </div>
