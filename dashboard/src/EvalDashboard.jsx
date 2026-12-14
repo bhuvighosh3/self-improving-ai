@@ -542,9 +542,29 @@ function JudgeSummary({ batchId, refresh }) {
   );
 }
 
+function improvementProgress(status) {
+  if (!status) return 0;
+  const totalCycles = status.total_cycles || 2;
+  const phase = status.phase;
+  const cycle = status.cycle || 0;
+  if (phase === "initializing") return 2;
+  if (phase === "evaluating" && cycle === 0) {
+    return status.arm === "baseline" ? 8 : 20;
+  }
+  const cycleBase = 30;
+  const cycleSize = 60 / totalCycles;
+  const phaseOffsets = { learning: 0, judging_failures: 0.15, proposing: 0.35, evaluating: 0.55, gating: 0.85 };
+  return Math.min(95, cycleBase + (cycle - 1) * cycleSize + (phaseOffsets[phase] || 0) * cycleSize);
+}
+
+const STAGE_COLORS = { tools: "#3563e9", args: "#7c3aed", facts: "#0891b2", order: "#059669", forbidden: "#dc2626", calls: "#d97706", leak: "#ec4899" };
+const SHOWN_STAGES = ["tools", "args", "facts"];
+
 function ImprovementPanel() {
   const [status, setStatus] = useState(null);
   const [running, setRunning] = useState(false);
+  const [expandedCycles, setExpandedCycles] = useState({});
+  const [showReport, setShowReport] = useState(false);
   const pollRef = useRef(null);
 
   function startPolling() {
@@ -565,7 +585,6 @@ function ImprovementPanel() {
   }
 
   useEffect(() => {
-    // Check if improvement is already running on mount
     fetch("/api/evaluation/improve/status").then(r => r.json()).then(data => {
       if (data.status === "running" || data.status === "starting") {
         setStatus(data);
@@ -580,6 +599,8 @@ function ImprovementPanel() {
 
   async function runImprovement() {
     setRunning(true);
+    setShowReport(false);
+    setExpandedCycles({});
     setStatus({ status: "starting", phase: "initializing" });
     try {
       const r = await fetch("/api/evaluation/improve", {
@@ -601,7 +622,15 @@ function ImprovementPanel() {
     startPolling();
   }
 
+  const toggleCycle = (i) => setExpandedCycles(p => ({ ...p, [i]: !p[i] }));
+
   const result = status?.result;
+  const arms = result?.arms || {};
+  const baselineRate = arms.baseline?.holdout_pass;
+  const finalArm = result?.final_arm;
+  const finalRate = finalArm && arms[finalArm]?.holdout_pass;
+  const improved = baselineRate != null && finalRate != null && finalRate > baselineRate;
+
   return (
     <div className="card">
       <div className="card-head" style={{display:"flex", justifyContent:"space-between", alignItems:"center"}}>
@@ -611,8 +640,9 @@ function ImprovementPanel() {
         </button>
       </div>
       <div className="card-body">
+        {/* Progress during run */}
         {running && status && (
-          <div className="eval-running-banner" style={{marginBottom:12}}>
+          <div className="eval-running-banner" style={{marginBottom:14}}>
             <div className="eval-spinner" />
             <div className="eval-running-info">
               <span>
@@ -631,43 +661,170 @@ function ImprovementPanel() {
                   <span className="eval-progress-detail" style={{color:"var(--muted)"}}>{Math.floor(status.elapsed_s / 60)}m {status.elapsed_s % 60}s</span>
                 )}
               </span>
+              <div className="eval-progress">
+                <div className="eval-progress-bar">
+                  <div className="eval-progress-fill" style={{width:`${improvementProgress(status)}%`}} />
+                </div>
+                <span className="eval-progress-detail">{Math.round(improvementProgress(status))}%</span>
+              </div>
             </div>
           </div>
         )}
+
         {status?.status === "failed" && (
           <div className="eval-note" style={{marginBottom:12}}>
             {status.error ? `Error: ${status.error}` : "Improvement loop failed. Check server logs."}
           </div>
         )}
+
+        {/* Results */}
         {result && (
           <div>
-            <div style={{fontSize:13, marginBottom:12}}>
-              <strong>Final arm:</strong> {result.final_arm}
+            {/* Summary banner */}
+            <div className={`imp-summary ${improved ? "adopted" : "rejected"}`}>
+              <div>
+                <div className="imp-summary-title">
+                  Final: {result.final_arm}
+                  {baselineRate != null && finalRate != null && (
+                    <span style={{fontWeight:400, fontSize:13, marginLeft:8}}>
+                      ({pct(baselineRate)} → {pct(finalRate)})
+                    </span>
+                  )}
+                </div>
+                <div className="imp-summary-detail">
+                  {result.dev_cases || "?"} dev + {result.holdout_cases || "?"} holdout cases, {result.repeats || "?"} repeats
+                </div>
+              </div>
+              <span className={`chip ${improved ? "pass" : "unchanged"}`}>{improved ? "Improved" : "No change"}</span>
             </div>
-            <div className="eval-kpi-row" style={{marginBottom:12}}>
-              {Object.entries(result.arms || {}).map(([name, arm]) => (
-                <KpiTile key={name} label={name} value={pct(arm.holdout_pass)} sub={`dev: ${pct(arm.dev_pass)}`} />
+
+            {/* Arms comparison */}
+            <div className="imp-arms" style={{gridTemplateColumns:`repeat(${Math.min(Object.keys(arms).length, 4)}, 1fr)`}}>
+              {Object.entries(arms).map(([name, arm]) => (
+                <div key={name} className={`imp-arm-card${name === finalArm ? " winner" : ""}`}>
+                  <div className="imp-arm-name">
+                    {name}
+                    {name === finalArm && <span className="chip pass" style={{fontSize:10}}>winner</span>}
+                  </div>
+                  <div className="imp-arm-rates">
+                    <div className="imp-arm-rate">
+                      <div className="imp-arm-rate-val">{pct(arm.holdout_pass)}</div>
+                      <div className="imp-arm-rate-label">Holdout</div>
+                    </div>
+                    <div className="imp-arm-rate">
+                      <div className="imp-arm-rate-val" style={{color:"var(--muted)"}}>{pct(arm.dev_pass)}</div>
+                      <div className="imp-arm-rate-label">Dev</div>
+                    </div>
+                    {arm.mean_calls > 0 && (
+                      <div className="imp-arm-rate">
+                        <div className="imp-arm-rate-val" style={{fontSize:16, color:"var(--muted)"}}>{arm.mean_calls.toFixed(1)}</div>
+                        <div className="imp-arm-rate-label">Calls/Q</div>
+                      </div>
+                    )}
+                  </div>
+                  {arm.stages && Object.keys(arm.stages).length > 0 && (
+                    <div className="imp-stage-bars">
+                      {SHOWN_STAGES.filter(s => arm.stages[s] != null).map(s => (
+                        <div key={s} className="imp-stage-bar">
+                          <div className="imp-stage-bar-label">{s}</div>
+                          <div className="imp-stage-bar-track">
+                            <div className="imp-stage-bar-fill" style={{width:pct(arm.stages[s]), background:STAGE_COLORS[s] || "var(--accent)"}} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               ))}
             </div>
-            {(result.cycles || []).map((c, i) => (
-              <div key={i} style={{borderLeft:"3px solid var(--accent)", paddingLeft:12, marginBottom:12, fontSize:13}}>
-                <strong>Cycle {c.cycle}</strong>
-                {c.decision && <span style={{color:"var(--muted)", marginLeft:8}}>{c.decision}</span>}
-                {c.applied?.length > 0 && (
-                  <ul className="eval-suggestions" style={{marginTop:4}}>
-                    {c.applied.map((a, j) => <li key={j}>{a}</li>)}
-                  </ul>
-                )}
-                {c.gate?.reason && (
-                  <div style={{marginTop:4}}>
-                    Gate: <strong>{c.gate.reason}</strong>
-                    {c.gate.mean_gain_pp != null && <> (gain {c.gate.mean_gain_pp > 0 ? "+" : ""}{c.gate.mean_gain_pp.toFixed(1)} pts, p={c.gate.p_value?.toFixed(3)})</>}
-                  </div>
+
+            {/* Cycle timeline */}
+            {(result.cycles || []).length > 0 && (
+              <div className="imp-cycles">
+                {result.cycles.map((c, i) => {
+                  const expanded = expandedCycles[i];
+                  const gate = c.gate || {};
+                  const details = gate.details || {};
+                  return (
+                    <div key={i} className="imp-cycle">
+                      <div className="imp-cycle-head" onClick={() => toggleCycle(i)}>
+                        <span className="imp-cycle-title">Cycle {c.cycle}</span>
+                        {c.decision && <span className="imp-cycle-decision">{c.decision}</span>}
+                        {gate.reason && (
+                          <span className={`chip ${gate.reason === "adopt" ? "pass" : gate.reason === "reject" ? "fail" : "unchanged"}`} style={{fontSize:10}}>
+                            {gate.reason}
+                          </span>
+                        )}
+                        <span className="imp-cycle-toggle">{expanded ? "collapse" : "expand"}</span>
+                      </div>
+                      {expanded && (
+                        <div className="imp-cycle-body">
+                          <div className="imp-cycle-stats">
+                            <div className="imp-cycle-stat">Failures: <strong>{(c.dev_failures || []).length}</strong></div>
+                            <div className="imp-cycle-stat">Proposed: <strong>{c.proposed || 0}</strong></div>
+                            <div className="imp-cycle-stat">Applied: <strong>{(c.applied || []).length}</strong></div>
+                            {(c.blocked || []).length > 0 && (
+                              <div className="imp-cycle-stat">Blocked: <strong>{c.blocked.length}</strong></div>
+                            )}
+                          </div>
+                          {c.applied?.length > 0 && (
+                            <div style={{marginBottom:8}}>
+                              <div style={{fontSize:11, fontWeight:600, color:"var(--muted)", marginBottom:4}}>APPLIED LESSONS</div>
+                              <ul className="eval-suggestions" style={{marginTop:0}}>
+                                {c.applied.map((a, j) => <li key={j}>{a}</li>)}
+                              </ul>
+                            </div>
+                          )}
+                          {(c.blocked || []).length > 0 && (
+                            <div style={{marginBottom:8}}>
+                              <div style={{fontSize:11, fontWeight:600, color:"var(--muted)", marginBottom:4}}>BLOCKED</div>
+                              <ul className="eval-suggestions" style={{marginTop:0}}>
+                                {c.blocked.map((b, j) => <li key={j} style={{color:"var(--red,#c62828)"}}>{(b.reasons||[]).join("; ")}</li>)}
+                              </ul>
+                            </div>
+                          )}
+                          {gate.reason && (
+                            <div className="imp-gate-detail">
+                              Gate: <strong>{gate.reason}</strong>
+                              {gate.mean_gain_pp != null && <> — gain {gate.mean_gain_pp > 0 ? "+" : ""}{gate.mean_gain_pp.toFixed(1)} pts, p={gate.p_value?.toFixed(3)}</>}
+                              {details.regressions != null && <>, regressions: {details.regressions}</>}
+                              {details.cost_ratio != null && <>, call ratio: {details.cost_ratio.toFixed(2)}</>}
+                              {details.group_pass && (
+                                <div className="imp-group-pass">
+                                  By group: {Object.entries(details.group_pass).map(([k,v]) =>
+                                    `${k}: ${pct(v.before)} → ${pct(v.after)} (${v.cases} cases)`
+                                  ).join(", ")}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                          {(c.dev_failures || []).length > 0 && (
+                            <div style={{marginTop:8, fontSize:11, color:"var(--muted)"}}>
+                              Failed cases: {c.dev_failures.join(", ")}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Full report toggle */}
+            {result.report_md && (
+              <div className="imp-report-toggle">
+                <button onClick={() => setShowReport(p => !p)}>
+                  {showReport ? "Hide full report" : "View full report"}
+                </button>
+                {showReport && (
+                  <pre className="imp-report-block">{result.report_md}</pre>
                 )}
               </div>
-            ))}
+            )}
           </div>
         )}
+
         {!running && !result && (
           <p style={{fontSize:13, color:"var(--muted)"}}>
             Run the improvement harness to automatically discover and test lessons from eval failures.

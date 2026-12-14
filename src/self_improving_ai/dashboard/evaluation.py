@@ -545,11 +545,72 @@ class ImprovementRequest(BaseModel):
     timeout_s: float = 300
 
 
+def _load_last_improvement_from_disk() -> dict | None:
+    """Load the most recent improvement result from disk (survives server restarts)."""
+    if not BATCHES_DIR.exists():
+        return None
+    dirs = sorted(BATCHES_DIR.glob("improve_*"), reverse=True)
+    for d in dirs:
+        imp_file = d / "improvement.json"
+        report_file = d / "report.md"
+        if imp_file.exists():
+            try:
+                result = json.loads(imp_file.read_text(encoding="utf-8"))
+                report_md = report_file.read_text(encoding="utf-8") if report_file.exists() else ""
+                return {
+                    "status": "complete", "phase": "done",
+                    "out_dir": str(d),
+                    "result": _build_result_payload(result, report_md),
+                }
+            except Exception:
+                log.warning("Failed to load improvement from %s", d, exc_info=True)
+    return None
+
+
+def _build_result_payload(result: dict, report_md: str = "") -> dict:
+    """Build the rich result payload from a raw improvement log."""
+    return {
+        "final_arm": result.get("final", ""),
+        "dev_cases": result.get("dev_cases", 0),
+        "holdout_cases": result.get("holdout_cases", 0),
+        "repeats": result.get("repeats", 0),
+        "arms": {k: {
+            "dev_pass": v["dev_pass"],
+            "holdout_pass": v["holdout_pass"],
+            "mean_calls": v.get("mean_calls", 0),
+            "stages": v.get("stages", {}),
+        } for k, v in result.get("arms", {}).items()},
+        "cycles": [{
+            "cycle": c["cycle"],
+            "dev_failures": c.get("dev_failures", []),
+            "proposed": len(c.get("proposed", [])),
+            "applied": c.get("applied", []),
+            "blocked": [{"reasons": b.get("reasons", [])} for b in c.get("blocked", [])],
+            "gate": c.get("gate", {}),
+            "decision": c.get("decision", ""),
+        } for c in result.get("cycles", [])],
+        "report_md": report_md,
+    }
+
+
 @router.get("/improve/status")
 async def get_improvement_status():
     if _improvement_progress:
         return _improvement_progress
+    disk = _load_last_improvement_from_disk()
+    if disk:
+        return disk
     return {"status": "idle"}
+
+
+@router.get("/improve/report")
+async def get_improvement_report():
+    if _improvement_progress and _improvement_progress.get("result", {}).get("report_md"):
+        return {"report_md": _improvement_progress["result"]["report_md"]}
+    disk = _load_last_improvement_from_disk()
+    if disk and disk.get("result", {}).get("report_md"):
+        return {"report_md": disk["result"]["report_md"]}
+    return {"report_md": ""}
 
 
 @router.post("/improve")
@@ -565,7 +626,7 @@ async def trigger_improvement(body: ImprovementRequest):
 
     async def _improve():
         global _improvement_progress
-        from self_improving_ai.evaluation.copilot.improve import run_improvement
+        from self_improving_ai.evaluation.copilot.improve import render_improvement, run_improvement
         from self_improving_ai.evaluation.copilot.runner import load_golden
 
         def _on_progress(event: dict):
@@ -583,19 +644,11 @@ async def trigger_improvement(body: ImprovementRequest):
                 concurrency=body.concurrency, timeout_s=body.timeout_s,
                 on_progress=_on_progress,
             )
+            report_md = render_improvement(result)
             _improvement_progress = {
                 "status": "complete", "phase": "done",
-                "result": {
-                    "final_arm": result.get("final", ""),
-                    "arms": {k: {"dev_pass": v["dev_pass"], "holdout_pass": v["holdout_pass"]}
-                             for k, v in result.get("arms", {}).items()},
-                    "cycles": [{
-                        "cycle": c["cycle"],
-                        "applied": c.get("applied", []),
-                        "gate": c.get("gate", {}),
-                        "decision": c.get("decision", ""),
-                    } for c in result.get("cycles", [])],
-                },
+                "out_dir": str(out_dir),
+                "result": _build_result_payload(result, report_md),
             }
         except Exception:
             log.exception("Improvement loop failed")
