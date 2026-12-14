@@ -361,11 +361,26 @@ async def get_prices():
     return _load("prices/price_history.json")
 
 
+def _count_agent_tools():
+    """Count tools registered on each agent at runtime."""
+    from self_improving_ai.agents.briefing.agent import briefing_agent
+    from self_improving_ai.agents.portfolio.agent import PORTFOLIO_TOOLS
+
+    orchestrator_direct = [t for t in (orchestrator.tools or [])
+                           if not hasattr(t, "agent")]
+    return {
+        "request_orchestrator": len(orchestrator_direct),
+        "meeting_briefing_agent": len(briefing_agent.tools or []),
+        "portfolio_estimation_agent": len(PORTFOLIO_TOOLS),
+    }
+
+
 @app.get("/api/stats")
 async def get_stats():
     clients = await run_in_threadpool(_load_clients)
     requests = _load("requests/advisor_requests.json")
-    tools = _load("tool_catalog.json")
+    agent_tool_counts = _count_agent_tools()
+    total_tools = sum(agent_tool_counts.values())
 
     total_aum = 0
     total_accounts = 0
@@ -388,7 +403,7 @@ async def get_stats():
         "total_clients": len(clients),
         "total_accounts": total_accounts,
         "total_requests": len(requests),
-        "total_tools": len(tools),
+        "total_tools": total_tools,
         "intent_breakdown": intent_counts,
         "agent_usage": agent_counts,
         "agents": [
@@ -397,21 +412,21 @@ async def get_stats():
                 "id": "portfolio_estimation_agent",
                 "status": "active",
                 "model": settings.agent_model,
-                "tools": len([t for t in tools if t.get("agent") == "portfolio_estimation_agent"]),
+                "tools": agent_tool_counts.get("portfolio_estimation_agent", 0),
             },
             {
                 "name": "Meeting Briefing Agent",
                 "id": "meeting_briefing_agent",
                 "status": "active",
                 "model": settings.agent_model,
-                "tools": len([t for t in tools if t.get("agent") == "meeting_briefing_agent"]),
+                "tools": agent_tool_counts.get("meeting_briefing_agent", 0),
             },
             {
                 "name": "Request Orchestrator",
                 "id": "request_orchestrator",
                 "status": "active",
                 "model": settings.agent_model,
-                "tools": len([t for t in tools if t.get("agent") == "request_orchestrator"]),
+                "tools": agent_tool_counts.get("request_orchestrator", 0),
             },
         ],
     }
