@@ -344,9 +344,34 @@ async def get_client(client_id: str):
     return {"error": "Client not found"}
 
 
+def _requests_from_sessions(sessions: list[dict]) -> list[dict]:
+    """Extract request entries from real copilot sessions stored in Firestore."""
+    requests = []
+    for s in sessions:
+        raw = s.get("ui_messages", "[]")
+        msgs = json.loads(raw) if isinstance(raw, str) else (raw or [])
+        for i, m in enumerate(msgs):
+            if m.get("role") != "ai":
+                continue
+            user_msg = msgs[i - 1].get("text", "") if i > 0 and msgs[i - 1].get("role") == "user" else ""
+            if not user_msg:
+                continue
+            requests.append({
+                "id": f"{s.get('session_id', '?')[:8]}-{i}",
+                "request_text": user_msg,
+                "intent": m.get("intent", "unknown"),
+                "agents_used": m.get("agents_used", []),
+                "session_id": s.get("session_id", ""),
+                "time": m.get("time", ""),
+            })
+    return requests
+
+
 @app.get("/api/requests")
 async def list_requests():
-    return _load("requests/advisor_requests.json")
+    from self_improving_ai.session_store import list_sessions_meta
+    sessions = await run_in_threadpool(list_sessions_meta, "default_user")
+    return _requests_from_sessions(sessions)
 
 
 @app.get("/api/news")
@@ -377,8 +402,11 @@ def _count_agent_tools():
 
 @app.get("/api/stats")
 async def get_stats():
+    from self_improving_ai.session_store import list_sessions_meta
+
     clients = await run_in_threadpool(_load_clients)
-    requests = _load("requests/advisor_requests.json")
+    sessions = await run_in_threadpool(list_sessions_meta, "default_user")
+    requests = _requests_from_sessions(sessions)
     agent_tool_counts = _count_agent_tools()
     total_tools = sum(agent_tool_counts.values())
 
@@ -395,7 +423,7 @@ async def get_stats():
     for r in requests:
         intent = r.get("intent", "unknown")
         intent_counts[intent] = intent_counts.get(intent, 0) + 1
-        for a in r.get("expected_agents", []):
+        for a in r.get("agents_used", []):
             agent_counts[a] = agent_counts.get(a, 0) + 1
 
     return {
