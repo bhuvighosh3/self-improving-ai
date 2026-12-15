@@ -44,13 +44,16 @@ const ic={
 const PAGE_TITLE={calendar:"Calendar",email:"Inbox",portfolio:"Portfolio Analysis",copilot:"Penny",meeting:"Meeting Prep",dashboard:"Overview",clients:"Clients",eval:"Evaluation"};
 
 /* ════ Copilot ════ */
-function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief,sessions,setSessions,activeSessionId,setActiveSessionId}){
+function Copilot({clients,allMessages,setAllMessages,busySessions,setBusySessions,onOpenBrief,sessions,setSessions,activeSessionId,setActiveSessionId}){
   const [input,setInput]=useState("");
   const [cid,setCid]=useState("");
   const [renamingId,setRenamingId]=useState(null);
   const [renameText,setRenameText]=useState("");
   const [sessionsLoading,setSessionsLoading]=useState(false);
   const conversationEnd=useRef(null);
+  const msgs=allMessages.get(activeSessionId)||[];
+  const setMsgs=fn=>{setAllMessages(prev=>{const next=new Map(prev);const cur=prev.get(activeSessionId)||[];next.set(activeSessionId,typeof fn==="function"?fn(cur):fn);return next;});};
+  const busy=busySessions.has(activeSessionId);
   useEffect(()=>{conversationEnd.current?.scrollIntoView({behavior:"smooth",block:"end"})},[msgs,busy]);
 
   useEffect(()=>{
@@ -61,11 +64,12 @@ function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief,sessions,setSess
   async function loadSession(sid){
     if(sid===activeSessionId)return;
     setActiveSessionId(sid);
+    if(allMessages.has(sid))return;
     try{
       const r=await fetch(`/api/sessions/${sid}`);
       const d=await r.json();
-      setMsgs((d.messages||[]).map(m=>({...m,time:m.time||""})));
-    }catch{setMsgs([]);}
+      setAllMessages(prev=>{const next=new Map(prev);next.set(sid,(d.messages||[]).map(m=>({...m,time:m.time||""})));return next;});
+    }catch{setAllMessages(prev=>{const next=new Map(prev);next.set(sid,[]);return next;});}
   }
 
   async function newChat(){
@@ -73,7 +77,7 @@ function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief,sessions,setSess
       const r=await fetch("/api/sessions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({})});
       const d=await r.json();
       setActiveSessionId(d.session_id);
-      setMsgs([]);
+      setAllMessages(prev=>{const next=new Map(prev);next.set(d.session_id,[]);return next;});
       setSessions(p=>[d,...p]);
     }catch{}
   }
@@ -83,7 +87,9 @@ function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief,sessions,setSess
     if(!confirm("Delete this conversation?"))return;
     await fetch(`/api/sessions/${sid}`,{method:"DELETE"});
     setSessions(p=>p.filter(s=>s.session_id!==sid));
-    if(activeSessionId===sid){setActiveSessionId(null);setMsgs([]);}
+    setBusySessions(prev=>{const next=new Set(prev);next.delete(sid);return next;});
+    setAllMessages(prev=>{const next=new Map(prev);next.delete(sid);return next;});
+    if(activeSessionId===sid){setActiveSessionId(null);}
   }
 
   async function renameSession(sid){
@@ -105,24 +111,27 @@ function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief,sessions,setSess
   async function send(txt,meeting=null,sourceIndex=null,clientOverride=null){
     const t=txt||input;
     if(!t.trim())return;
+    const sid=activeSessionId;
+    const updateMsgs=(sid,fn)=>{setAllMessages(prev=>{const next=new Map(prev);const cur=prev.get(sid)||[];next.set(sid,typeof fn==="function"?fn(cur):fn);return next;});};
     setInput("");
-    setMsgs(p=>[...p,{role:"user",text:t,time:ts()}]);
-    setBusy(true);
+    updateMsgs(sid,p=>[...p,{role:"user",text:t,time:ts()}]);
+    setBusySessions(prev=>new Set([...prev,sid]));
     try{
-      const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:t,client_id:clientOverride||cid||null,meeting,session_id:activeSessionId})});
+      const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:t,client_id:clientOverride||cid||null,meeting,session_id:sid})});
       const d=await r.json();
       if(!r.ok)throw new Error(typeof d.detail==="string"?d.detail:"Check the meeting details and try again.");
-      if(d.session_id&&d.session_id!==activeSessionId){
+      const targetSid=d.session_id||sid;
+      if(d.session_id&&d.session_id!==sid){
         setActiveSessionId(d.session_id);
         fetch("/api/sessions").then(r=>r.json()).then(setSessions).catch(()=>{});
       }else{
-        setSessions(p=>p.map(s=>s.session_id===d.session_id?{...s,title:s.message_count===0?t.slice(0,60):s.title,last_message_preview:(d.response||"").slice(0,100),message_count:(s.message_count||0)+1}:s));
+        setSessions(p=>p.map(s=>s.session_id===targetSid?{...s,title:s.message_count===0?t.slice(0,60):s.title,last_message_preview:(d.response||"").slice(0,100),message_count:(s.message_count||0)+1}:s));
       }
-      setMsgs(p=>[...p.map((m,index)=>index===sourceIndex&&(d.brief||d.meeting_details)?{...m,meetingCompleted:true}:m),{role:"ai",text:d.response,intent:d.intent,agents:d.agents_used,steps:d.steps,client_id:d.client_id,mode:d.mode,brief:d.brief,meetingDetails:d.meeting_details,meetingResolution:d.meeting_resolution,meetingChoices:d.meeting_choices,time:ts()}]);
+      updateMsgs(targetSid,p=>[...p.map((m,index)=>index===sourceIndex&&(d.brief||d.meeting_details)?{...m,meetingCompleted:true}:m),{role:"ai",text:d.response,intent:d.intent,agents:d.agents_used,steps:d.steps,client_id:d.client_id,mode:d.mode,brief:d.brief,meetingDetails:d.meeting_details,meetingResolution:d.meeting_resolution,meetingChoices:d.meeting_choices,time:ts()}]);
     }catch(error){
-      setMsgs(p=>[...p,{role:"err",text:error.message==="Failed to fetch"?"Could not reach the server. Please try again.":error.message,time:ts()}]);
+      updateMsgs(sid,p=>[...p,{role:"err",text:error.message==="Failed to fetch"?"Could not reach the server. Please try again.":error.message,time:ts()}]);
     }
-    setBusy(false);
+    setBusySessions(prev=>{const next=new Set(prev);next.delete(sid);return next;});
   }
 
   function onKey(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}}
@@ -139,7 +148,7 @@ function Copilot({clients,msgs,setMsgs,busy,setBusy,onOpenBrief,sessions,setSess
                 <input className="co-rename-input" value={renameText} onChange={e=>setRenameText(e.target.value)} onBlur={()=>renameSession(s.session_id)} onKeyDown={e=>{if(e.key==="Enter")renameSession(s.session_id);if(e.key==="Escape")setRenamingId(null);}} autoFocus onClick={e=>e.stopPropagation()}/>
               ):(
                 <>
-                  <div className="co-session-title">{s.title||"New conversation"}</div>
+                  <div className="co-session-title">{busySessions.has(s.session_id)&&<span className="co-session-busy" title="Processing...">●</span>}{s.title||"New conversation"}</div>
                   <div className="co-session-preview">{s.last_message_preview||""}</div>
                 </>
               )}
@@ -506,8 +515,8 @@ export default function App(){
   const [selClient,setSelClient]=useState(null);
   const [meetingClient,setMeetingClient]=useState(null);
   const [incomingBrief,setIncomingBrief]=useState(null);
-  const [chatMessages,setChatMessages]=useState([]);
-  const [chatBusy,setChatBusy]=useState(false);
+  const [allChatMessages,setAllChatMessages]=useState(new Map());
+  const [busySessions,setBusySessions]=useState(new Set());
   const [chatSessions,setChatSessions]=useState([]);
   const [activeSessionId,setActiveSessionId]=useState(null);
   const [calendarMeeting,setCalendarMeeting]=useState(null);
@@ -612,7 +621,7 @@ export default function App(){
           </div>
         </div>
         <div className={page==="copilot"?"page-flush":"page"}>
-          {page==="copilot"&&<Copilot clients={clients} msgs={chatMessages} setMsgs={setChatMessages} busy={chatBusy} setBusy={setChatBusy} onOpenBrief={openMeetingBrief} sessions={chatSessions} setSessions={setChatSessions} activeSessionId={activeSessionId} setActiveSessionId={setActiveSessionId}/>}
+          {page==="copilot"&&<Copilot clients={clients} allMessages={allChatMessages} setAllMessages={setAllChatMessages} busySessions={busySessions} setBusySessions={setBusySessions} onOpenBrief={openMeetingBrief} sessions={chatSessions} setSessions={setChatSessions} activeSessionId={activeSessionId} setActiveSessionId={setActiveSessionId}/>}
           {page==="meeting"&&<MeetingPrepWorkspace key={incomingBrief?.id||meetingClient?.client_id||calendarMeeting?.id||"meeting-hub"} clients={clients} initialEvent={calendarMeeting} incomingBrief={incomingBrief} selectedClient={meetingClient} onBackToCalendar={event=>{if(event)setCalendarMeeting(event);setPage("calendar")}} onOpened={markPreparationSeen}/>}
           {page==="calendar"&&<CalendarPage clients={clients} onEditing={()=>{autoNoticeShown.current=true;}} onOpenEvent={openCalendarMeeting} onReplay={setActivePreparation} preferredDate={calendarMeeting?.starts_at} onOpenPreparations={()=>nav("meeting")}/>}
           {page==="email"&&<EmailPage clients={clients}/> }
