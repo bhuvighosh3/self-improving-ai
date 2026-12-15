@@ -567,6 +567,8 @@ function ImprovementPanel() {
   const [showReport, setShowReport] = useState(false);
   const [history, setHistory] = useState([]);
   const [showHistory, setShowHistory] = useState(false);
+  const [availableBatches, setAvailableBatches] = useState([]);
+  const [selectedBaseline, setSelectedBaseline] = useState("");
   const pollRef = useRef(null);
 
   function startPolling() {
@@ -615,6 +617,9 @@ function ImprovementPanel() {
       }
     }).catch(() => {});
     loadHistory();
+    fetch("/api/evaluation/batches").then(r => r.json()).then(data => {
+      setAvailableBatches((data || []).filter(b => b.status === "complete"));
+    }).catch(() => {});
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
   }, []);
 
@@ -627,7 +632,7 @@ function ImprovementPanel() {
       const r = await fetch("/api/evaluation/improve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cycles: 2, repeats: 2, concurrency: 2, timeout_s: 300 }),
+        body: JSON.stringify({ cycles: 2, repeats: 2, concurrency: 2, timeout_s: 300, ...(selectedBaseline ? { baseline_batch_id: selectedBaseline } : {}) }),
       });
       if (!r.ok) {
         const err = await r.json().catch(() => ({ detail: "Failed to start" }));
@@ -654,11 +659,24 @@ function ImprovementPanel() {
 
   return (
     <div className="card">
-      <div className="card-head" style={{display:"flex", justifyContent:"space-between", alignItems:"center"}}>
+      <div className="card-head" style={{display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8}}>
         Improvement Harness
-        <button className="eval-btn-sm" onClick={runImprovement} disabled={running}>
-          {running ? "Running..." : "Run Improvement"}
-        </button>
+        <div style={{display:"flex", gap:8, alignItems:"center"}}>
+          {availableBatches.length > 0 && !running && (
+            <select value={selectedBaseline} onChange={e => setSelectedBaseline(e.target.value)}
+              style={{fontSize:12, padding:"4px 6px", borderRadius:4, border:"1px solid var(--border)", background:"var(--bg)", color:"var(--fg)"}}>
+              <option value="">Run fresh baseline</option>
+              {availableBatches.map(b => (
+                <option key={b.batch_id} value={b.batch_id}>
+                  Use {b.batch_id.replace("batch_","")} ({b.pass_rate != null ? pct(b.pass_rate) : "?"} pass)
+                </option>
+              ))}
+            </select>
+          )}
+          <button className="eval-btn-sm" onClick={runImprovement} disabled={running}>
+            {running ? "Running..." : "Run Improvement"}
+          </button>
+        </div>
       </div>
       <div className="card-body">
         {/* Progress during run */}

@@ -61,8 +61,13 @@ class ArmResult:
         """Share of repeats in which each case passed."""
         out = {}
         for cid in split_ids:
-            vals = [next(s for s in run if s["case_id"] == cid)["passed"] for run in self.runs]
-            out[cid] = sum(vals) / len(vals)
+            vals = []
+            for run in self.runs:
+                match = next((s for s in run if s["case_id"] == cid), None)
+                if match is not None:
+                    vals.append(match["passed"])
+            if vals:
+                out[cid] = sum(vals) / len(vals)
         return out
 
     def rate(self, split_ids: list[str]) -> float:
@@ -290,9 +295,32 @@ def gate(incumbent: ArmResult, candidate: ArmResult, dev: list[str], holdout: li
     return decision
 
 
+def _arm_from_batch(label: str, batch_results: list[dict], valid_ids: set[str] | None = None) -> "ArmResult":
+    """Construct an ArmResult from stored eval_results (single repeat)."""
+    scores = []
+    for r in batch_results:
+        if valid_ids and r["case_id"] not in valid_ids:
+            continue
+        scores.append({
+            "case_id": r["case_id"],
+            "category": r.get("category", ""),
+            "passed": r["passed"],
+            "plan_passed": r.get("plan_passed", r["passed"]),
+            "stages": r.get("stages", {}),
+            "calls": r.get("actual_tools", r.get("calls", [])) or [],
+            "answer": r.get("answer", ""),
+            "missing_facts": r.get("missing_facts", []),
+            "notes": r.get("notes", []),
+        })
+    arm = ArmResult(label)
+    arm.runs = [scores]
+    return arm
+
+
 async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3, cycles: int = 2,
                           concurrency: int = 4, timeout_s: float = 300, promote: bool = False,
-                          learner_start: str = "hand_fixes", on_progress=None) -> dict:
+                          learner_start: str = "hand_fixes", on_progress=None,
+                          baseline_batch_id: str | None = None) -> dict:
     if learner_start not in ("hand_fixes", "baseline"):
         raise ValueError(f"learner_start must be hand_fixes or baseline, not {learner_start!r}")
     from self_improving_ai.agents.orchestrator.agent import set_context_fixes
@@ -335,10 +363,22 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
         return _cb
 
     try:
-        _progress({"phase": "evaluating", "arm": "baseline", "cycle": 0})
         set_context_fixes(False)
         use_memory(OrchestratorMemory())
-        baseline = await evaluate_arm("baseline", **args, on_progress=_arm_progress("baseline"))
+        if baseline_batch_id:
+            _progress({"phase": "loading_baseline", "arm": "baseline", "cycle": 0})
+            from self_improving_ai.eval_store import _get_store
+            es = _get_store()
+            if not es:
+                raise RuntimeError("Firestore unavailable — cannot load baseline batch")
+            batch_results = es.get_results(baseline_batch_id)
+            if not batch_results:
+                raise RuntimeError(f"No results found for batch {baseline_batch_id}")
+            valid_ids = set(c["id"] for c in cases)
+            baseline = _arm_from_batch("baseline", batch_results, valid_ids)
+        else:
+            _progress({"phase": "evaluating", "arm": "baseline", "cycle": 0})
+            baseline = await evaluate_arm("baseline", **args, on_progress=_arm_progress("baseline"))
         record(baseline)
 
         _progress({"phase": "evaluating", "arm": "hand_fixes", "cycle": 0})

@@ -85,7 +85,9 @@ gcloud run deploy self-improving-ai-git --source . --project self-improving-ai-5
 Portfolio uses the Cloud Run service identity for Gemini questions and preference
 extraction. [Portfolio deployment and verification](docs/usage.md#team-deployment)
 
-**Live URL:** [self-improving-ai-git-89539631284.europe-west1.run.app](https://self-improving-ai-git-89539631284.europe-west1.run.app)
+**Live URLs:**
+- **Bhuvi:** [self-improving-ai-git-470264573612.europe-west1.run.app](https://self-improving-ai-git-470264573612.europe-west1.run.app) (project `self-improving-ai-513915`)
+- **Rishika:** [self-improving-ai-git-89539631284.europe-west1.run.app](https://self-improving-ai-git-89539631284.europe-west1.run.app) (project `self-improving-ai-513000`)
 
 **Observability:** All copilot requests are traced via **GCP Cloud Trace**. Each trace captures the full request lifecycle — query text, tool calls with arguments and results, completion checker verdicts, loop count, timing, and the final response. View traces at [Cloud Trace Explorer](https://console.cloud.google.com/traces/list?project=self-improving-ai-513915).
 
@@ -282,6 +284,6 @@ The dashboard's **Evaluation** page provides a full eval workflow from the brows
 - **Bias and leakage checks**: a panel and a "Client Leaks" tile show cross-client leaks in the batch, answers that mention another client by name, and the pass rate per client risk profile, with how the lesson audit and fairness gate work
 - **Compare batches** — side-by-side comparison of two runs with regressions and improvements highlighted
 - **Scenario manager** — create, edit, and delete golden cases directly from the UI with dropdown options for all tools, categories, fact types, splits, and difficulties
-- **Improvement harness** — "Run Improvement" button with live progress tracking; evaluates baseline and hand-fixes arms, then iterates: inline-judges each cycle's failures, proposes lessons from enriched failure descriptions, evaluates the candidate, and gates on holdout with statistical significance testing; shows arm pass rates, applied lessons, and gate decisions in the dashboard
+- **Improvement harness** — "Run Improvement" button with live progress tracking; can reuse an existing eval batch as the baseline (skipping re-evaluation) or run fresh; evaluates hand-fixes arm, then iterates learner cycles: inline-judges each cycle's failures, proposes lessons from enriched failure descriptions, evaluates the candidate, and gates on holdout with statistical significance testing; results persist to Firestore (`improvement_runs` collection) with a browsable history of past runs; shows arm pass rates, stage scores, applied lessons, cycle timeline, and gate decisions in the dashboard
 
-All evaluation data (batch summaries, per-case results, LLM judgments, human feedback) is stored in Firestore and survives Cloud Run redeployments. The improvement harness closes the feedback loop end-to-end: batch run → judge assessment → human review → lesson generation → gated promotion.
+All evaluation data (batch summaries, per-case results, LLM judgments, human feedback, improvement runs) is stored in Firestore and survives Cloud Run redeployments. The improvement harness closes the feedback loop end-to-end: batch run → judge assessment → human review → lesson generation → gated promotion.

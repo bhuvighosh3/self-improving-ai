@@ -543,6 +543,7 @@ class ImprovementRequest(BaseModel):
     repeats: int = 2
     concurrency: int = 4
     timeout_s: float = 300
+    baseline_batch_id: str | None = None
 
 
 def _load_last_improvement_from_disk() -> dict | None:
@@ -699,6 +700,7 @@ async def trigger_improvement(body: ImprovementRequest):
                 repeats=body.repeats, cycles=body.cycles,
                 concurrency=body.concurrency, timeout_s=body.timeout_s,
                 on_progress=_on_progress,
+                baseline_batch_id=body.baseline_batch_id,
             )
             report_md = render_improvement(result)
             payload = _build_result_payload(result, report_md)
