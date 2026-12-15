@@ -346,11 +346,19 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
     except Exception:
         world = None
     groups = {c["id"]: client_group(c, world) for c in cases} if world else None
+    if not baseline_batch_id:
+        from self_improving_ai.eval_store import _get_store
+        es = _get_store()
+        if es:
+            batches = es.list_batches()
+            complete = [b for b in batches if b.get("status") == "complete"]
+            if complete:
+                baseline_batch_id = complete[0]["batch_id"]
     runner = build_runner()
     args = dict(cases=cases, out_dir=out_dir, repeats=repeats, concurrency=concurrency, timeout_s=timeout_s, runner=runner)
     scratch_store = MemoryStore(out_dir / "memory")
     log = {"repeats": repeats, "dev_cases": len(dev), "holdout_cases": len(holdout), "learner_start": learner_start,
-           "arms": {}, "cycles": []}
+           "baseline_batch_id": baseline_batch_id or None, "arms": {}, "cycles": []}
 
     def record(arm: ArmResult):
         log["arms"][arm.label] = {
@@ -372,15 +380,6 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
     try:
         set_context_fixes(False)
         use_memory(OrchestratorMemory())
-        if not baseline_batch_id:
-            from self_improving_ai.eval_store import _get_store
-            es = _get_store()
-            if es:
-                batches = es.list_batches()
-                complete = [b for b in batches if b.get("status") == "complete"]
-                if complete:
-                    baseline_batch_id = complete[0]["batch_id"]
-                    log.info("Auto-selected baseline batch: %s", baseline_batch_id)
         if baseline_batch_id:
             _progress({"phase": "loading_baseline", "arm": "baseline", "cycle": 0})
             from self_improving_ai.eval_store import _get_store
