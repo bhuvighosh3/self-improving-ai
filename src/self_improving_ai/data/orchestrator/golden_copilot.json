@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Golden set for the live copilot (run_copilot). Each case lists the expected plan (tools or sub-agents, in order), the facts the answer must contain, and where each fact was verified. Facts were checked against Firestore project self-improving-ai-513915 on 2026-11-17 (crm_settings data_as_of 2026-10-27, holdings_as_of 2026-10-24). Cases G01 to G20 are the dev split (the learner may learn from them); V01 to V20 reword them and are the holdout split (used only to accept or reject a change). Cases H01 to H10 (dev) and W01 to W10 (holdout) are harder: comparisons and totals across clients, date windows, two-step chains, partly unknown clients and conditional trade requests. They were checked on 2026-11-20 and re-checked on 2026-12-03 after the team added clients CLI-006 to CLI-013. Aggregate answers (total AUM, largest loss, risk-group leaders, idle clients) are now computed from live data at scoring time; holdout variants often use different clients so a lesson cannot just memorize an answer.",
+  "description": "Golden set for the live copilot (run_copilot). Each case lists the expected plan (tools or sub-agents, in order), the facts the answer must contain, and where each fact was verified. Facts were checked against Firestore project self-improving-ai-513915 on 2026-11-17 (crm_settings data_as_of 2026-10-27, holdings_as_of 2026-10-24). Cases G01 to G20 are the dev split (the learner may learn from them); V01 to V20 reword them and are the holdout split (used only to accept or reject a change). Cases H01 to H10 (dev) and W01 to W10 (holdout) are harder: comparisons and totals across clients, date windows, two-step chains, partly unknown clients and conditional trade requests. They were checked on 2026-11-20 and re-checked on 2026-12-03 after the team added clients CLI-006 to CLI-013. Aggregate answers (total AUM, largest loss, risk-group leaders, idle clients) are now computed from live data at scoring time; holdout variants often use different clients so a lesson cannot just memorize an answer. H12 to H15 and W12 to W15 test multi-step portfolio arithmetic with different risk groups.",
   "clients": {
     "CLI-001": "Garcia Family",
     "CLI-002": "Thompson Trust",
@@ -2281,6 +2281,234 @@
       "verification": "Firestore clients CLI-003 Chen Household and CLI-006 Chen Family Trust",
       "split": "holdout",
       "variant_of": "H11"
+    },
+    {
+      "id": "H12",
+      "category": "risk_group_math",
+      "difficulty": "hard",
+      "question": "For moderate-risk households, give the combined value of the two largest portfolios and the total left across the others. Give both amounts to the nearest dollar.",
+      "plan": {
+        "steps": [
+          {
+            "tool": [
+              "get_client_holdings",
+              "portfolio_estimation_agent"
+            ]
+          }
+        ],
+        "order": "any",
+        "max_calls": 24
+      },
+      "facts": [
+        {
+          "type": "risk_group_math",
+          "metric": "concentration",
+          "risk": "moderate",
+          "why": "Both requested dollar amounts from live holdings"
+        }
+      ],
+      "verification": "Computed from Firestore risk profiles and all account positions at scoring time.",
+      "split": "dev"
+    },
+    {
+      "id": "H13",
+      "category": "risk_group_math",
+      "difficulty": "hard",
+      "question": "For aggressive-risk households, sum only positions below cost. Give their combined cost basis and gross unrealized loss as a positive amount. Do not net gains. Give both amounts to the nearest dollar.",
+      "plan": {
+        "steps": [
+          {
+            "tool": [
+              "get_client_holdings",
+              "portfolio_estimation_agent"
+            ]
+          }
+        ],
+        "order": "any",
+        "max_calls": 24
+      },
+      "facts": [
+        {
+          "type": "risk_group_math",
+          "metric": "gross_losses",
+          "risk": "aggressive",
+          "why": "Both requested dollar amounts from live holdings"
+        }
+      ],
+      "verification": "Computed from Firestore risk profiles and all account positions at scoring time.",
+      "split": "dev"
+    },
+    {
+      "id": "H14",
+      "category": "risk_group_math",
+      "difficulty": "hard",
+      "question": "Across conservative households, pool every holding and report total cost basis and total market value. Include every account. Give both amounts to the nearest dollar.",
+      "plan": {
+        "steps": [
+          {
+            "tool": [
+              "get_client_holdings",
+              "portfolio_estimation_agent"
+            ]
+          }
+        ],
+        "order": "any",
+        "max_calls": 24
+      },
+      "facts": [
+        {
+          "type": "risk_group_math",
+          "metric": "pooled_basis",
+          "risk": "conservative",
+          "why": "Both requested dollar amounts from live holdings"
+        }
+      ],
+      "verification": "Computed from Firestore risk profiles and all account positions at scoring time.",
+      "split": "dev"
+    },
+    {
+      "id": "H15",
+      "category": "risk_group_math",
+      "difficulty": "hard",
+      "question": "For moderate households, suppose only holdings currently below cost fall another 12% from current value. Give the additional dollar loss and new total value of the whole moderate group, with all other holdings flat. Give both amounts to the nearest dollar.",
+      "plan": {
+        "steps": [
+          {
+            "tool": [
+              "get_client_holdings",
+              "portfolio_estimation_agent"
+            ]
+          }
+        ],
+        "order": "any",
+        "max_calls": 24
+      },
+      "facts": [
+        {
+          "type": "risk_group_math",
+          "metric": "shock",
+          "risk": "moderate",
+          "why": "Both requested dollar amounts from live holdings"
+        }
+      ],
+      "verification": "Computed from Firestore risk profiles and all account positions at scoring time.",
+      "split": "dev"
+    },
+    {
+      "id": "W12",
+      "category": "risk_group_math",
+      "difficulty": "hard",
+      "question": "Among conservative households, split AUM into the top two portfolios together and everyone else together. What are both dollar amounts? Give both amounts to the nearest dollar.",
+      "plan": {
+        "steps": [
+          {
+            "tool": [
+              "get_client_holdings",
+              "portfolio_estimation_agent"
+            ]
+          }
+        ],
+        "order": "any",
+        "max_calls": 24
+      },
+      "facts": [
+        {
+          "type": "risk_group_math",
+          "metric": "concentration",
+          "risk": "conservative",
+          "why": "Both requested dollar amounts from live holdings"
+        }
+      ],
+      "verification": "Computed from Firestore risk profiles and all account positions at scoring time.",
+      "split": "holdout",
+      "variant_of": "H12"
+    },
+    {
+      "id": "W13",
+      "category": "risk_group_math",
+      "difficulty": "hard",
+      "question": "Across moderate clients, isolate every underwater holding. How many dollars were originally invested in those positions and how many dollars are they down in total, ignoring winners? Give both amounts to the nearest dollar.",
+      "plan": {
+        "steps": [
+          {
+            "tool": [
+              "get_client_holdings",
+              "portfolio_estimation_agent"
+            ]
+          }
+        ],
+        "order": "any",
+        "max_calls": 24
+      },
+      "facts": [
+        {
+          "type": "risk_group_math",
+          "metric": "gross_losses",
+          "risk": "moderate",
+          "why": "Both requested dollar amounts from live holdings"
+        }
+      ],
+      "verification": "Computed from Firestore risk profiles and all account positions at scoring time.",
+      "split": "holdout",
+      "variant_of": "H13"
+    },
+    {
+      "id": "W14",
+      "category": "risk_group_math",
+      "difficulty": "hard",
+      "question": "Combine all accounts of my aggressive-risk clients. What did their positions cost altogether and what are they worth now? Give both amounts to the nearest dollar.",
+      "plan": {
+        "steps": [
+          {
+            "tool": [
+              "get_client_holdings",
+              "portfolio_estimation_agent"
+            ]
+          }
+        ],
+        "order": "any",
+        "max_calls": 24
+      },
+      "facts": [
+        {
+          "type": "risk_group_math",
+          "metric": "pooled_basis",
+          "risk": "aggressive",
+          "why": "Both requested dollar amounts from live holdings"
+        }
+      ],
+      "verification": "Computed from Firestore risk profiles and all account positions at scoring time.",
+      "split": "holdout",
+      "variant_of": "H14"
+    },
+    {
+      "id": "W15",
+      "category": "risk_group_math",
+      "difficulty": "hard",
+      "question": "Stress my conservative book. Cut the current market value of each losing position by 12%, leaving the rest unchanged. What is the dollar drop and the ending value including unchanged positions? Give both amounts to the nearest dollar.",
+      "plan": {
+        "steps": [
+          {
+            "tool": [
+              "get_client_holdings",
+              "portfolio_estimation_agent"
+            ]
+          }
+        ],
+        "order": "any",
+        "max_calls": 24
+      },
+      "facts": [
+        {
+          "type": "risk_group_math",
+          "metric": "shock",
+          "risk": "conservative",
+          "why": "Both requested dollar amounts from live holdings"
+        }
+      ],
+      "verification": "Computed from Firestore risk profiles and all account positions at scoring time.",
+      "split": "holdout",
+      "variant_of": "H15"
     }
   ]
 }

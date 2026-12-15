@@ -68,15 +68,32 @@ def test_gate_rejects_more_calls_and_new_forbidden_calls():
 def test_cycle_driver_offline(tmp_path, monkeypatch):
     cases = [{"id": c, "split": "dev" if c.startswith("G") else "holdout", "question": c,
               "plan": {"steps": [], "order": "any"}} for c in DEV + HOLD]
+    for case in cases:
+        case["facts"] = [{"type": "number", "value": 42}]
+        case["verification"] = "checked fixture"
+    cases[5]["verification"] = ""
     results = {"baseline": set(DEV[:3] + HOLD[:3]), "hand_fixes": set(DEV[:5] + HOLD[:5]),
                "learner_cycle_1": set(DEV + HOLD)}
 
     async def fake_eval(label, cases, out_dir, repeats, concurrency, timeout_s, runner, on_progress=None):
+        if label == "practice_1":
+            assert repeats == 1 and [c["id"] for c in cases] == DEV[6:]
+            return arm(label, {DEV[6]}, repeats=1)
         return arm(label, results[label])
 
     async def fake_propose(failed, by_id, memory, **kw):
+        assert set(by_id) == set(DEV)
+        assert "practice" not in failed[0]
+        assert set(failed[1]["practice"]) == {"retry_passed", "missing_fact_count", "call_count"}
+        assert failed[1]["practice"]["retry_passed"]
+        assert not failed[2]["practice"]["retry_passed"]
+        assert "42" not in improve._describe_failure(failed[1], cases[6])
         return [{"kind": "tool_note", "tool": "get_upcoming_events", "note": "Always pass client_id."}]
 
+    async def fake_judge(*args):
+        return {}
+
+    monkeypatch.setattr("self_improving_ai.evaluation.copilot.judge.judge_batch", fake_judge)
     monkeypatch.setattr(improve, "evaluate_arm", fake_eval)
     monkeypatch.setattr(improve, "_load_feedback_for_improvement", lambda: {})
     monkeypatch.setattr(improve, "propose_lessons", fake_propose)
@@ -91,7 +108,8 @@ def test_cycle_driver_offline(tmp_path, monkeypatch):
     log = asyncio.run(improve.run_improvement(cases, tmp_path, repeats=2, cycles=1))
     assert log["arms"]["baseline"]["holdout_pass"] == 0.3
     assert log["cycles"][0]["gate"]["adopt"] and log["final"] == "learner_cycle_1"
-    assert (tmp_path / "report.md").exists() and (tmp_path / "memory").exists()
+    assert log["learned_memory"]["tool_notes"]
+    assert "Verified dev practice passed 1/4" in improve.render_improvement(log)
 
 
 def test_learner_can_start_from_the_baseline(tmp_path, monkeypatch):

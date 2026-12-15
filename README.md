@@ -247,7 +247,9 @@ python -m self_improving_ai.evaluation.copilot --include-slow
 
 Baseline results are in [docs/evaluation/copilot_golden_baseline_2026-11-17.md](docs/evaluation/copilot_golden_baseline_2026-11-17.md).
 
-The set now has 62 cases. The core set has 20 dev questions and 20 reworded holdout variants. The hard set (H01 to H11 dev, W01 to W11 holdout) adds cross-client comparisons and totals, date windows, two-step lookups, partly unknown clients, an ambiguous client name (two Chen households) and conditional trade requests. Aggregate answers (total AUM, largest loss, risk-group leaders, clients with no meetings) and date-based answers are computed from live Firestore data when a run is scored, so the answer key follows the team's data. The improvement loop compares the baseline, hand fixes (today's date and a client directory in the prompt), and learner cycles, where Gemini proposes intent corrections, tool notes and plan templates from dev failures and `harness.gate` adopts them only if they help on holdout:
+The set now has 70 cases. The core set has 20 dev questions and 20 reworded holdout variants. The hard set (H01 to H15 dev, W01 to W15 holdout) adds cross-client comparisons and totals, date windows, two-step lookups, partly unknown clients, an ambiguous client name (two Chen households) and conditional trade requests. Aggregate answers (total AUM, largest loss, risk-group leaders, clients with no meetings) and date-based answers are computed from live Firestore data when a run is scored, so the answer key follows the team's data. The improvement loop compares the baseline, hand fixes (today's date and a client directory in the prompt), and learner cycles, where Gemini proposes intent corrections, tool notes and plan templates from dev failures and `harness.gate` adopts them only if they help on holdout:
+
+H12 to H15 and W12 to W15 cover portfolio concentration, gross unrealized losses, pooled cost basis and a 12% shock to underwater positions. Each holdout changes the risk group and wording. The scorer recomputes both dollar amounts from live holdings and checks them to the nearest dollar.
 
 ```bash
 python -m self_improving_ai.evaluation.copilot.improve --set hard --repeats 2 --cycles 2  # --set core, hard or all
@@ -276,7 +278,7 @@ python -m self_improving_ai.evaluation.copilot.mine approve CAND-1a2b3c4d --text
 
 The dashboard's **Evaluation** page provides a full eval workflow from the browser:
 
-- **Run batches** — click "Run New Batch" to run all 62 golden cases through the live orchestrator; a progress bar shows cases completed in real time; a Stop button cancels the run mid-flight
+- **Run batches** — click "Run New Batch" to run all 70 golden cases through the live orchestrator; a progress bar shows cases completed in real time; a Stop button cancels the run mid-flight
 - **Review results** — KPI tiles (cases, pass rate, plan pass rate, median time, errors), per-stage scores, category breakdown, and expandable per-case detail with score breakdown and answer preview
 - **LLM judge**: click "Run Judge" on a batch to have Gemini 3.8 Flash judge each case; a progress bar shows cases judged in real time and the run ends with "Judged N of M cases" (or the error if it fails); it assesses reasoning quality, tool selection, completeness, and gives improvement suggestions per case; judgments persist in Firestore and the button can be clicked again to re-judge
 - **Judge Insights** — aggregated summary card showing average/min/max judge scores, reasoning/tool/completeness distributions, and top suggestions across all cases in a batch

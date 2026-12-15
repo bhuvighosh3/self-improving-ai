@@ -167,3 +167,23 @@ def test_shared_surnames_need_the_full_household_name():
     idle = resolve_fact({"type": "clients_without_events", "year": 2026, "month": 12},
                         lambda cid: [{"date": "2026-12-05"}] if cid == "A" else [], _date(2026, 12, 3), _WORLD)
     assert idle["all"] == ["Chen Family Trust", "Garcia"]
+
+
+@pytest.mark.parametrize("index,amounts", [(12, (650, 200)), (13, (500, 150)),
+                                           (14, (900, 850)), (15, (42, 808))])
+def test_hard_group_arithmetic(index, amounts):
+    from self_improving_ai.evaluation.copilot.scoring import resolve_fact
+
+    dev, hold = CASES[f"H{index}"], CASES[f"W{index}"]
+    assert dev["split"] == "dev" and hold["split"] == "holdout"
+    assert hold["variant_of"] == dev["id"]
+    assert dev["facts"][0]["risk"] != hold["facts"][0]["risk"]
+    for case in (dev, hold):
+        fact = case["facts"][0]
+        world = {"households": [
+            {"risk": fact["risk"], "positions": [{"market_value": v, "cost_basis": b}]}
+            for v, b in [(100, 200), (400, 300), (250, 300), (100, 100)]
+        ] + [{"risk": "other", "positions": [{"market_value": 9999, "cost_basis": 1}]}]}
+        key = resolve_fact(fact, None, TODAY, world)
+        assert fact_found(key, f"{amounts[0]} and {amounts[1]}")
+        assert not fact_found(key, f"{amounts[0]} and {amounts[1] + 1}")

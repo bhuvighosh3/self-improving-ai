@@ -82,6 +82,25 @@ def resolve_world_fact(fact: dict, world: World | None, events_for: EventsLookup
                                            {"type": "text", "any": [household_label(h, hh)]},
                                            {"type": "number", "value": -loss, "tol": 0.01}],
                 "why": f"{ticker} in {h['name']}, down {-loss:,}"}
+    if kind == "risk_group_math":
+        group = [h for h in hh if h["risk"] == fact["risk"]]
+        if len(group) < 3 or any(not h["positions"] for h in group):
+            raise ValueError("Missing households or positions for risk group")
+        totals = sorted(sum(p["market_value"] for p in h["positions"]) for h in group)
+        positions = [p for h in group for p in h["positions"]]
+        losers = [p for p in positions if p["market_value"] < p["cost_basis"]]
+        underwater = sum(p["market_value"] for p in losers)
+        basis = sum(p["cost_basis"] for p in losers)
+        drop = underwater * 0.12
+        amounts = {
+            "concentration": (sum(totals[-2:]), sum(totals[:-2])),
+            "gross_losses": (basis, basis - underwater),
+            "pooled_basis": (sum(p["cost_basis"] for p in positions), sum(totals)),
+            "shock": (drop, sum(totals) - drop),
+        }[fact["metric"]]
+        return {"type": "every", "why": f"{fact['metric']} dollar amounts: {amounts}",
+                "facts": [{"type": "number", "value": n, "tol": 0.500001 / max(abs(n), 1)}
+                          for n in amounts]}
     if kind == "risk_group_leader":
         group = sorted((h for h in hh if h["risk"] == fact["risk"]), key=lambda h: -h["total"])
         lead, second = group[0], group[1]
@@ -98,7 +117,7 @@ def resolve_world_fact(fact: dict, world: World | None, events_for: EventsLookup
     raise ValueError(f"Unknown world fact: {kind}")
 
 
-_WORLD_FACTS = {"aum_total", "largest_position_loss", "risk_group_leader", "clients_without_events"}
+_WORLD_FACTS = {"aum_total", "largest_position_loss", "risk_group_leader", "risk_group_math", "clients_without_events"}
 
 
 def resolve_fact(fact: dict, events_for: EventsLookup | None, today: date, world: World | None = None) -> dict:

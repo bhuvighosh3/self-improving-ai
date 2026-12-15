@@ -13,7 +13,7 @@ from self_improving_ai.evaluation.copilot.scoring import STAGES, score_case, sum
 
 # Facts resolved from live data at scoring time; events_window and next_client_total use it to
 # list every household instead of a fixed set.
-_WORLD_FACT_TYPES = {"aum_total", "largest_position_loss", "risk_group_leader", "clients_without_events",
+_WORLD_FACT_TYPES = {"aum_total", "largest_position_loss", "risk_group_leader", "risk_group_math", "clients_without_events",
                      "events_window", "next_client_total"}
 
 GOLDEN_PATH = Path(__file__).resolve().parents[2] / "data/orchestrator/golden_copilot.json"

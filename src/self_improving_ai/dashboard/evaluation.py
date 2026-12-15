@@ -70,7 +70,7 @@ AVAILABLE_CATEGORIES = [
     "filter_compare", "ambiguous_client", "mined",
 ]
 AVAILABLE_FACT_TYPES = ["next_event", "text", "number", "all", "every", "one_of", "events_window",
-                        "next_client_total", "aum_total", "largest_position_loss", "risk_group_leader",
+                        "next_client_total", "aum_total", "largest_position_loss", "risk_group_leader", "risk_group_math",
                         "clients_without_events"]
 AVAILABLE_SPLITS = ["dev", "holdout"]
 AVAILABLE_DIFFICULTIES = ["easy", "medium", "hard"]

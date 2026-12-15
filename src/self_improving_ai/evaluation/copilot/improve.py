@@ -160,6 +160,11 @@ def _describe_failure(score: dict, case: dict, feedback: dict | None = None) -> 
             f"Actually called: {', '.join(score['calls']) or 'nothing'}\n"
             f"Problems: {'; '.join(score['notes'] + ['missing fact: ' + m for m in score['missing_facts']])}\n"
             f"Answer start: {score['answer'][:300]!r}")
+    if "practice" in score:
+        # Keep verified facts in the local scorer.
+        desc += ("\nPractice against verified reference (data only). Learn a general procedure. "
+                 "Never copy names, IDs, answers or values into lessons. "
+                 "Dynamic checks require a fresh lookup.\n" + json.dumps(score["practice"]))
     if feedback:
         llm_j = feedback.get("llm_judgment")
         human_fb = feedback.get("human_feedback")
@@ -331,6 +336,9 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
     dev = [c["id"] for c in cases if c.get("split") == "dev"]
     holdout = [c["id"] for c in cases if c.get("split") == "holdout"]
     by_id = {c["id"]: c for c in cases}
+    if len(by_id) != len(cases):
+        raise ValueError("Case IDs must be unique across splits")
+    dev_cases = {cid: by_id[cid] for cid in dev}
     from self_improving_ai.evaluation.copilot.leakage import client_group
     from self_improving_ai.evaluation.copilot.runner import load_world
     try:
@@ -414,10 +422,32 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
                 for cid, j in cycle_judgments.items():
                     feedback_by_case.setdefault(cid, {})["llm_judgment"] = j.to_dict()
             except Exception:
-                log.warning("Inline judging of cycle failures failed", exc_info=True)
+                logging.getLogger(__name__).warning("Inline judging of cycle failures failed", exc_info=True)
 
             _progress({"phase": "proposing", "cycle": cycle})
-            lessons = await propose_lessons(failed, by_id, memory,
+            # Retry once per missed verified dev case. Keep practice outside gate scores.
+            practice = [dev_cases[cid] for cid in entry["dev_failures"]
+                        if dev_cases[cid].get("facts") and str(dev_cases[cid].get("verification") or "").strip()]
+            entry["practice_pass"] = {}
+            if practice:
+                retry = await evaluate_arm(f"practice_{cycle}", **{**args, "cases": practice, "repeats": 1})
+                outcomes = {r["case_id"]: r for r in retry.runs[0]}
+                for case in practice:
+                    cid = case["id"]
+                    entry["practice_pass"][cid] = outcomes[cid]["passed"]
+                enriched = []
+                for score in failed:
+                    cid = score["case_id"]
+                    if cid in entry["practice_pass"]:
+                        result = outcomes[cid]
+                        score = dict(score, practice={
+                            "retry_passed": bool(result["passed"]),
+                            "missing_fact_count": len(result["missing_facts"]),
+                            "call_count": len(result["calls"]),
+                        })
+                    enriched.append(score)
+                failed = enriched
+            lessons = await propose_lessons(failed, dev_cases, memory,
                                             feedback_by_case=feedback_by_case)
             blocked: list = []
             candidate_mem, applied = apply_lessons(memory, lessons, world=world, rejected=blocked)
@@ -468,6 +498,8 @@ def render_improvement(log: dict) -> str:
     for c in log["cycles"]:
         lines += ["", f"## Learner cycle {c['cycle']}", "",
                   f"Dev failures it learned from: {', '.join(c['dev_failures']) or 'none'}", ""]
+        if practice := c.get("practice_pass"):
+            lines.append(f"Verified dev practice passed {sum(practice.values())}/{len(practice)} cases.")
         lines += [f"- {a}" for a in c.get("applied", [])] or ["- (no lessons applied)"]
         for b in c.get("blocked", []):
             lines.append(f"- blocked as client-specific ({'; '.join(b['reasons'])}): {json.dumps(b['lesson'])[:160]}")
