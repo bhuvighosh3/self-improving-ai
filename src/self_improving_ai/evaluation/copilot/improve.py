@@ -372,6 +372,15 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
     try:
         set_context_fixes(False)
         use_memory(OrchestratorMemory())
+        if not baseline_batch_id:
+            from self_improving_ai.eval_store import _get_store
+            es = _get_store()
+            if es:
+                batches = es.list_batches()
+                complete = [b for b in batches if b.get("status") == "complete"]
+                if complete:
+                    baseline_batch_id = complete[0]["batch_id"]
+                    log.info("Auto-selected baseline batch: %s", baseline_batch_id)
         if baseline_batch_id:
             _progress({"phase": "loading_baseline", "arm": "baseline", "cycle": 0})
             from self_improving_ai.eval_store import _get_store
