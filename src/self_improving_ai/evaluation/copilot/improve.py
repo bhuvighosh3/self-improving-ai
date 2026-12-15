@@ -378,7 +378,7 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
         return _cb
 
     try:
-        set_context_fixes(False)
+        set_context_fixes(True)
         use_memory(OrchestratorMemory())
         if baseline_batch_id:
             _progress({"phase": "loading_baseline", "arm": "baseline", "cycle": 0})
@@ -391,21 +391,13 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
                 raise RuntimeError(f"No results found for batch {baseline_batch_id}")
             valid_ids = set(c["id"] for c in cases)
             baseline = _arm_from_batch("baseline", batch_results, valid_ids)
+            record(baseline)
+            incumbent = baseline
         else:
             _progress({"phase": "evaluating", "arm": "baseline", "cycle": 0})
             baseline = await evaluate_arm("baseline", **args, on_progress=_arm_progress("baseline"))
-        record(baseline)
-
-        _progress({"phase": "evaluating", "arm": "hand_fixes", "cycle": 0})
-        set_context_fixes(True)
-        hand = await evaluate_arm("hand_fixes", **args, on_progress=_arm_progress("hand_fixes"))
-        record(hand)
-        if learner_start == "baseline":
-            # Learn without the hand fixes: can the learner find comparable fixes from failures alone?
-            set_context_fixes(False)
+            record(baseline)
             incumbent = baseline
-        else:
-            incumbent = hand
         memory = OrchestratorMemory()
         scratch_store.adopt(memory, reason=f"{learner_start}, empty memory")
 
