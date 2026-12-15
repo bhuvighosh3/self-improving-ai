@@ -597,20 +597,76 @@ def _build_result_payload(result: dict, report_md: str = "") -> dict:
 async def get_improvement_status():
     if _improvement_progress:
         return _improvement_progress
+    # Try Firestore first, then disk
+    store = _get_eval_store()
+    if store:
+        try:
+            runs = store.list_improvements(limit=1)
+            if runs:
+                run = runs[0]
+                return {
+                    "status": "complete", "phase": "done",
+                    "result": {k: v for k, v in run.items() if k not in ("run_id", "created_at", "status")},
+                }
+        except Exception:
+            log.warning("Firestore improvement load failed", exc_info=True)
     disk = _load_last_improvement_from_disk()
     if disk:
         return disk
     return {"status": "idle"}
 
 
+@router.get("/improve/history")
+async def list_improvement_history():
+    store = _get_eval_store()
+    if store:
+        try:
+            runs = store.list_improvements(limit=20)
+            return {"runs": [{
+                "run_id": r.get("run_id", ""),
+                "created_at": r.get("created_at", ""),
+                "final_arm": r.get("final_arm", ""),
+                "baseline_pass": (r.get("arms", {}).get("baseline", {}) or {}).get("holdout_pass"),
+                "final_pass": (r.get("arms", {}).get(r.get("final_arm", ""), {}) or {}).get("holdout_pass"),
+                "cycles": len(r.get("cycles", [])),
+            } for r in runs]}
+        except Exception:
+            log.warning("Firestore improvement history failed", exc_info=True)
+    return {"runs": []}
+
+
 @router.get("/improve/report")
 async def get_improvement_report():
     if _improvement_progress and _improvement_progress.get("result", {}).get("report_md"):
         return {"report_md": _improvement_progress["result"]["report_md"]}
+    store = _get_eval_store()
+    if store:
+        try:
+            runs = store.list_improvements(limit=1)
+            if runs and runs[0].get("report_md"):
+                return {"report_md": runs[0]["report_md"]}
+        except Exception:
+            pass
     disk = _load_last_improvement_from_disk()
     if disk and disk.get("result", {}).get("report_md"):
         return {"report_md": disk["result"]["report_md"]}
     return {"report_md": ""}
+
+
+@router.get("/improve/{run_id}")
+async def get_improvement_run(run_id: str):
+    store = _get_eval_store()
+    if store:
+        try:
+            run = store.get_improvement(run_id)
+            if run:
+                return {
+                    "status": "complete", "phase": "done",
+                    "result": {k: v for k, v in run.items() if k not in ("run_id", "created_at", "status")},
+                }
+        except Exception:
+            log.warning("Firestore improvement load failed for %s", run_id, exc_info=True)
+    raise HTTPException(404, f"Improvement run {run_id} not found")
 
 
 @router.post("/improve")
@@ -645,11 +701,24 @@ async def trigger_improvement(body: ImprovementRequest):
                 on_progress=_on_progress,
             )
             report_md = render_improvement(result)
+            payload = _build_result_payload(result, report_md)
             _improvement_progress = {
                 "status": "complete", "phase": "done",
                 "out_dir": str(out_dir),
-                "result": _build_result_payload(result, report_md),
+                "result": payload,
             }
+            # Persist to Firestore
+            try:
+                store = _get_eval_store()
+                if store:
+                    run_id = out_dir.name
+                    store.save_improvement(run_id, {
+                        "created_at": datetime.now().isoformat(timespec="seconds"),
+                        "status": "complete",
+                        **payload,
+                    })
+            except Exception:
+                log.warning("Failed to persist improvement to Firestore", exc_info=True)
         except Exception:
             log.exception("Improvement loop failed")
             _improvement_progress = {"status": "failed", "phase": "error"}

@@ -565,6 +565,8 @@ function ImprovementPanel() {
   const [running, setRunning] = useState(false);
   const [expandedCycles, setExpandedCycles] = useState({});
   const [showReport, setShowReport] = useState(false);
+  const [history, setHistory] = useState([]);
+  const [showHistory, setShowHistory] = useState(false);
   const pollRef = useRef(null);
 
   function startPolling() {
@@ -579,9 +581,27 @@ function ImprovementPanel() {
           clearInterval(pollRef.current);
           pollRef.current = null;
           setRunning(false);
+          loadHistory();
         }
       } catch { /* ignore */ }
     }, 5000);
+  }
+
+  function loadHistory() {
+    fetch("/api/evaluation/improve/history").then(r => r.json()).then(data => {
+      setHistory(data.runs || []);
+    }).catch(() => {});
+  }
+
+  async function viewHistoryRun(runId) {
+    try {
+      const r = await fetch(`/api/evaluation/improve/${runId}`);
+      if (r.ok) {
+        const data = await r.json();
+        setStatus(data);
+        setShowHistory(false);
+      }
+    } catch { /* ignore */ }
   }
 
   useEffect(() => {
@@ -594,6 +614,7 @@ function ImprovementPanel() {
         setStatus(data);
       }
     }).catch(() => {});
+    loadHistory();
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
   }, []);
 
@@ -830,6 +851,46 @@ function ImprovementPanel() {
             Run the improvement harness to automatically discover and test lessons from eval failures.
             It evaluates baseline, applies context fixes, then iterates: propose lessons from failures, evaluate the candidate, and gate on holdout.
           </p>
+        )}
+
+        {/* History */}
+        {history.length > 0 && (
+          <div style={{marginTop:16, borderTop:"1px solid var(--border)", paddingTop:12}}>
+            <button className="eval-btn-sm" onClick={() => setShowHistory(p => !p)} style={{marginBottom:showHistory ? 10 : 0}}>
+              {showHistory ? "Hide past runs" : `Past runs (${history.length})`}
+            </button>
+            {showHistory && (
+              <table className="eval-table" style={{fontSize:12}}>
+                <thead>
+                  <tr>
+                    <th>Run</th>
+                    <th>Date</th>
+                    <th>Result</th>
+                    <th>Baseline</th>
+                    <th>Final</th>
+                    <th>Cycles</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.map(h => {
+                    const improved = h.final_pass != null && h.baseline_pass != null && h.final_pass > h.baseline_pass;
+                    return (
+                      <tr key={h.run_id}>
+                        <td style={{fontFamily:"monospace", fontSize:11}}>{h.run_id?.replace("improve_","")}</td>
+                        <td>{h.created_at ? new Date(h.created_at).toLocaleDateString() : "—"}</td>
+                        <td><span className={`chip ${improved ? "pass" : "unchanged"}`} style={{fontSize:10}}>{h.final_arm || "—"}</span></td>
+                        <td>{h.baseline_pass != null ? pct(h.baseline_pass) : "—"}</td>
+                        <td>{h.final_pass != null ? pct(h.final_pass) : "—"}</td>
+                        <td>{h.cycles ?? "—"}</td>
+                        <td><button className="eval-btn-sm" onClick={() => viewHistoryRun(h.run_id)}>View</button></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
         )}
       </div>
     </div>

@@ -100,6 +100,28 @@ class EvalStore:
             result.setdefault(bid, {})[cid] = data
         return {"schema_version": 1, "feedback": result}
 
+    # --- Improvement runs ---
+
+    _IMPROVEMENTS = "improvement_runs"
+
+    def save_improvement(self, run_id: str, payload: dict) -> None:
+        self.db.collection(self._IMPROVEMENTS).document(run_id).set(payload)
+
+    def list_improvements(self, limit: int = 20) -> list[dict]:
+        try:
+            docs = (self.db.collection(self._IMPROVEMENTS)
+                    .order_by("created_at", direction="DESCENDING")
+                    .limit(limit).get())
+        except Exception:
+            docs = self.db.collection(self._IMPROVEMENTS).limit(limit).get()
+        runs = [{"run_id": d.id, **d.to_dict()} for d in docs]
+        runs.sort(key=lambda r: r.get("created_at", ""), reverse=True)
+        return runs
+
+    def get_improvement(self, run_id: str) -> dict | None:
+        doc = self.db.collection(self._IMPROVEMENTS).document(run_id).get()
+        return {"run_id": doc.id, **doc.to_dict()} if doc.exists else None
+
 
 def _get_store() -> EvalStore | None:
     try:
