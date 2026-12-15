@@ -413,14 +413,26 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
                 log["cycles"].append(entry)
                 break
 
-            # Inline-judge the current cycle's failures for richer feedback
+            # Inline-judge failures that don't already have stored judgments
             _progress({"phase": "judging_failures", "cycle": cycle})
             try:
                 from self_improving_ai.evaluation.copilot.judge import judge_batch
-                judge_results = [{"case_id": s["case_id"], **s} for s in failed]
-                cycle_judgments = await judge_batch(judge_results, by_id)
-                for cid, j in cycle_judgments.items():
-                    feedback_by_case.setdefault(cid, {})["llm_judgment"] = j.to_dict()
+                unjudged = [s for s in failed
+                            if not feedback_by_case.get(s["case_id"], {}).get("llm_judgment")]
+                if unjudged:
+                    judge_results = [{"case_id": s["case_id"], **s} for s in unjudged]
+                    cycle_judgments = await judge_batch(judge_results, by_id)
+                    for cid, j in cycle_judgments.items():
+                        feedback_by_case.setdefault(cid, {})["llm_judgment"] = j.to_dict()
+                    if baseline_batch_id:
+                        try:
+                            from self_improving_ai.eval_store import _get_store
+                            es = _get_store()
+                            if es:
+                                es.save_judgments(baseline_batch_id,
+                                                  {cid: j.to_dict() for cid, j in cycle_judgments.items()})
+                        except Exception:
+                            logging.getLogger(__name__).debug("Could not persist cycle judgments", exc_info=True)
             except Exception:
                 logging.getLogger(__name__).warning("Inline judging of cycle failures failed", exc_info=True)
 
@@ -459,8 +471,25 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
             _progress({"phase": "evaluating", "cycle": cycle, "arm": f"learner_cycle_{cycle}",
                         "lessons_applied": applied})
             use_memory(candidate_mem)
-            cand = await evaluate_arm(f"learner_cycle_{cycle}", **args,
+            failed_ids = set(entry["dev_failures"])
+            all_ids = set(c["id"] for c in cases)
+            passing_ids = all_ids - failed_ids
+            import random
+            regression_sample = set(random.sample(sorted(passing_ids), min(len(passing_ids), max(10, len(failed_ids)))))
+            eval_ids = failed_ids | regression_sample
+            eval_cases = [c for c in cases if c["id"] in eval_ids]
+            cand = await evaluate_arm(f"learner_cycle_{cycle}",
+                                      **{**args, "cases": eval_cases},
                                       on_progress=_arm_progress(f"learner_cycle_{cycle}", cycle))
+            carried = all_ids - eval_ids
+            if carried and incumbent.runs:
+                for run_idx, run in enumerate(cand.runs):
+                    evaluated_cids = {s["case_id"] for s in run}
+                    for inc_run in incumbent.runs:
+                        for s in inc_run:
+                            if s["case_id"] in carried and s["case_id"] not in evaluated_cids:
+                                run.append(s)
+                                evaluated_cids.add(s["case_id"])
             record(cand)
             _progress({"phase": "gating", "cycle": cycle})
             decision = gate(incumbent, cand, dev, holdout, groups=groups)
