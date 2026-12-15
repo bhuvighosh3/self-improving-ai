@@ -619,7 +619,9 @@ function ImprovementPanel() {
     }).catch(() => {});
     loadHistory();
     fetch("/api/evaluation/batches").then(r => r.json()).then(data => {
-      setAvailableBatches((data || []).filter(b => b.status === "complete"));
+      const complete = (data || []).filter(b => b.status === "complete");
+      setAvailableBatches(complete);
+      if (complete.length > 0 && !selectedBaseline) setSelectedBaseline(complete[0].batch_id);
     }).catch(() => {});
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
   }, []);
