@@ -546,30 +546,8 @@ class ImprovementRequest(BaseModel):
     baseline_batch_id: str | None = None
 
 
-def _load_last_improvement_from_disk() -> dict | None:
-    """Load the most recent improvement result from disk (survives server restarts)."""
-    if not BATCHES_DIR.exists():
-        return None
-    dirs = sorted(BATCHES_DIR.glob("improve_*"), reverse=True)
-    for d in dirs:
-        imp_file = d / "improvement.json"
-        report_file = d / "report.md"
-        if imp_file.exists():
-            try:
-                result = json.loads(imp_file.read_text(encoding="utf-8"))
-                report_md = report_file.read_text(encoding="utf-8") if report_file.exists() else ""
-                return {
-                    "status": "complete", "phase": "done",
-                    "out_dir": str(d),
-                    "result": _build_result_payload(result, report_md),
-                }
-            except Exception:
-                log.warning("Failed to load improvement from %s", d, exc_info=True)
-    return None
-
-
 def _build_result_payload(result: dict, report_md: str = "") -> dict:
-    """Build the rich result payload from a raw improvement log."""
+    """Build the full result payload from a raw improvement log."""
     return {
         "final_arm": result.get("final", ""),
         "dev_cases": result.get("dev_cases", 0),
@@ -584,12 +562,13 @@ def _build_result_payload(result: dict, report_md: str = "") -> dict:
         "cycles": [{
             "cycle": c["cycle"],
             "dev_failures": c.get("dev_failures", []),
-            "proposed": len(c.get("proposed", [])),
+            "proposed": c.get("proposed", []),
             "applied": c.get("applied", []),
-            "blocked": [{"reasons": b.get("reasons", [])} for b in c.get("blocked", [])],
+            "blocked": c.get("blocked", []),
             "gate": c.get("gate", {}),
             "decision": c.get("decision", ""),
         } for c in result.get("cycles", [])],
+        "learned_memory": result.get("learned_memory", {}),
         "report_md": report_md,
     }
 
@@ -598,7 +577,6 @@ def _build_result_payload(result: dict, report_md: str = "") -> dict:
 async def get_improvement_status():
     if _improvement_progress:
         return _improvement_progress
-    # Try Firestore first, then disk
     store = _get_eval_store()
     if store:
         try:
@@ -611,9 +589,6 @@ async def get_improvement_status():
                 }
         except Exception:
             log.warning("Firestore improvement load failed", exc_info=True)
-    disk = _load_last_improvement_from_disk()
-    if disk:
-        return disk
     return {"status": "idle"}
 
 
@@ -648,10 +623,90 @@ async def get_improvement_report():
                 return {"report_md": runs[0]["report_md"]}
         except Exception:
             pass
-    disk = _load_last_improvement_from_disk()
-    if disk and disk.get("result", {}).get("report_md"):
-        return {"report_md": disk["result"]["report_md"]}
     return {"report_md": ""}
+
+
+@router.get("/improve/memory")
+async def get_active_memory():
+    """Get the currently active orchestrator memory from Firestore."""
+    store = _get_eval_store()
+    if not store:
+        raise HTTPException(503, "Firestore unavailable")
+    mem = store.get_active_memory()
+    version = store.get_active_memory_version()
+    if mem is None:
+        return {"active": False, "version": None, "memory": {}}
+    return {"active": True, "version": version, "memory": mem}
+
+
+@router.get("/improve/memory/versions")
+async def list_memory_versions():
+    """List all orchestrator memory versions in Firestore."""
+    store = _get_eval_store()
+    if not store:
+        raise HTTPException(503, "Firestore unavailable")
+    return {"versions": store.list_memory_versions()}
+
+
+@router.post("/improve/promote")
+async def promote_improvement(run_id: str | None = None):
+    """Promote the best learned memory from an improvement run to the live copilot.
+
+    Checks: final arm is a learner, gate passed (statistically significant), learned_memory exists.
+    Writes to both Firestores via DualEvalStore.
+    """
+    from self_improving_ai.eval_store import _get_dual_store
+    store = _get_eval_store()
+    if not store:
+        raise HTTPException(503, "Firestore unavailable")
+
+    if run_id:
+        run = store.get_improvement(run_id)
+    else:
+        runs = store.list_improvements(limit=1)
+        run = runs[0] if runs else None
+
+    if not run:
+        raise HTTPException(404, "No improvement run found")
+
+    final_arm = run.get("final_arm", "")
+    if not final_arm.startswith("learner"):
+        return {"promoted": False, "reason": f"Final arm is '{final_arm}', not a learner cycle"}
+
+    cycles = run.get("cycles", [])
+    last_gate = None
+    for c in reversed(cycles):
+        if c.get("gate", {}).get("adopt") is True:
+            last_gate = c["gate"]
+            break
+
+    if not last_gate:
+        return {"promoted": False, "reason": "No cycle passed the statistical gate (p < 0.05, gain >= 1pp, no regressions)"}
+
+    learned = run.get("learned_memory")
+    if not learned:
+        return {"promoted": False, "reason": "No learned memory found in this run"}
+
+    from self_improving_ai.agents.orchestrator.memory import OrchestratorMemory
+    memory = OrchestratorMemory.from_dict(learned)
+
+    dual = _get_dual_store()
+    if not dual:
+        raise HTTPException(503, "Firestore unavailable for promotion")
+    active = dual.get_active_memory_version()
+    memory.version = (active + 1) if active else 1
+    dual.save_memory_version(memory.version, memory.to_dict(),
+                             reason=f"promoted from improvement run {run.get('run_id', '?')}",
+                             gate=last_gate)
+    dual.set_active_memory(memory.version)
+
+    return {
+        "promoted": True,
+        "version": memory.version,
+        "final_arm": final_arm,
+        "gate": last_gate,
+        "memory_size": memory.size(),
+    }
 
 
 @router.get("/improve/{run_id}")
@@ -685,6 +740,7 @@ async def trigger_improvement(body: ImprovementRequest):
         global _improvement_progress
         from self_improving_ai.evaluation.copilot.improve import render_improvement, run_improvement
         from self_improving_ai.evaluation.copilot.runner import load_golden
+        from self_improving_ai.eval_store import _get_dual_store
 
         def _on_progress(event: dict):
             global _improvement_progress
@@ -706,15 +762,13 @@ async def trigger_improvement(body: ImprovementRequest):
             payload = _build_result_payload(result, report_md)
             _improvement_progress = {
                 "status": "complete", "phase": "done",
-                "out_dir": str(out_dir),
                 "result": payload,
             }
-            # Persist to Firestore
             try:
-                store = _get_eval_store()
-                if store:
+                dual = _get_dual_store()
+                if dual:
                     run_id = out_dir.name
-                    store.save_improvement(run_id, {
+                    dual.save_improvement(run_id, {
                         "created_at": datetime.now().isoformat(timespec="seconds"),
                         "status": "complete",
                         **payload,
@@ -729,7 +783,6 @@ async def trigger_improvement(body: ImprovementRequest):
     _running_tasks.add(task)
     def _cleanup(t):
         _running_tasks.discard(t)
-        # Clear progress after 10 minutes so the result stays visible
     task.add_done_callback(_cleanup)
     return {"status": "started", "message": "Improvement loop started in background."}
 

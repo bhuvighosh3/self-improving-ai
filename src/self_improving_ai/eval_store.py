@@ -122,10 +122,105 @@ class EvalStore:
         doc = self.db.collection(self._IMPROVEMENTS).document(run_id).get()
         return {"run_id": doc.id, **doc.to_dict()} if doc.exists else None
 
+    # --- Orchestrator memory (Firestore-backed versioned store) ---
+
+    _MEMORY = "orchestrator_memory"
+
+    def save_memory_version(self, version: int, memory_dict: dict, reason: str, **details) -> None:
+        self.db.collection(self._MEMORY).document(f"v{version:03d}").set({
+            "version": version, "memory": memory_dict,
+            "reason": reason, "created_at": datetime.now().isoformat(timespec="seconds"),
+            **details,
+        })
+
+    def set_active_memory(self, version: int) -> None:
+        self.db.collection(self._MEMORY).document("ACTIVE").set({"version": version})
+
+    def get_active_memory_version(self) -> int | None:
+        doc = self.db.collection(self._MEMORY).document("ACTIVE").get()
+        return doc.to_dict()["version"] if doc.exists else None
+
+    def get_active_memory(self) -> dict | None:
+        version = self.get_active_memory_version()
+        if version is None:
+            return None
+        doc = self.db.collection(self._MEMORY).document(f"v{version:03d}").get()
+        return doc.to_dict()["memory"] if doc.exists else None
+
+    def get_memory_version(self, version: int) -> dict | None:
+        doc = self.db.collection(self._MEMORY).document(f"v{version:03d}").get()
+        return doc.to_dict()["memory"] if doc.exists else None
+
+    def list_memory_versions(self, limit: int = 20) -> list[dict]:
+        docs = self.db.collection(self._MEMORY).limit(limit + 1).get()
+        out = []
+        for d in docs:
+            if d.id == "ACTIVE":
+                continue
+            data = d.to_dict()
+            out.append({"version": data.get("version", 0), "reason": data.get("reason", ""),
+                        "created_at": data.get("created_at", "")})
+        out.sort(key=lambda r: r.get("version", 0), reverse=True)
+        return out[:limit]
+
 
 def _get_store() -> EvalStore | None:
     try:
         return EvalStore()
     except Exception:
         log.warning("Firestore unavailable for eval store")
+        return None
+
+
+class DualEvalStore:
+    """Writes to both Firestore projects for consistency. Reads from primary only."""
+
+    def __init__(self):
+        from self_improving_ai.config import settings
+        self.primary = EvalStore()
+        try:
+            proj = settings.google_cloud_project or ""
+            other = "self-improving-ai-513000" if "513915" in proj else "self-improving-ai-513915"
+            self.secondary = EvalStore(project=other)
+        except Exception:
+            self.secondary = None
+
+    def __getattr__(self, name):
+        return getattr(self.primary, name)
+
+    def _dual_write(self, method: str, *args, **kwargs):
+        getattr(self.primary, method)(*args, **kwargs)
+        if self.secondary:
+            try:
+                getattr(self.secondary, method)(*args, **kwargs)
+            except Exception:
+                log.warning("Secondary Firestore %s failed", method)
+
+    def save_improvement(self, run_id: str, payload: dict) -> None:
+        self._dual_write("save_improvement", run_id, payload)
+
+    def save_memory_version(self, version: int, memory_dict: dict, reason: str, **details) -> None:
+        self._dual_write("save_memory_version", version, memory_dict, reason, **details)
+
+    def set_active_memory(self, version: int) -> None:
+        self._dual_write("set_active_memory", version)
+
+    def save_batch(self, batch_id: str, summary: dict) -> None:
+        self._dual_write("save_batch", batch_id, summary)
+
+    def save_results(self, batch_id: str, results: list[dict]) -> None:
+        self._dual_write("save_results", batch_id, results)
+
+    def save_judgments(self, batch_id: str, judgments: dict[str, dict]) -> None:
+        self._dual_write("save_judgments", batch_id, judgments)
+
+    def save_feedback(self, batch_id: str, case_id: str, feedback: dict) -> None:
+        self._dual_write("save_feedback", batch_id, case_id, feedback)
+
+
+def _get_dual_store() -> DualEvalStore | None:
+    try:
+        return DualEvalStore()
+    except Exception:
+        log.warning("Firestore unavailable for dual eval store")
         return None

@@ -569,6 +569,7 @@ function ImprovementPanel() {
   const [showHistory, setShowHistory] = useState(false);
   const [availableBatches, setAvailableBatches] = useState([]);
   const [selectedBaseline, setSelectedBaseline] = useState("");
+  const [promoteMsg, setPromoteMsg] = useState(null);
   const pollRef = useRef(null);
 
   function startPolling() {
@@ -646,6 +647,22 @@ function ImprovementPanel() {
       return;
     }
     startPolling();
+  }
+
+  async function promoteRun(runId) {
+    setPromoteMsg(null);
+    try {
+      const url = runId ? `/api/evaluation/improve/promote?run_id=${encodeURIComponent(runId)}` : "/api/evaluation/improve/promote";
+      const r = await fetch(url, { method: "POST" });
+      const data = await r.json();
+      if (data.promoted) {
+        setPromoteMsg({ ok: true, text: `Promoted to v${data.version} (${data.final_arm}, ${Object.values(data.memory_size || {}).reduce((a, b) => a + b, 0)} lessons)` });
+      } else {
+        setPromoteMsg({ ok: false, text: data.reason || "Not promoted" });
+      }
+    } catch (e) {
+      setPromoteMsg({ ok: false, text: `Error: ${e.message}` });
+    }
   }
 
   const toggleCycle = (i) => setExpandedCycles(p => ({ ...p, [i]: !p[i] }));
@@ -864,6 +881,18 @@ function ImprovementPanel() {
           </div>
         )}
 
+        {promoteMsg && (
+          <div style={{marginTop:8, padding:"8px 12px", borderRadius:6, fontSize:12, background: promoteMsg.ok ? "rgba(16,185,129,0.12)" : "rgba(239,68,68,0.12)", color: promoteMsg.ok ? "#059669" : "#dc2626"}}>
+            {promoteMsg.text}
+          </div>
+        )}
+
+        {!running && result && finalArm?.startsWith("learner") && (
+          <button className="eval-btn" style={{marginTop:8, background:"var(--accent)"}} onClick={() => promoteRun()}>
+            Promote to Live Copilot
+          </button>
+        )}
+
         {!running && !result && (
           <p style={{fontSize:13, color:"var(--muted)"}}>
             Run the improvement harness to automatically discover and test lessons from eval failures.
@@ -901,7 +930,10 @@ function ImprovementPanel() {
                         <td>{h.baseline_pass != null ? pct(h.baseline_pass) : "—"}</td>
                         <td>{h.final_pass != null ? pct(h.final_pass) : "—"}</td>
                         <td>{h.cycles ?? "—"}</td>
-                        <td><button className="eval-btn-sm" onClick={() => viewHistoryRun(h.run_id)}>View</button></td>
+                        <td style={{display:"flex", gap:4}}>
+                          <button className="eval-btn-sm" onClick={() => viewHistoryRun(h.run_id)}>View</button>
+                          {h.final_arm?.startsWith("learner") && <button className="eval-btn-sm" style={{background:"var(--accent)"}} onClick={() => promoteRun(h.run_id)}>Promote</button>}
+                        </td>
                       </tr>
                     );
                   })}

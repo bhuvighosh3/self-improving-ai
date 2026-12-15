@@ -340,7 +340,7 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
     groups = {c["id"]: client_group(c, world) for c in cases} if world else None
     runner = build_runner()
     args = dict(cases=cases, out_dir=out_dir, repeats=repeats, concurrency=concurrency, timeout_s=timeout_s, runner=runner)
-    store = MemoryStore(out_dir / "memory")
+    scratch_store = MemoryStore(out_dir / "memory")
     log = {"repeats": repeats, "dev_cases": len(dev), "holdout_cases": len(holdout), "learner_start": learner_start,
            "arms": {}, "cycles": []}
 
@@ -350,7 +350,6 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
             "mean_calls": arm.mean_calls(dev + holdout),
             "stages": {k: arm.stage(k, dev + holdout) for k in ("tools", "args", "order", "forbidden", "calls", "facts", "leak")},
             "case_pass": arm.case_pass(dev + holdout)}
-        (out_dir / "improvement.json").write_text(json.dumps(log, indent=2, default=str), encoding="utf-8")
 
     def _progress(event: dict):
         if on_progress:
@@ -392,7 +391,7 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
         else:
             incumbent = hand
         memory = OrchestratorMemory()
-        store.adopt(memory, reason=f"{learner_start}, empty memory")
+        scratch_store.adopt(memory, reason=f"{learner_start}, empty memory")
 
         # Load feedback from Firestore (judgments + human) for enriching proposals
         feedback_by_case = _load_feedback_for_improvement()
@@ -438,21 +437,19 @@ async def run_improvement(cases: list[dict], out_dir: Path, *, repeats: int = 3,
             entry["gate"] = decision.to_dict()
             if decision.adopt:
                 memory, incumbent = candidate_mem, cand
-                store.adopt(memory, reason=f"cycle {cycle}", gate=decision.to_dict())
+                scratch_store.adopt(memory, reason=f"cycle {cycle}", gate=decision.to_dict())
             else:
-                store.reject(decision.reason, cycle=cycle, gate=decision.to_dict())
+                scratch_store.reject(decision.reason, cycle=cycle, gate=decision.to_dict())
                 use_memory(memory)
             log["cycles"].append(entry)
-            (out_dir / "improvement.json").write_text(json.dumps(log, indent=2, default=str), encoding="utf-8")
 
         log["final"] = incumbent.label
+        log["learned_memory"] = memory.to_dict()
         if promote and incumbent.label.startswith("learner"):
-            default_store().adopt(memory, reason="promoted from golden-set improvement run", run=str(out_dir))
+            default_store().adopt(memory, reason="promoted from golden-set improvement run")
     finally:
         use_memory(None)
         set_context_fixes(True)
-    (out_dir / "improvement.json").write_text(json.dumps(log, indent=2, default=str), encoding="utf-8")
-    (out_dir / "report.md").write_text(render_improvement(log), encoding="utf-8")
     return log
 
 
@@ -519,9 +516,28 @@ def main() -> None:
              and (a.set == "all" or (c.get("difficulty") == "hard") == (a.set == "hard"))]
     out = a.out or Path("results/copilot") / time.strftime("improve_%Y%m%d_%H%M%S")
     print(f"Improving on {len(cases)} cases -> {out}")
-    asyncio.run(run_improvement(cases, out, repeats=a.repeats, cycles=a.cycles, concurrency=a.concurrency,
-                                timeout_s=a.timeout, promote=a.promote, learner_start=a.learner_start))
-    print(f"Report: {out / 'report.md'}")
+    result = asyncio.run(run_improvement(cases, out, repeats=a.repeats, cycles=a.cycles, concurrency=a.concurrency,
+                                         timeout_s=a.timeout, promote=a.promote, learner_start=a.learner_start))
+    report_md = render_improvement(result)
+    print(report_md)
+    try:
+        from self_improving_ai.eval_store import _get_dual_store
+        store = _get_dual_store()
+        if store:
+            from datetime import datetime
+            run_id = out.name
+            store.save_improvement(run_id, {
+                "created_at": datetime.now().isoformat(timespec="seconds"),
+                "status": "complete",
+                "final_arm": result.get("final", ""),
+                "arms": result.get("arms", {}),
+                "cycles": result.get("cycles", []),
+                "learned_memory": result.get("learned_memory", {}),
+                "report_md": report_md,
+            })
+            print(f"Results saved to Firestore as {run_id}")
+    except Exception as exc:
+        print(f"Warning: could not save to Firestore: {exc}")
 
 
 if __name__ == "__main__":

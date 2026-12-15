@@ -380,9 +380,50 @@ class MemoryStore:
         return self.load(version)
 
 
-def default_store() -> MemoryStore:
-    from self_improving_ai.config import settings
+class FirestoreMemoryStore:
+    """Firestore-backed versioned memory store (survives container restarts)."""
 
+    def __init__(self):
+        from self_improving_ai.eval_store import _get_store
+        self._store = _get_store()
+
+    def active_version(self) -> int | None:
+        if not self._store:
+            return None
+        return self._store.get_active_memory_version()
+
+    def load(self, version: int | None = None) -> OrchestratorMemory:
+        if not self._store:
+            return OrchestratorMemory()
+        if version is None:
+            mem_dict = self._store.get_active_memory()
+        else:
+            mem_dict = self._store.get_memory_version(version)
+        return OrchestratorMemory.from_dict(mem_dict) if mem_dict else OrchestratorMemory()
+
+    def adopt(self, memory: OrchestratorMemory, reason: str, **details) -> int:
+        active = self.active_version()
+        memory.version = (active + 1) if active else 1
+        self._store.save_memory_version(memory.version, memory.to_dict(), reason, **details)
+        self._store.set_active_memory(memory.version)
+        return memory.version
+
+    def reject(self, reason: str, **details) -> None:
+        pass
+
+    def rollback(self, version: int, reason: str = "manual rollback") -> OrchestratorMemory:
+        self._store.set_active_memory(version)
+        return self.load(version)
+
+
+def default_store() -> MemoryStore | FirestoreMemoryStore:
+    try:
+        fs = FirestoreMemoryStore()
+        if fs._store:
+            return fs
+    except Exception:
+        pass
+    from self_improving_ai.config import settings
     return MemoryStore(Path(settings.data_dir).parent / "store" / "orchestrator_memory")
 
 
