@@ -370,7 +370,7 @@ def _requests_from_sessions(sessions: list[dict]) -> list[dict]:
 @app.get("/api/requests")
 async def list_requests():
     from self_improving_ai.session_store import list_sessions_meta
-    sessions = await run_in_threadpool(list_sessions_meta, "default_user")
+    sessions = await run_in_threadpool(list_sessions_meta, "advisor-001")
     return _requests_from_sessions(sessions)
 
 
@@ -405,7 +405,7 @@ async def get_stats():
     from self_improving_ai.session_store import list_sessions_meta
 
     clients = await run_in_threadpool(_load_clients)
-    sessions = await run_in_threadpool(list_sessions_meta, "default_user")
+    sessions = await run_in_threadpool(list_sessions_meta, "advisor-001")
     requests = _requests_from_sessions(sessions)
     agent_tool_counts = _count_agent_tools()
     total_tools = sum(agent_tool_counts.values())
