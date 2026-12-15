@@ -50,11 +50,15 @@ function Copilot({clients,allMessages,setAllMessages,busySessions,setBusySession
   const [renamingId,setRenamingId]=useState(null);
   const [renameText,setRenameText]=useState("");
   const [sessionsLoading,setSessionsLoading]=useState(false);
+  const [unreadSessions,setUnreadSessions]=useState(new Set());
+  const activeRef=useRef(activeSessionId);
+  useEffect(()=>{activeRef.current=activeSessionId;},[activeSessionId]);
   const conversationEnd=useRef(null);
   const msgs=allMessages.get(activeSessionId)||[];
   const setMsgs=fn=>{setAllMessages(prev=>{const next=new Map(prev);const cur=prev.get(activeSessionId)||[];next.set(activeSessionId,typeof fn==="function"?fn(cur):fn);return next;});};
   const busy=busySessions.has(activeSessionId);
   useEffect(()=>{conversationEnd.current?.scrollIntoView({behavior:"smooth",block:"end"})},[msgs,busy]);
+  useEffect(()=>{setUnreadSessions(prev=>{if(!prev.has(activeSessionId))return prev;const next=new Set(prev);next.delete(activeSessionId);return next;});},[activeSessionId]);
 
   useEffect(()=>{
     setSessionsLoading(true);
@@ -128,6 +132,7 @@ function Copilot({clients,allMessages,setAllMessages,busySessions,setBusySession
         setSessions(p=>p.map(s=>s.session_id===targetSid?{...s,title:s.message_count===0?t.slice(0,60):s.title,last_message_preview:(d.response||"").slice(0,100),message_count:(s.message_count||0)+1}:s));
       }
       updateMsgs(targetSid,p=>[...p.map((m,index)=>index===sourceIndex&&(d.brief||d.meeting_details)?{...m,meetingCompleted:true}:m),{role:"ai",text:d.response,intent:d.intent,agents:d.agents_used,steps:d.steps,client_id:d.client_id,mode:d.mode,brief:d.brief,meetingDetails:d.meeting_details,meetingResolution:d.meeting_resolution,meetingChoices:d.meeting_choices,time:ts()}]);
+      if(activeRef.current!==targetSid)setUnreadSessions(prev=>new Set([...prev,targetSid]));
     }catch(error){
       updateMsgs(sid,p=>[...p,{role:"err",text:error.message==="Failed to fetch"?"Could not reach the server. Please try again.":error.message,time:ts()}]);
     }
@@ -148,7 +153,7 @@ function Copilot({clients,allMessages,setAllMessages,busySessions,setBusySession
                 <input className="co-rename-input" value={renameText} onChange={e=>setRenameText(e.target.value)} onBlur={()=>renameSession(s.session_id)} onKeyDown={e=>{if(e.key==="Enter")renameSession(s.session_id);if(e.key==="Escape")setRenamingId(null);}} autoFocus onClick={e=>e.stopPropagation()}/>
               ):(
                 <>
-                  <div className="co-session-title">{busySessions.has(s.session_id)&&<span className="co-session-busy" title="Processing...">●</span>}{s.title||"New conversation"}</div>
+                  <div className="co-session-title">{busySessions.has(s.session_id)&&<span className="co-session-busy" title="Processing...">●</span>}{unreadSessions.has(s.session_id)&&<span className="co-session-unread" title="New response"/>}{s.title||"New conversation"}</div>
                   <div className="co-session-preview">{s.last_message_preview||""}</div>
                 </>
               )}

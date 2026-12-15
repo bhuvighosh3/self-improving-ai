@@ -494,7 +494,10 @@ tr:hover td { background: var(--surface-hover); }
 .co-session-item { padding: 10px 12px; border-radius: 8px; cursor: pointer; position: relative; margin-bottom: 2px; }
 .co-session-item:hover { background: var(--hover); }
 .co-session-item.active { background: var(--accent-soft, rgba(53,99,233,.1)); }
-.co-session-title { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 40px; }
+.co-session-title { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 40px; display: flex; align-items: center; gap: 6px; }
+.co-session-busy { color: var(--accent); font-size: 10px; flex-shrink: 0; animation: pulse-dot 1.4s ease-in-out infinite; }
+@keyframes pulse-dot { 0%,100% { opacity: .3; } 50% { opacity: 1; } }
+.co-session-unread { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
 .co-session-preview { font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 .co-session-actions { position: absolute; top: 8px; right: 8px; display: none; gap: 2px; }
 .co-session-item:hover .co-session-actions { display: flex; }
