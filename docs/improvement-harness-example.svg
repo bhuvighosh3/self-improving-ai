@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" font-family="system-ui, -apple-system, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#f1f5f9"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="720" height="400" rx="12" fill="url(#bg)" stroke="#e2e8f0" stroke-width="1"/>
+
+  <!-- Title -->
+  <text x="360" y="32" text-anchor="middle" font-size="15" font-weight="600" fill="#1e293b">Improvement Harness — Example Run</text>
+  <text x="360" y="50" text-anchor="middle" font-size="11" fill="#64748b">batch_20261221_002547 · 70 cases · 83% initial pass rate · ~14 min on Cloud Run</text>
+
+  <!-- Chart area -->
+  <!-- Y axis labels -->
+  <text x="68" y="100" text-anchor="end" font-size="10" fill="#94a3b8">100%</text>
+  <text x="68" y="145" text-anchor="end" font-size="10" fill="#94a3b8">90%</text>
+  <text x="68" y="190" text-anchor="end" font-size="10" fill="#94a3b8">80%</text>
+  <text x="68" y="235" text-anchor="end" font-size="10" fill="#94a3b8">70%</text>
+
+  <!-- Grid lines -->
+  <line x1="75" y1="96" x2="690" y2="96" stroke="#e2e8f0" stroke-width="0.5" stroke-dasharray="4,4"/>
+  <line x1="75" y1="141" x2="690" y2="141" stroke="#e2e8f0" stroke-width="0.5" stroke-dasharray="4,4"/>
+  <line x1="75" y1="186" x2="690" y2="186" stroke="#e2e8f0" stroke-width="0.5" stroke-dasharray="4,4"/>
+  <line x1="75" y1="231" x2="690" y2="231" stroke="#e2e8f0" stroke-width="0.5" stroke-dasharray="4,4"/>
+  <!-- Baseline -->
+  <line x1="75" y1="276" x2="690" y2="276" stroke="#e2e8f0" stroke-width="0.5"/>
+
+  <!-- Legend -->
+  <rect x="240" y="62" width="12" height="12" rx="2" fill="#3b82f6"/>
+  <text x="256" y="72" font-size="10" fill="#475569">Dev split</text>
+  <rect x="330" y="62" width="12" height="12" rx="2" fill="#f59e0b"/>
+  <text x="346" y="72" font-size="10" fill="#475569">Holdout split</text>
+  <rect x="430" y="62" width="12" height="12" rx="2" fill="#22c55e" opacity="0.15" stroke="#22c55e" stroke-width="1"/>
+  <text x="446" y="72" font-size="10" fill="#475569">Winner</text>
+
+  <!-- Group: Baseline -->
+  <!-- Winner highlight -->
+  <rect x="100" y="82" width="140" height="204" rx="6" fill="#22c55e" opacity="0.07" stroke="#22c55e" stroke-width="1" stroke-dasharray="4,4"/>
+  <text x="170" y="262" text-anchor="middle" font-size="9" fill="#16a34a" font-weight="600">WINNER</text>
+
+  <!-- Dev bar: 85% → height = 85% of 180px range = 153 -->
+  <rect x="130" y="222.6" width="32" height="53.4" rx="3" fill="#3b82f6"/>
+  <text x="146" y="217" text-anchor="middle" font-size="11" font-weight="600" fill="#3b82f6">85%</text>
+
+  <!-- Holdout bar: 91% → offset from 100% line -->
+  <rect x="170" y="195.6" width="32" height="80.4" rx="3" fill="#f59e0b"/>
+  <text x="186" y="190" text-anchor="middle" font-size="11" font-weight="600" fill="#f59e0b">91%</text>
+
+  <text x="170" y="292" text-anchor="middle" font-size="12" font-weight="600" fill="#1e293b">baseline</text>
+
+  <!-- Group: learner_cycle_1 -->
+  <!-- Dev bar: 94% -->
+  <rect x="320" y="195.6" width="32" height="80.4" rx="3" fill="#3b82f6"/>
+  <text x="336" y="190" text-anchor="middle" font-size="11" font-weight="600" fill="#3b82f6">94%</text>
+
+  <!-- Holdout bar: 91% -->
+  <rect x="360" y="195.6" width="32" height="80.4" rx="3" fill="#f59e0b"/>
+  <text x="376" y="190" text-anchor="middle" font-size="11" font-weight="600" fill="#f59e0b">91%</text>
+
+  <text x="360" y="292" text-anchor="middle" font-size="12" font-weight="500" fill="#1e293b">learner_cycle_1</text>
+  <rect x="310" y="298" width="100" height="18" rx="4" fill="#fef2f2" stroke="#fca5a5" stroke-width="0.5"/>
+  <text x="360" y="311" text-anchor="middle" font-size="9" fill="#dc2626" font-weight="500">REJECT</text>
+
+  <!-- Group: learner_cycle_2 -->
+  <!-- Dev bar: 94% -->
+  <rect x="510" y="195.6" width="32" height="80.4" rx="3" fill="#3b82f6"/>
+  <text x="526" y="190" text-anchor="middle" font-size="11" font-weight="600" fill="#3b82f6">94%</text>
+
+  <!-- Holdout bar: 88% -->
+  <rect x="550" y="204.6" width="32" height="71.4" rx="3" fill="#f59e0b"/>
+  <text x="566" y="199" text-anchor="middle" font-size="11" font-weight="600" fill="#f59e0b">88%</text>
+
+  <text x="550" y="292" text-anchor="middle" font-size="12" font-weight="500" fill="#1e293b">learner_cycle_2</text>
+  <rect x="500" y="298" width="100" height="18" rx="4" fill="#fef2f2" stroke="#fca5a5" stroke-width="0.5"/>
+  <text x="550" y="311" text-anchor="middle" font-size="9" fill="#dc2626" font-weight="500">REJECT</text>
+
+  <!-- Arrows showing the flow -->
+  <path d="M 210 288 L 300 288" stroke="#94a3b8" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+  <path d="M 400 288 L 490 288" stroke="#94a3b8" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+
+  <!-- Bottom explanation -->
+  <rect x="30" y="330" width="660" height="56" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="0.5"/>
+  <text x="360" y="350" text-anchor="middle" font-size="11" fill="#1e40af" font-weight="500">The learner improved on dev cases it trained on (85% → 94%) but could not generalize to holdout.</text>
+  <text x="360" y="366" text-anchor="middle" font-size="11" fill="#1e40af">The gate rejected both cycles — only statistically significant holdout gains are promoted to production.</text>
+  <text x="360" y="380" text-anchor="middle" font-size="10" fill="#3b82f6">Pipeline: judge failures → propose lessons → evaluate learner → gate on holdout → repeat</text>
+</svg>
