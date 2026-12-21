@@ -286,7 +286,18 @@ The dashboard's **Evaluation** page provides a full eval workflow from the brows
 - **Bias and leakage checks**: a panel and a "Client Leaks" tile show cross-client leaks in the batch, answers that mention another client by name, and the pass rate per client risk profile, with how the lesson audit and fairness gate work
 - **Compare batches** — side-by-side comparison of two runs with regressions and improvements highlighted
 - **Scenario manager** — create, edit, and delete golden cases directly from the UI with dropdown options for all tools, categories, fact types, splits, and difficulties
-- **Improvement harness** — "Run Improvement" button with live progress tracking; can reuse an existing eval batch as the baseline (skipping re-evaluation) or run fresh; evaluates hand-fixes arm, then iterates learner cycles: inline-judges each cycle's failures, proposes lessons from enriched failure descriptions, evaluates the candidate, and gates on holdout with statistical significance testing; results persist to Firestore (`improvement_runs` collection) with a browsable history of past runs; shows arm pass rates, stage scores, applied lessons, cycle timeline, and gate decisions in the dashboard
+- **Improvement harness** — "Run Improvement" button with live progress tracking; can reuse an existing eval batch as the baseline (skipping re-evaluation) or run fresh; iterates learner cycles: inline-judges each cycle's failures, proposes lessons from enriched failure descriptions, evaluates the candidate on the dev split, and gates on holdout with statistical significance testing; results persist to Firestore (`improvement_runs` collection) with a browsable history of past runs; shows arm pass rates, stage scores, applied lessons, cycle timeline, and gate decisions in the dashboard
+
+  **Example run** (batch `20261221_002547`, 83% pass, 70 cases):
+
+  | Arm | Holdout | Dev | Calls/Q | Gate |
+  |-----|---------|-----|---------|------|
+  | **baseline** (winner) | 91% | 85% | 5.6 | — |
+  | learner\_cycle\_1 | 91% | 94% | 5.8 | REJECT: gain not significant |
+  | learner\_cycle\_2 | 88% | 94% | 5.6 | REJECT: gain not significant |
+
+  The learner improved on dev cases it learned from (85% → 94%) but could not generalize to unseen holdout cases, so the gate correctly rejected both cycles and kept the baseline. The full pipeline ran in ~14 minutes on Cloud Run: judge failures → propose lessons → evaluate learner → gate on holdout → repeat.
+
 - **Auto-promote** — "Promote" button on improvement runs that passed the statistical gate; loads the learned memory (tool notes, intent corrections, plan templates) from Firestore and writes it as a new versioned memory to the `orchestrator_memory` collection, where the live copilot picks it up on the next request; also available via `POST /api/evaluation/improve/promote`
 
 All evaluation data (batch summaries, per-case results, LLM judgments, human feedback, improvement runs, learned memory versions) is stored in Firestore and survives Cloud Run redeployments. A `DualEvalStore` writes to both project Firestores (`self-improving-ai-513000` and `self-improving-ai-513915`) to keep them in sync. The improvement harness closes the feedback loop end-to-end: batch run → judge assessment → human review → lesson generation → gated promotion.
