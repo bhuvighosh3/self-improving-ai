@@ -164,7 +164,64 @@ class EvalStore:
         return out[:limit]
 
 
-def _get_store() -> EvalStore | None:
+_DUAL_PROJECTS = ("self-improving-ai-513000", "self-improving-ai-513915")
+
+
+class DualEvalStore:
+    """Writes to both Firestore projects; reads from the first that succeeds."""
+
+    def __init__(self):
+        self.stores = []
+        for p in _DUAL_PROJECTS:
+            try:
+                self.stores.append(EvalStore(project=p))
+            except Exception:
+                log.debug("Could not connect to project %s", p)
+        if not self.stores:
+            raise RuntimeError("No Firestore projects available")
+
+    def _dual_write(self, method: str, *args, **kwargs):
+        last_exc = None
+        for s in self.stores:
+            try:
+                getattr(s, method)(*args, **kwargs)
+            except Exception as exc:
+                log.warning("DualEvalStore.%s failed on %s: %s", method, s.db.project, exc)
+                last_exc = exc
+        if last_exc and len(self.stores) == 1:
+            raise last_exc
+
+    # --- write methods: fan out to all stores ---
+    def save_batch(self, batch_id: str, summary: dict) -> None:
+        self._dual_write("save_batch", batch_id, summary)
+
+    def save_results(self, batch_id: str, results: list[dict]) -> None:
+        self._dual_write("save_results", batch_id, results)
+
+    def save_judgments(self, batch_id: str, judgments: dict[str, dict]) -> None:
+        self._dual_write("save_judgments", batch_id, judgments)
+
+    def save_feedback(self, batch_id: str, case_id: str, feedback: dict) -> None:
+        self._dual_write("save_feedback", batch_id, case_id, feedback)
+
+    def update_batch_status(self, batch_id: str, status: str, **extra) -> None:
+        self._dual_write("update_batch_status", batch_id, status, **extra)
+
+    # --- read methods: first store wins ---
+    def __getattr__(self, name):
+        if name.startswith("_") or name in (
+            "save_batch", "save_results", "save_judgments",
+            "save_feedback", "update_batch_status", "stores",
+        ):
+            raise AttributeError(name)
+        return getattr(self.stores[0], name)
+
+
+def _get_store() -> DualEvalStore | EvalStore | None:
+    try:
+        return DualEvalStore()
+    except Exception:
+        log.debug("DualEvalStore unavailable, trying single store")
     try:
         return EvalStore()
     except Exception:

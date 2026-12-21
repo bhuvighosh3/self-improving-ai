@@ -25,15 +25,29 @@ def _ensure_passed(results: list[dict]) -> list[dict]:
     return results
 
 
+def _case_detail(result: dict) -> dict:
+    return {
+        "actual_tools": result.get("actual_tools", []),
+        "expected_tools": result.get("expected_tools", []),
+        "answer": result.get("answer", ""),
+        "stages": result.get("stages", {}),
+        "missing_facts": result.get("missing_facts", []),
+        "notes": result.get("notes", []),
+        "seconds": result.get("seconds", 0.0),
+        "error": result.get("error"),
+    }
+
+
 def _load_batch(batch_id: str) -> dict:
     try:
-        from self_improving_ai.eval_store import EvalStore
-        store = EvalStore()
-        summary = store.get_batch(batch_id)
-        if summary:
-            results = _ensure_passed(store.get_results(batch_id))
-            log.debug("Firestore loaded %d results for %s", len(results), batch_id)
-            return {"summary": summary, "results": results}
+        from self_improving_ai.eval_store import _get_store
+        store = _get_store()
+        if store:
+            summary = store.get_batch(batch_id)
+            if summary:
+                results = _ensure_passed(store.get_results(batch_id))
+                log.debug("Firestore loaded %d results for %s", len(results), batch_id)
+                return {"summary": summary, "results": results}
     except Exception:
         log.debug("Firestore load failed for %s, falling back to local", batch_id)
     data = _load_local(batch_id)
@@ -74,6 +88,8 @@ def compare_batches(baseline_id: str, candidate_id: str) -> dict:
             "baseline_passed": bp,
             "candidate_passed": cp,
             "status": status,
+            "baseline_detail": _case_detail(b_results[cid]),
+            "candidate_detail": _case_detail(c_results[cid]),
         })
 
     b_stages = baseline["summary"].get("stages", {})
